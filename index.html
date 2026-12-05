@@ -60,8 +60,6 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
   <h1>WordAbide <span style="font:600 14px Figtree,sans-serif;color:var(--mut);display:block;margin-top:4px">Scripture meditation</span></h1>
   <label class="muted" style="font-size:14px">Translation
     <select id="ver" aria-label="Translation">
-      <option value="bsb">Berean Standard Bible (BSB)</option>
-      <option value="webbe">World English Bible, British (WEBBE)</option>
       <option value="kjv">King James Version (KJV)</option>
       <option value="msg">The Message (MSG) · API.Bible</option>
       <option value="amp">Amplified Bible (AMP) · API.Bible · read only</option>
@@ -181,8 +179,6 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <footer class="muted" id="copyright">
   <h2 style="font-size:18px">Copyright</h2>
-  <p>Scripture quotations marked (BSB) are taken from the Berean Standard Bible, dedicated to the public domain. <a href="https://berean.bible/">berean.bible</a></p>
-  <p>Scripture quotations marked (WEBBE) are taken from the World English Bible British Edition, public domain. "World English Bible" is a trademark. <a href="https://ebible.org/">ebible.org</a></p>
   <p>Scripture quotations marked (KJV) are taken from the King James Version (Authorized Version), from eBible.org. Public domain outside the United Kingdom; in the UK, rights in the Authorized Version are vested in the Crown. Included here for personal devotional use.</p>
   <div id="licCopy"></div>
   <p>Licensed translations are provided through <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a> (American Bible Society) for personal, non-commercial use. They are shown as text only; The Message may also be read aloud live, one chapter at a time, with no recording. Topics and related verses: <a href="https://www.openbible.info/topics/">OpenBible.info</a>, CC BY. Playlists and settings are kept on this device only.</p>
@@ -275,7 +271,7 @@ function apiErr(e,el){const m=e&&e.message||String(e);if(el)el.innerHTML=`<div c
 function citeHTML(){if(!isApi(ver))return "";const a=APIV[ver];return `<p class="cite">${a.abbr} · ${esc(a.cite)} <a href="#copyright">Full copyright</a> · Text via <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a></p>`}
 document.addEventListener("copy",e=>{if(isApi(ver)){const sel=String(window.getSelection&&window.getSelection()||"");if(sel.trim()){e.preventDefault();toast("Copying is turned off for licensed translations")}}});
 document.addEventListener("contextmenu",e=>{if(isApi(ver)&&e.target.closest("#verses,.res .t,#nowText"))e.preventDefault()});
-let ver=store.get("ver","bsb");$("#ver").value=ver;
+let ver=store.get("ver","kjv");if(ver==="bsb"||ver==="webbe")ver="kjv";$("#ver").value=ver;
 
 async function getJSON(name,label){
   if(cache[name])return cache[name];
@@ -369,7 +365,7 @@ $("#apiSave").onclick=async()=>{const k=$("#apiKeyIn").value.trim();if(!k){toast
   apiKey=k;store.set("apikey",k);apiIds={};store.set("apiIds",{});$("#apiKeyIn").value="";$("#apiStat").textContent="Checking your key…";
   try{await apiBibleId("msg").catch(()=>{});await apiBibleId("amp").catch(()=>{});await apiBibleId("nkjv");apiStatus();toast("Key works. Choose a licensed translation at the top.")}
   catch(e){apiStatus();$("#apiStat").textContent+=" "+e.message}};
-$("#apiDel").onclick=()=>{apiKey="";apiIds={};store.set("apikey","");store.set("apiIds",{});apiStatus();if(isApi(ver))loadVersion("bsb");toast("Key removed from this device")};
+$("#apiDel").onclick=()=>{apiKey="";apiIds={};store.set("apikey","");store.set("apiIds",{});apiStatus();if(isApi(ver))loadVersion("kjv");toast("Key removed from this device")};
 $("#bgAll").onclick=()=>{const refs=[];COLL.forEach(g=>g.items.forEach(([,r])=>{const x=parseRef(r);if(x)refs.push(x)}));try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   prepareRefs(refs,true,0,"#bgStat");$("#bgAll").style.display="none";toast("Preparing in the background while WordAbide is open")};
 function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",3);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
@@ -564,7 +560,7 @@ function step(){
 }
 async function lockOn(){try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
 function armSleep(){sleepAt=+opt.sleep&&playing?Date.now()+opt.sleep*60000:0}
-function noAudio(){toast("Reading aloud isn't permitted for "+APIV[ver].name+". Switch to BSB, WEB or The Message to listen.")}
+function noAudio(){toast("Reading aloud isn't permitted for "+APIV[ver].name+". Switch to the KJV or The Message to listen.")}
 function play(){
   if(audioRule()==="none"){noAudio();return}
   if(!flat.length){toast("Choose some verses first");return}
@@ -719,14 +715,14 @@ $("#topIn").oninput=e=>renderTopicHome(e.target.value);
 $("#sForm").onsubmit=async e=>{
   e.preventDefault();const q=$("#sIn").value.trim().toLowerCase();if(!q)return;
   const mode=$("#sMode").value;const words=q.split(/\s+/).filter(Boolean);const out=[];
-  const api=isApi(ver);let SB=B;if(api){$("#sBody").innerHTML=loadingHTML;try{SB=await getJSON("bsb")}catch(err){return apiErr(err,$("#sBody"))}}
+  const api=isApi(ver);let SB=B;if(api){$("#sBody").innerHTML=loadingHTML;try{SB=await getJSON("kjv")}catch(err){return apiErr(err,$("#sBody"))}}
   for(let b=0;b<66;b++)SB[b].forEach((ch,ci)=>ch.forEach((t,vi)=>{const l=t.toLowerCase();if(mode==="phrase"?l.includes(q):words.every(w=>l.includes(w)))out.push(`${b}.${ci+1}.${vi+1}`)}));
   const shown=out.slice(0,api?20:150);
   if(api&&shown.length){try{await ensureRefs(shown)}catch(err){return apiErr(err,$("#sBody"))}}
   const terms=(mode==="phrase"?[q]:words).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).map(w=>esc(w));
   const re=new RegExp("("+terms.join("|")+")","gi");
   const cm=collMatches(q);const cmH=cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div><h2>Verses</h2>`:"";
-  $("#sBody").innerHTML=cmH+(out.length?`<p class="muted">${api?`Searched the BSB wording; showing the first ${shown.length} of ${out.length.toLocaleString("en-GB")} matching verses in the ${ver.toUpperCase()}.`:`${out.length.toLocaleString("en-GB")} verses${out.length>150?", first 150 shown":""}.`}</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown,t=>t.replace(re,"<mark>$1</mark>")):`<div class="empty muted">No verses contain that in the ${ver.toUpperCase()}. Different translations word things differently, so try another translation or fewer words.</div>`);
+  $("#sBody").innerHTML=cmH+(out.length?`<p class="muted">${api?`Searched the KJV wording; showing the first ${shown.length} of ${out.length.toLocaleString("en-GB")} matching verses in the ${ver.toUpperCase()}.`:`${out.length.toLocaleString("en-GB")} verses${out.length>150?", first 150 shown":""}.`}</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown,t=>t.replace(re,"<mark>$1</mark>")):`<div class="empty muted">No verses contain that in the ${ver.toUpperCase()}. Different translations word things differently, so try another translation or fewer words.</div>`);
   if(out.length){$("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown)}
 };
 
@@ -768,8 +764,8 @@ function tab(t){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAtt
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
 async function loadVersion(v){
   stop();
-  if(isApi(v)&&!apiKey){toast("Add your API.Bible key in Playback settings to use "+APIV[v].name);$("#ver").value=ver;$("#optBox").open=true;$("#apiKeyIn").focus();if(B)return;v="bsb"}
-  try{if(isApi(v)){const base=await getJSON("bsb","Berean Standard Bible");B=base.map(bk=>bk.map(ch=>ch.map(()=>"")))}else B=await getJSON(v,{bsb:"Berean Standard Bible",webbe:"World English Bible",kjv:"King James Version"}[v]||"Bible")}
+  if(isApi(v)&&!apiKey){toast("Add your API.Bible key in Playback settings to use "+APIV[v].name);$("#ver").value=ver;$("#optBox").open=true;$("#apiKeyIn").focus();if(B)return;v="kjv"}
+  try{if(isApi(v)){const base=await getJSON("kjv","King James Version");B=base.map(bk=>bk.map(ch=>ch.map(()=>"")))}else B=await getJSON(v,{kjv:"King James Version"}[v]||"Bible")}
   catch(e){$("#verses").innerHTML=`<p>Couldn't load the text. Check your connection and reload.</p>`;return}
   ver=v;store.set("ver",v);$("#ver").value=v;document.body.classList.toggle("lic",isApi(v));$("#apiLine").style.display=isApi(v)?"":"none";
   if(isApi(v)){apiCopyright(v);try{await ensureRefs(queue)}catch(e){apiErr(e)}}

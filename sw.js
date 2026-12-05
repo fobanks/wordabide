@@ -1,6 +1,6 @@
 // Keeps WordAbide's own files available offline. Licensed API.Bible text is not cached here.
-const C = "wordabide-v2";
-const CORE = ["./", "index.html", "manifest.webmanifest", "data/bsb.json", "data/webbe.json", "data/topics.json", "icons/icon-192.png"];
+const C = "wordabide-v3";
+const CORE = ["./", "index.html", "manifest.webmanifest", "data/kjv.json", "data/topics.json", "icons/icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
