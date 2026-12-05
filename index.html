@@ -62,6 +62,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <select id="ver" aria-label="Translation">
       <option value="bsb">Berean Standard Bible (BSB)</option>
       <option value="webbe">World English Bible, British (WEBBE)</option>
+      <option value="kjv">King James Version (KJV)</option>
       <option value="msg">The Message (MSG) · API.Bible</option>
       <option value="amp">Amplified Bible (AMP) · API.Bible · read only</option>
       <option value="nkjv">New King James Version (NKJV) · API.Bible · read only</option>
@@ -182,6 +183,7 @@ footer{font-size:13px;padding:10px 0 40px}
   <h2 style="font-size:18px">Copyright</h2>
   <p>Scripture quotations marked (BSB) are taken from the Berean Standard Bible, dedicated to the public domain. <a href="https://berean.bible/">berean.bible</a></p>
   <p>Scripture quotations marked (WEBBE) are taken from the World English Bible British Edition, public domain. "World English Bible" is a trademark. <a href="https://ebible.org/">ebible.org</a></p>
+  <p>Scripture quotations marked (KJV) are taken from the King James Version (Authorized Version), from eBible.org. Public domain outside the United Kingdom; in the UK, rights in the Authorized Version are vested in the Crown. Included here for personal devotional use.</p>
   <div id="licCopy"></div>
   <p>Licensed translations are provided through <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a> (American Bible Society) for personal, non-commercial use. They are shown as text only; The Message may also be read aloud live, one chapter at a time, with no recording. Topics and related verses: <a href="https://www.openbible.info/topics/">OpenBible.info</a>, CC BY. Playlists and settings are kept on this device only.</p>
 </footer>
@@ -767,7 +769,7 @@ document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>tab(b.data
 async function loadVersion(v){
   stop();
   if(isApi(v)&&!apiKey){toast("Add your API.Bible key in Playback settings to use "+APIV[v].name);$("#ver").value=ver;$("#optBox").open=true;$("#apiKeyIn").focus();if(B)return;v="bsb"}
-  try{if(isApi(v)){const base=await getJSON("bsb","Berean Standard Bible");B=base.map(bk=>bk.map(ch=>ch.map(()=>"")))}else B=await getJSON(v,{bsb:"Berean Standard Bible",webbe:"World English Bible"}[v]||"Bible")}
+  try{if(isApi(v)){const base=await getJSON("bsb","Berean Standard Bible");B=base.map(bk=>bk.map(ch=>ch.map(()=>"")))}else B=await getJSON(v,{bsb:"Berean Standard Bible",webbe:"World English Bible",kjv:"King James Version"}[v]||"Bible")}
   catch(e){$("#verses").innerHTML=`<p>Couldn't load the text. Check your connection and reload.</p>`;return}
   ver=v;store.set("ver",v);$("#ver").value=v;document.body.classList.toggle("lic",isApi(v));$("#apiLine").style.display=isApi(v)?"":"none";
   if(isApi(v)){apiCopyright(v);try{await ensureRefs(queue)}catch(e){apiErr(e)}}
