@@ -1,0 +1,8 @@
+# WordAbide
+
+A personal, non-commercial Scripture meditation web app: read, search, browse by topic, build playlists, and listen with verse-by-verse repeat.
+
+- Berean Standard Bible (public domain) and World English Bible British Edition (public domain), from eBible.org.
+- The Message, Amplified Bible and NKJV are loaded at runtime from [API.Bible](https://api.bible) with the user's own key (stored only on their device). No licensed text is stored in this repository.
+- Topics and cross-references: [OpenBible.info](https://www.openbible.info), CC BY.
+- Natural voices: Kokoro-82M (Apache 2.0) via kokoro-js and ONNX Runtime Web, running on the device.

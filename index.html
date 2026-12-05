@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WordAbide Scripture Meditation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Figtree:wght@400;600;700&display=swap">
+<style>
+/* VOICE: quiet, devotional, unhurried — a place to linger on a few words.
+   IDEA: a candlelit lectern: one passage held up large, everything else tucked below.
+   PICTURE: the "now reading" panel — the verse itself, set large, with a breathing ring as it is spoken.
+   COLOUR+TYPE: liturgical violet on white / deep plum at night; Literata for Scripture, Figtree for controls.
+   LAYOUT: one column, player on top, four tabs beneath (Read, Topics, Search, Playlists). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140d16);--ink:light-dark(#1d1520,#f1e9f3);--mut:light-dark(#6d6172,#b3a6b8);--acc:light-dark(#6e1d5a,#e7a6d4);--accInk:light-dark(#fff,#1d0b18);--pan:light-dark(#f3ebf4,#22172a);--line:light-dark(#e2d6e5,#3a2b40);--hi:light-dark(#fbe7b8,#4a3520)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600}
+select,input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.scrip{font-family:Literata,Georgia,serif}
+.muted{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:14px 0 6px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
+#stage{background:var(--pan);border-radius:22px;padding:20px 18px 16px;margin:8px 0 14px;position:relative}
+#nowRef{font-weight:700;color:var(--acc);display:flex;align-items:center;gap:10px;min-height:24px}
+#ring{width:12px;height:12px;border-radius:50%;background:var(--acc);opacity:.25;flex:none}
+#stage.on #ring{animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(.8);opacity:.3}50%{transform:scale(1.5);opacity:1}}
+#nowText{font-size:clamp(22px,5.4vw,30px);line-height:1.35;margin:10px 0 6px;min-height:3.6em;text-wrap:pretty}
+#nowMeta{font-size:14px}
+.ctrls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.ctrls .big{min-width:110px}
+.transport{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px;max-width:420px}
+.transport button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:68px;padding:8px 4px;font-size:13px;font-weight:600;border-radius:16px}
+.transport svg{display:block}
+#opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+#opts label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+#queue,#optBox{margin-top:12px;font-size:14px}#optBox summary{cursor:pointer;min-height:32px;font-weight:600}
+#queue summary,#optBox summary{cursor:pointer;min-height:32px}
+#qList li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+#qList{list-style:none;padding:0;margin:6px 0}
+</style>
+<div class="wrap">
+<header>
+  <h1>WordAbide <span style="font:600 14px Figtree,sans-serif;color:var(--mut);display:block;margin-top:4px">Scripture meditation</span></h1>
+  <label class="muted" style="font-size:14px">Translation
+    <select id="ver" aria-label="Translation">
+      <option value="bsb">Berean Standard Bible (BSB)</option>
+      <option value="webbe">World English Bible, British (WEBBE)</option>
+      <option value="msg">The Message (MSG) · API.Bible</option>
+      <option value="amp">Amplified Bible (AMP) · API.Bible · read only</option>
+      <option value="nkjv">New King James Version (NKJV) · API.Bible · read only</option>
+    </select>
+  </label>
+</header>
+
+<p id="apiLine" class="muted" style="display:none;font-size:13px;margin:0 0 6px">Scripture text via <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a> · <a href="#copyright">Copyright</a></p>
+<section id="stage" aria-live="polite">
+  <div id="nowRef"><span id="ring"></span><span id="nowRefT">Nothing playing yet</span></div>
+  <p id="nowText" class="scrip">Pick a chapter, a topic or a search result, then press Play. Each verse can repeat as many times as you like, with a pause between.</p>
+  <div id="nowMeta" class="muted"></div>
+  <div class="transport">
+    <button id="prevBtn" aria-label="Previous verse"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg><span>Previous</span></button>
+    <button class="pri" id="playBtn" aria-label="Play"><svg id="playIco" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15L20 12z"/></svg><span id="playLbl">Play</span></button>
+    <button id="nextBtn" aria-label="Next verse"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg><span>Next</span></button>
+    <button id="stopBtn" aria-label="Stop"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M6 6h12v12H6z"/></svg><span>Stop</span></button>
+  </div>
+  <div class="ctrls" style="margin-top:6px">
+    <button id="saveQ">Save as playlist</button>
+  </div>
+  <div class="ctrls" id="repLine"><span style="font-weight:600">Repeat</span><select id="oBy" aria-label="What to repeat"><option value="verse">each verse</option><option value="passage">the whole passage</option></select><select id="oRep" aria-label="How many times"><option value="1">Once</option><option value="2">2 times</option><option value="3">3 times</option><option value="5">5 times</option><option value="7">7 times</option><option value="10">10 times</option><option value="0">Until I move on</option></select></div>
+  <details id="optBox"><summary>Playback settings</summary><div id="opts">
+    <div style="grid-column:1/-1;font-size:13px;border:1px solid var(--line);border-radius:12px;padding:10px">
+      <b>Licensed translations (API.Bible)</b>
+      <p class="muted" style="margin:4px 0 8px">Paste your API.Bible key to read The Message, Amplified and NKJV. It is kept only on this device.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="apiKeyIn" type="password" autocomplete="off" placeholder="API.Bible key" style="flex:1 1 180px" aria-label="API.Bible key"><button type="button" id="apiSave">Save key</button><button type="button" id="apiDel">Remove</button></div>
+      <p id="apiStat" class="muted" style="margin:6px 0 0"></p>
+    </div>
+    <label>Pause between repeats<select id="oGap"><option value="0">None</option><option value="2">2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option></select></label>
+    <label>When the list ends<select id="oLoop"><option value="1">Start again</option><option value="0">Stop</option></select></label>
+    <label>Reading speed<select id="oRate"><option value="0.7">Slow</option><option value="0.85">Gentle</option><option value="1">Normal</option><option value="1.15">Brisk</option></select></label>
+    <label>Voice type<select id="oEng"><option value="phone">Phone voices</option><option value="ai">Natural voices</option></select></label>
+    <div id="aiBox" style="grid-column:1/-1;display:none;font-size:13px"><p id="aiStat" class="muted" style="margin:0 0 6px"></p><button type="button" id="aiGet">Download natural voices</button><div id="bgBox" style="display:none;margin-top:8px"><button type="button" id="bgAll">Prepare all prayers and stories</button><p id="bgStat" class="muted" style="margin:6px 0 0"></p></div></div>
+    <label style="grid-column:1/-1">Voice<span style="display:flex;gap:8px"><select id="oVoice" style="flex:1"></select><button type="button" id="vPrev">Preview</button></span></label>
+    <label id="lblPitch">Voice pitch<select id="oPitch"><option value="0.8">Deeper</option><option value="0.9">Slightly deeper</option><option value="1">Natural</option><option value="1.1">Slightly higher</option><option value="1.2">Higher</option></select></label>
+    <label id="lblLangs">Accents shown<select id="oLangs"><option value="en">English only</option><option value="all">All languages</option></select></label>
+    <p id="vNote" class="muted" style="grid-column:1/-1;margin:0;font-size:13px"></p>
+    <label>Sleep timer<select id="oSleep"><option value="0">Off</option><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
+    <label>Say the reference<select id="oSay"><option value="1">Yes, first time</option><option value="0">No</option></select></label>
+  </div></details>
+  <details id="queue"><summary>Now playing list (<span id="qCount">0</span>)</summary><ul id="qList"></ul></details>
+</section>
+</div>
+
+<style>
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-top:6px;padding-bottom:6px}
+nav.tabs button{border:0;background:none;font-weight:600;color:var(--mut)}
+nav.tabs button[aria-selected=true]{color:var(--acc);background:var(--pan)}
+.pane{padding:14px 0 30px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.row>input{flex:1 1 200px}
+.verses p{margin:0;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:18px;line-height:1.6}
+.verses p sup{font:700 12px Figtree,sans-serif;color:var(--acc);margin-right:6px}
+.verses p.sel{background:var(--hi)}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0;display:none;gap:8px;flex-wrap:wrap}
+.bar.show{display:flex}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.chips button{border-radius:999px;min-height:40px;background:var(--pan);border-color:transparent}
+.res{list-style:none;padding:0;margin:0}
+.res li{padding:12px 0;border-bottom:1px solid var(--line)}
+.res .r{font-weight:700;color:var(--acc);font-size:14px}
+.res .t{font-size:17px;line-height:1.55;margin:4px 0 6px}
+.res .acts{display:flex;gap:6px;flex-wrap:wrap}
+.res .acts button{min-height:40px;font-size:14px;padding:0 10px}
+mark{background:var(--hi);color:inherit}
+h2{font:600 24px/1.1 Literata,Georgia,serif;margin:4px 0 10px}
+.empty{padding:20px;background:var(--pan);border-radius:16px}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#sheet.show{display:flex}
+#sheetIn{background:var(--bg);width:min(760px,100%);max-height:85vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px 26px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:30;max-width:90vw}
+#toast.show{opacity:1}
+footer{font-size:13px;padding:10px 0 40px}
+.lic #verses,.lic .res .t,.lic #nowText{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cite{font:13px/1.5 Figtree,sans-serif;color:var(--mut);margin:10px 0}
+@media print{.lic #verses,.lic .res,.lic #nowText{display:none}}
+/* Unfolded Fold screen and tablets: player on the left, tabs on the right */
+@media(min-width:760px){
+  body{padding-left:calc(min(42vw,440px) + 24px)}
+  #stage{position:fixed;left:16px;top:16px;bottom:16px;width:min(42vw,440px);overflow:auto;margin:0}
+  .wrap{margin:0;max-width:820px}
+  #nowText{font-size:clamp(24px,2.6vw,32px)}
+}
+</style>
+<nav class="tabs"><div class="wrap" role="tablist">
+  <button role="tab" data-t="read" aria-selected="true">Read</button>
+  <button role="tab" data-t="topics" aria-selected="false">Explore</button>
+  <button role="tab" data-t="search" aria-selected="false">Search</button>
+  <button role="tab" data-t="lists" aria-selected="false">Playlists</button>
+</div></nav>
+
+<div class="wrap">
+<section class="pane" id="p-read">
+  <form class="row" id="goForm"><input id="goIn" placeholder="Go to a passage, e.g. John 3:14-19 or Psalm 23" aria-label="Passage"><button class="pri">Go</button></form>
+  <div class="row"><select id="bookSel" aria-label="Book"></select><select id="chSel" aria-label="Chapter"></select><button id="chPrev" aria-label="Previous chapter">‹</button><button id="chNext" aria-label="Next chapter">›</button></div>
+  <p class="muted" style="font-size:14px;margin:0 0 8px">Tap a verse to choose it. Tap a second verse to choose everything between.</p>
+  <div id="verses" class="verses scrip"><p class="muted">Loading…</p></div>
+  <div class="bar" id="selBar"><span id="selLbl" style="font-weight:700;align-self:center"></span><button class="pri" id="selPlay">Play</button><button id="selAdd">Add to playlist</button><button id="selRel">Related verses</button><button id="selClear">Clear</button></div>
+</section>
+
+<section class="pane" id="p-topics" hidden>
+  <div class="row"><input id="topIn" placeholder="Topic, story or prayer, e.g. Pauline prayers, prodigal son, peace" aria-label="Topic"></div>
+  <div id="topBody"></div>
+</section>
+
+<section class="pane" id="p-search" hidden>
+  <form class="row" id="sForm"><input id="sIn" placeholder="Words or a phrase, e.g. fear not" aria-label="Search"><select id="sMode" aria-label="Match"><option value="all">All words</option><option value="phrase">Exact phrase</option></select><button class="pri">Search</button></form>
+  <div id="sBody"><div class="empty muted">Searches every verse in the chosen translation, offline once it has loaded.</div></div>
+</section>
+
+<section class="pane" id="p-lists" hidden>
+  <div id="lBody"></div>
+</section>
+
+<footer class="muted" id="copyright">
+  <h2 style="font-size:18px">Copyright</h2>
+  <p>Scripture quotations marked (BSB) are taken from the Berean Standard Bible, dedicated to the public domain. <a href="https://berean.bible/">berean.bible</a></p>
+  <p>Scripture quotations marked (WEBBE) are taken from the World English Bible British Edition, public domain. "World English Bible" is a trademark. <a href="https://ebible.org/">ebible.org</a></p>
+  <div id="licCopy"></div>
+  <p>Licensed translations are provided through <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a> (American Bible Society) for personal, non-commercial use. They are shown as text only; The Message may also be read aloud live, one chapter at a time, with no recording. Topics and related verses: <a href="https://www.openbible.info/topics/">OpenBible.info</a>, CC BY. Playlists and settings are kept on this device only.</p>
+</footer>
+</div>
+
+<div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
+const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
+const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{const v=localStorage.getItem("abide."+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("abide."+k,JSON.stringify(v))}catch(e){}}};
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),2200)};
+const cache={};let B=null,TOP=null,XR=null;
+/* ---------- licensed translations via API.Bible ---------- */
+const APIV={msg:{abbr:"MSG",name:"The Message",audio:"live",match:/^the message/i,cite:"The Message, Copyright © 2018 by Eugene H. Peterson. Used by permission of NavPress. All rights reserved. Represented by Tyndale House Publishers.",url:"https://www.tyndale.com"},
+  amp:{abbr:"AMP",name:"Amplified Bible",audio:"none",match:/^amplified bible$/i,cite:"Amplified® Bible, Copyright © 2015, The Lockman Foundation. All rights reserved.",url:"https://www.lockman.org"},
+  nkjv:{abbr:"NKJV",name:"New King James Version",audio:"none",match:/^new king james/i,cite:"New King James Version®, Copyright © 1982, Thomas Nelson. All rights reserved.",url:"https://www.harpercollins.com"}};
+const USFM="GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split(" ");
+const isApi=v=>!!APIV[v];
+const audioRule=()=>isApi(ver)?APIV[ver].audio:"full";
+const MONTH=30*864e5,APIROOT="https://rest.api.bible/v1";
+let apiKey=store.get("apikey",""),apiIds=store.get("apiIds",{}),apiCopy=store.get("apiCopy",{});
+function loadFums(){if(window.fums)return;window.fumsData=window.fumsData||[];window.fums=function(){window.fumsData.push(arguments)};const sc=document.createElement("script");sc.src="https://pkg.api.bible/fumsV3.min.js";sc.async=true;document.head.appendChild(sc)}
+function trackView(tok){try{if(tok){loadFums();window.fums("trackView",tok)}}catch(e){}}
+async function apiGet(path){
+  if(!apiKey)throw new Error("Add your API.Bible key in Playback settings first.");
+  let r;try{r=await fetch(APIROOT+path,{headers:{"api-key":apiKey}})}catch(e){throw new Error("Couldn't reach API.Bible. Check your connection.")}
+  if(r.status===401||r.status===403)throw new Error("API.Bible didn't accept the key or this translation ("+r.status+").");
+  if(r.status===429)throw new Error("API.Bible's monthly limit has been reached.");
+  if(!r.ok)throw new Error("API.Bible error "+r.status+".");
+  return r.json();
+}
+async function apiBibleId(v){
+  if(apiIds[v])return apiIds[v];
+  const j=await apiGet("/bibles");const list=j.data||[];
+  for(const k in APIV){const a=APIV[k].abbr;const m=list.find(b=>(b.abbreviation||"").toUpperCase()===a)||list.find(b=>(b.abbreviationLocal||"").toUpperCase()===a)||list.find(b=>APIV[k].match.test(b.name||""));if(m)apiIds[k]=m.id}
+  store.set("apiIds",apiIds);
+  if(!apiIds[v])throw new Error(APIV[v].name+" isn't enabled on your API.Bible app.");
+  return apiIds[v];
+}
+async function apiCopyright(v){
+  if(apiCopy[v]&&Date.now()-apiCopy[v].t<MONTH)return;
+  try{const id=await apiBibleId(v);const j=await apiGet("/bibles/"+id);const c=String(j.data&&j.data.copyright||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();apiCopy[v]={t:Date.now(),c};store.set("apiCopy",apiCopy);renderCopyright()}catch(e){}
+}
+function renderCopyright(){
+  $("#licCopy").innerHTML=Object.keys(APIV).map(k=>{const a=APIV[k];const extra=apiCopy[k]&&apiCopy[k].c&&apiCopy[k].c!==a.cite?`<br><span>${esc(apiCopy[k].c)}</span>`:"";return `<p id="c-${k}">Scripture quotations marked (${a.abbr}) are taken from ${/^The /.test(a.name)?"":"the "}${esc(a.name)}. ${esc(a.cite)} The ${a.abbr} text may not be quoted in any publication made available to the public by a Creative Commons license and may not be translated into any other language. <a href="${a.url}" target="_blank" rel="noopener">${a.url.replace("https://","")}</a>${extra}</p>`}).join("");
+}
+function parseJsonContent(content){
+  const out=[];let found=false;
+  const walk=(n,vid)=>{if(Array.isArray(n)){n.forEach(x=>walk(x,vid));return}
+    if(!n||typeof n!=="object")return;
+    const id=(n.attrs&&n.attrs.verseId)||vid;
+    if(typeof n.text==="string"&&id){const v=parseInt(String(id).split(".")[2],10);if(v){found=true;out[v-1]=(out[v-1]||"")+n.text}}
+    if(n.items)walk(n.items,id)};
+  walk(content,null);return found?out:null;
+}
+function parseText(t){const out=[];const re=/\[(\d+)(?:-\d+)?\]/g;let m,last=0,idx=0;while((m=re.exec(t))){if(last)out[last-1]=t.slice(idx,m.index);last=+m[1];idx=re.lastIndex}if(last)out[last-1]=t.slice(idx);return out}
+const chapMem={};
+function apiChapter(v,b,c){
+  const key=`${v}|${b}|${c}`;if(chapMem[key])return chapMem[key];
+  return chapMem[key]=(async()=>{
+    let rec=await idbGet(key,"ch");
+    if(!rec||Date.now()-rec.t>MONTH){
+      const id=await apiBibleId(v);const q="include-notes=false&include-titles=false&include-chapter-numbers=false";
+      const j=await apiGet(`/bibles/${id}/chapters/${USFM[b]}.${c}?content-type=json&include-verse-numbers=false&${q}`);
+      let vs=parseJsonContent(j.data&&j.data.content),tok=j.meta&&j.meta.fumsToken;
+      if(!vs){const k=await apiGet(`/bibles/${id}/chapters/${USFM[b]}.${c}?content-type=text&include-verse-numbers=true&${q}`);vs=parseText(String(k.data&&k.data.content||""));tok=(k.meta&&k.meta.fumsToken)||tok}
+      rec={t:Date.now(),vs:Array.from(vs,x=>String(x||"").replace(/¶/g,"").replace(/\s+/g," ").trim()),tok};idbPut(key,rec,"ch");
+    }
+    trackView(rec.tok);return rec.vs;
+  })().catch(e=>{delete chapMem[key];throw e});
+}
+async function ensureChapters(list){
+  if(!isApi(ver))return;const v=ver;
+  const need=[...new Set(list.map(([b,c])=>b+"."+c))].map(x=>x.split(".").map(Number)).filter(([b,c])=>B[b]&&B[b][c-1]&&!B[b][c-1].loaded);
+  let i=0;const run=async()=>{while(i<need.length){const[b,c]=need[i++];const vs=await apiChapter(v,b,c);if(ver!==v)return;const arr=B[b][c-1];const n=Math.max(arr.length,vs.length);for(let k=0;k<n;k++)arr[k]=vs[k]||"";arr.loaded=true}};
+  await Promise.all([run(),run(),run(),run()]);
+}
+const refChapters=refs=>{const ch=[];refs.forEach(r=>expand(r).forEach(([b,c])=>ch.push([b,c])));return ch};
+const ensureRefs=refs=>ensureChapters(refChapters(refs));
+const loadedRefs=refs=>!isApi(ver)||refChapters(refs).every(([b,c])=>B[b][c-1].loaded);
+const loadingHTML='<p class="muted">Loading from API.Bible…</p>';
+function apiErr(e,el){const m=e&&e.message||String(e);if(el)el.innerHTML=`<div class="empty">${esc(m)}</div>`;else toast(m)}
+function citeHTML(){if(!isApi(ver))return "";const a=APIV[ver];return `<p class="cite">${a.abbr} · ${esc(a.cite)} <a href="#copyright">Full copyright</a> · Text via <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a></p>`}
+document.addEventListener("copy",e=>{if(isApi(ver)){const sel=String(window.getSelection&&window.getSelection()||"");if(sel.trim()){e.preventDefault();toast("Copying is turned off for licensed translations")}}});
+document.addEventListener("contextmenu",e=>{if(isApi(ver)&&e.target.closest("#verses,.res .t,#nowText"))e.preventDefault()});
+let ver=store.get("ver","bsb");$("#ver").value=ver;
+
+async function getJSON(name,label){
+  if(cache[name])return cache[name];
+  const r=await fetch("data/"+name+".json");if(!r.ok)throw new Error(r.status);
+  const rd=r.body.getReader();let got=0,parts=[];
+  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(label)$("#verses").innerHTML=`<p class="muted">Loading ${esc(label)}… ${(got/1048576).toFixed(1)} MB</p>`}
+  const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  return cache[name]=JSON.parse(txt);
+}
+// refs: "b.c.v" or "b.c.v-b.c.v"
+const P=s=>s.split(".").map(Number);
+function expand(ref){
+  const [a,b]=ref.split("-");const s=P(a),e=b?P(b):s;const out=[];
+  let [bk,c,v]=s;
+  for(let guard=0;guard<2000;guard++){
+    if(B[bk]&&B[bk][c-1]&&B[bk][c-1][v-1]!=null)out.push([bk,c,v]);
+    if(bk===e[0]&&c===e[1]&&v===e[2])break;
+    v++;if(!B[bk]||!B[bk][c-1]||v>B[bk][c-1].length){v=1;c++;if(!B[bk]||c>B[bk].length){c=1;bk++;if(bk>65)break}}
+  }
+  return out;
+}
+function label(ref){
+  const [a,b]=ref.split("-");const s=P(a);let t=`${NAMES[s[0]]} ${s[1]}:${s[2]}`;
+  if(b){const e=P(b);t+=e[0]!==s[0]?` – ${NAMES[e[0]]} ${e[1]}:${e[2]}`:e[1]!==s[1]?`–${e[1]}:${e[2]}`:`–${e[2]}`}
+  return t;
+}
+const textOf=ref=>expand(ref).map(([b,c,v])=>B[b][c-1][v-1]).join(" ");
+function parseRef(q){
+  q=q.trim().toLowerCase().replace(/\s+/g," ");
+  const m=q.match(/^([1-3]?\s?[a-z][a-z .]*?)\s*(\d+)?(?::(\d+))?(?:\s*[-–]\s*(?:(\d+):)?(\d+))?$/);if(!m)return null;
+  let nm=m[1].replace(/\.$/,"").replace(/^([1-3])(\S)/,"$1 $2").trim();
+  let bi=ALIAS[nm];
+  if(bi==null)bi=NAMES.findIndex(n=>n.toLowerCase()===nm);
+  if(bi<0)bi=NAMES.findIndex(n=>n.toLowerCase().startsWith(nm));
+  if(bi<0||!B[bi])return null;
+  const c=+(m[2]||1);if(!B[bi][c-1])return null;
+  if(!m[3])return `${bi}.${c}.1-${bi}.${c}.${B[bi][c-1].length}`;
+  const v=+m[3];const ec=m[4]?+m[4]:c;const ev=m[5]?+m[5]:v;
+  return v===ev&&ec===c?`${bi}.${c}.${v}`:`${bi}.${c}.${v}-${bi}.${ec}.${ev}`;
+}
+
+/* ---------- player ---------- */
+const S=window.speechSynthesis;
+const opt=store.get("opt",{rep:"3",gap:"5",loop:"1",rate:"0.85",sleep:"0",say:"1",voice:""});
+const AIV=[["bf_emma","Emma · British, female"],["bf_isabella","Isabella · British, female"],["bm_george","George · British, male"],["bm_fable","Fable · British, male"],["af_heart","Heart · American, female"],["af_bella","Bella · American, female"],["am_michael","Michael · American, male"],["am_fenrir","Fenrir · American, male"]];
+const om={gap:"#oGap",loop:"#oLoop",rate:"#oRate",sleep:"#oSleep",say:"#oSay"};
+for(const k in om){$(om[k]).value=opt[k];$(om[k]).onchange=e=>{opt[k]=e.target.value;store.set("opt",opt);if(k==="sleep")armSleep()}}
+let voices=[];
+const REG={GB:"United Kingdom",US:"United States",AU:"Australia",IN:"India",NG:"Nigeria",IE:"Ireland",ZA:"South Africa",CA:"Canada",NZ:"New Zealand",GH:"Ghana",KE:"Kenya",SG:"Singapore",PH:"Philippines",JM:"Jamaica"};
+function region(l){l=l.replace("_","-");const c=(l.split("-")[1]||"").toUpperCase();if(/^en/i.test(l))return "English – "+(REG[c]||c||"other");try{return new Intl.DisplayNames(["en-GB"],{type:"language"}).of(l)}catch(e){return l}}
+function loadVoices(){
+  if(!S)return;const all=S.getVoices();
+  voices=all.filter(v=>opt.langs==="all"||/^en/i.test(v.lang));
+  const groups={};voices.forEach(v=>(groups[region(v.lang)]=groups[region(v.lang)]||[]).push(v));
+  const order=Object.keys(groups).sort((a,b)=>(b.includes("United Kingdom")-a.includes("United Kingdom"))||(b.includes("Nigeria")-a.includes("Nigeria"))||a.localeCompare(b));
+  if(opt.eng==="ai"){renderAIVoices();return}
+  const nice=v=>v.name.replace(/^(Google|Microsoft|Samsung)\s*/i,"").replace(/\s*\(.*\)$/,"")+(v.localService?"":" · online");
+  $("#oVoice").innerHTML="<option value=''>Phone default</option>"+order.map(g=>`<optgroup label="${esc(g)}">${groups[g].map(v=>`<option value="${esc(v.name)}">${esc(nice(v))}</option>`).join("")}</optgroup>`).join("");
+  if(opt.voice&&voices.some(v=>v.name===opt.voice))$("#oVoice").value=opt.voice;
+  $("#vNote").textContent=(voices.length?`${voices.length} voice${voices.length>1?"s":""} found on this phone. `:"No voices reported yet. ")+"On Samsung phones, set Settings → General management → Text-to-speech → Preferred engine to Google, because Samsung's own voices aren't available to apps like this. Then tap the gear beside it → Install voice data to add accents. Voices marked online need a connection.";
+}
+if(S){loadVoices();S.onvoiceschanged=loadVoices;let tries=0;const iv=setInterval(()=>{loadVoices();if(++tries>10||voices.length)clearInterval(iv)},500)}
+$("#oVoice").onchange=e=>{if(opt.eng==="ai")opt.aiv=e.target.value;else opt.voice=e.target.value;store.set("opt",opt)};
+/* ---------- natural voices (Kokoro, runs on the phone) ---------- */
+opt.eng=opt.eng||"phone";opt.by=opt.by||"verse";
+// Prayers and stories play straight through once; everything else follows the Repeat line.
+let playMode=null,collView=false;
+const eff=k=>playMode?playMode[k]:opt[k];
+function showMode(){$("#oBy").value=eff("by");$("#oRep").value=eff("rep")}
+showMode();
+for(const k of["by","rep"])$(k==="by"?"#oBy":"#oRep").onchange=e=>{if(playMode){opt.by=playMode.by;opt.rep=playMode.rep;playMode=null}opt[k]=e.target.value;store.set("opt",opt);showMode();showNow()};opt.aiv=opt.aiv||"bf_emma";$("#oEng").value=opt.eng;
+const AI={ready:false,loading:null,worker:null,cache:new Map(),jobs:[],pend:{},busy:null,id:0};
+const BASE=location.href.replace(/[#?].*$/,"").replace(/[^/]*$/,"");
+const MODEL_CHARS=92361116,WASM_SIZE=21596019,VOICES_CHARS=5570694;
+let ctx=null,src=null;
+function ensureCtx(){try{if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state!=="running")ctx.resume()}catch(e){}}
+function renderAIVoices(){
+  $("#oVoice").innerHTML=AIV.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join("");$("#oVoice").value=opt.aiv;
+  $("#vNote").textContent="Natural voices are generated on your phone, so they work offline once downloaded. Emma and Heart sound the most natural. The first reading of each verse can take a few seconds; repeats play instantly.";
+}
+function engUI(){
+  const ai=opt.eng==="ai";$("#aiBox").style.display=ai?"":"none";$("#lblPitch").style.display=ai?"none":"";$("#lblLangs").style.display=ai?"none":"";
+  if(ai){renderAIVoices();if(AI.ready)aiStatus("Natural voices ready.");else if(!AI.loading)aiStatus("Natural voices need a one-time download of about 115 MB. Use Wi-Fi if you can.")}else loadVoices();
+  $("#aiGet").style.display=ai&&!AI.ready&&!AI.loading?"":"none";$("#bgBox").style.display=ai&&AI.ready?"":"none";
+}
+function aiStatus(m){$("#aiStat").textContent=m}
+$("#oEng").onchange=e=>{opt.eng=e.target.value;store.set("opt",opt);stop();engUI()};
+$("#aiGet").onclick=()=>{ensureCtx();loadAI()};
+function apiStatus(){$("#apiStat").textContent=apiKey?"Key saved on this device. "+Object.keys(APIV).map(k=>APIV[k].abbr+(apiIds[k]?" ✓":"")).join(" · "):"No key saved yet."}
+$("#apiSave").onclick=async()=>{const k=$("#apiKeyIn").value.trim();if(!k){toast("Paste your key first");return}
+  apiKey=k;store.set("apikey",k);apiIds={};store.set("apiIds",{});$("#apiKeyIn").value="";$("#apiStat").textContent="Checking your key…";
+  try{await apiBibleId("msg").catch(()=>{});await apiBibleId("amp").catch(()=>{});await apiBibleId("nkjv");apiStatus();toast("Key works. Choose a licensed translation at the top.")}
+  catch(e){apiStatus();$("#apiStat").textContent+=" "+e.message}};
+$("#apiDel").onclick=()=>{apiKey="";apiIds={};store.set("apikey","");store.set("apiIds",{});apiStatus();if(isApi(ver))loadVersion("bsb");toast("Key removed from this device")};
+$("#bgAll").onclick=()=>{const refs=[];COLL.forEach(g=>g.items.forEach(([,r])=>{const x=parseRef(r);if(x)refs.push(x)}));try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  prepareRefs(refs,true,0,"#bgStat");$("#bgAll").style.display="none";toast("Preparing in the background while WordAbide is open")};
+function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",3);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+async function idbGet(k,st="f"){try{const d=await idb();return await new Promise(r=>{const q=d.transaction(st).objectStore(st).get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})}catch(e){return undefined}}
+async function idbPut(k,v,st="f"){try{const d=await idb();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).put(v,k);t.oncomplete=r;t.onerror=r;t.onabort=r})}catch(e){}}
+function b64(s){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+async function fetchB64Parts(urls,onp){const out=[];let got=0;for(const u of urls){const b=await fetchBytes([u],g=>onp(got+g));got+=b.size;out.push(b64(await b.text()))}return new Blob(out)}
+async function fetchBytes(urls,onp){const parts=[];let got=0;for(const u of urls){const r=await fetch(u);if(!r.ok)throw new Error("download failed ("+r.status+")");const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(got)}}return new Blob(parts)}
+function loadAI(){
+  if(AI.loading)return AI.loading;
+  AI.loading=(async()=>{
+    $("#aiGet").style.display="none";
+    let wasm=await idbGet("ort-wasm-1.22"),model=await idbGet("kokoro-q8"),vo=await idbGet("kokoro-voices");
+    const need=(wasm?0:WASM_SIZE)+(model?0:MODEL_CHARS)+(vo?0:VOICES_CHARS);let base=0;
+    const prog=got=>aiStatus(`Downloading natural voices… ${Math.min(99,Math.round((base+got)/need*100))}% of ${Math.round(need/1048576)} MB`);
+    if(!wasm){wasm=await fetchBytes([BASE+"kk/ort/ort-wasm-simd-threaded.jsep.wasm"],prog);base+=WASM_SIZE;await idbPut("ort-wasm-1.22",wasm)}
+    if(!vo){const t=await fetchBytes([BASE+"kk/voices.json"],prog);base+=VOICES_CHARS;vo=JSON.parse(await t.text());await idbPut("kokoro-voices",vo)}
+    if(!model){model=await fetchBytes([BASE+"kk/kokoro/onnx/model_quantized.onnx"],prog);await idbPut("kokoro-q8",model)}
+    aiStatus("Starting natural voices…");
+    const w=new Worker(BASE+"kk/aiworker.js",{type:"module"});AI.worker=w;
+    await new Promise((res,rej)=>{
+      w.onmessage=e=>{const m=e.data;
+        if(m.type==="ready")return res();
+        const j=AI.pend[m.id];delete AI.pend[m.id];AI.busy=null;
+        if(m.type==="audio"&&j){try{ensureCtx();const buf=ctx.createBuffer(1,m.audio.length,m.sr);buf.copyToChannel(m.audio,0);if(j.save)saveClip(j.key,m.audio,m.sr);j.res(buf)}catch(err){j.rej(err)}}
+        else if(m.type==="error"){if(j)j.rej(new Error(m.msg));else return rej(new Error(m.msg))}
+        pump();
+      };
+      w.onerror=e=>rej(new Error(e.message||"worker failed"));
+      Promise.all([model.arrayBuffer(),wasm.arrayBuffer()]).then(([mb,wb])=>w.postMessage({type:"init",base:BASE,model:mb,wasm:wb,voices:vo,voice:opt.aiv},[mb,wb]));
+    });
+    AI.ready=true;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}aiStatus("Natural voices ready. They now work offline on this phone.");engUI();
+  })().catch(e=>{AI.loading=null;aiStatus("Couldn't load natural voices ("+(e&&e.message||e)+"). Phone voices will be used for now.");$("#aiGet").style.display="";$("#aiGet").textContent="Try again"});
+  return AI.loading;
+}
+// Jobs needed right now (pri 2) go ahead of verses being prepared in advance (pri 1).
+// Priorities: 3 = verse being read now, 2 = rest of what's playing, 1 = list on screen, 0 = background.
+// Every voice clip made is kept on the phone, so anything heard or prepared once plays instantly afterwards.
+function toBuf(a){ensureCtx();const f=new Float32Array(a.pcm.length);for(let i=0;i<f.length;i++)f[i]=a.pcm[i]/32767;const b=ctx.createBuffer(1,f.length,a.sr);b.copyToChannel(f,0);return b}
+function saveClip(key,f,sr){const pcm=new Int16Array(f.length);for(let i=0;i<f.length;i++){const v=Math.max(-1,Math.min(1,f[i]));pcm[i]=v*32767}idbPut(key,{sr,pcm},"a")}
+function aiGen(text,pri=1){
+  const key=opt.aiv+"|"+opt.rate+"|"+text;let p=AI.cache.get(key);
+  if(p){if(p.job&&p.job.pri<pri){p.job.pri=pri;pump()}return p}
+  const job={text,key,voice:opt.aiv,speed:+opt.rate,pri,save:audioRule()==="full"};
+  p=new Promise((res,rej)=>{job.res=res;job.rej=rej});p.job=job;
+  p.then(()=>{p.done=true;p.job=null},()=>{AI.cache.delete(key)});
+  AI.cache.set(key,p);
+  if(AI.cache.size>300)for(const[k,v]of AI.cache){if(v.done){AI.cache.delete(k);if(AI.cache.size<=250)break}}
+  (job.save?idbGet(key,"a"):Promise.resolve()).then(a=>{if(a&&a.pcm){try{job.res(toBuf(a));return}catch(e){}}AI.jobs.push(job);pump()});
+  return p;
+}
+function pump(){if(AI.busy||!AI.jobs.length||!AI.worker)return;AI.jobs.sort((a,b)=>b.pri-a.pri);const j=AI.jobs.shift();AI.busy=j;const id=++AI.id;AI.pend[id]=j;AI.worker.postMessage({type:"gen",id,text:j.text,voice:j.voice,speed:j.speed})}
+// The exact words that will be spoken for each verse of a passage.
+function refTexts(ref,story){const ps=expand(ref);return ps.map(([b,c,v],i)=>{let t=B[b][c-1][v-1];if(opt.say==="1"){if(story)t=(i===0?spokenRef(ref)+" ":"")+t;else t=`${spokenBook(b)} ${c}, verse ${v}. `+t}return sayable(t)})}
+function prepareRefs(refs,story,pri,statSel){
+  if(!aiWarm()||audioRule()!=="full")return;
+  if(pri===1)AI.jobs.forEach(j=>{if(j.pri===1)j.pri=0});
+  const verses=[];refs.forEach(r=>refTexts(r,story).forEach(t=>verses.push(Promise.all(aiChunks(t).map(c=>aiGen(c,pri))))));
+  if(!statSel)return;let done=0;const tot=verses.length;
+  const show=()=>{const el=$(statSel);if(!el)return;el.textContent=done>=tot?"Natural voice ready — plays instantly.":`Preparing the natural voice: ${done} of ${tot} verses ready. You can press Play now.`};
+  show();verses.forEach(p=>p.then(()=>{done++;show()},()=>{}));
+}
+const silences={};
+function silence(sec){ensureCtx();return silences[sec]||(silences[sec]=ctx.createBuffer(1,Math.max(1,Math.round(24000*sec)),24000))}
+function playBuf(buf,my){return new Promise(res=>{if(my!==token||!ctx)return res();const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.onended=()=>{if(src===s)src=null;res()};src=s;s.start()})}
+function stopBuf(){if(src){try{src.onended=null;src.stop()}catch(e){}src=null}}
+const aiOn=()=>opt.eng==="ai"&&AI.ready&&ctx;
+async function aiSpeak(text,done){
+  const my=++token;const list=aiChunks(text);
+  try{
+    const ps=list.map(t=>aiGen(t,3));
+    for(const p of ps){
+      if(my!==token)return;
+      if(!p.done)$("#nowMeta").textContent="Preparing the natural voice…";
+      const buf=await p;if(my!==token)return;showNow();
+      await playBuf(buf,my);
+    }
+    if(my===token)done();
+  }catch(e){if(my!==token)return;console.warn(e);toast("Natural voice had a problem, so the phone voice is reading");phoneSpeak(text,done)}
+}
+function pauseFor(sec,cb){
+  const my=token;
+  if(sec>0&&aiOn()&&ctx.state==="running")playBuf(silence(sec),my).then(()=>{if(my===token&&playing)cb()});
+  else timer=setTimeout(cb,sec*1000);
+}
+const spokenBook=b=>NAMES[b].replace(/^Psalms$/,"Psalm").replace(/^1 /,"First ").replace(/^2 /,"Second ").replace(/^3 /,"Third ");
+// "Luke 15, verses 8 to 10." for a passage; "Luke 15, verse 8." for one verse.
+function spokenRef(ref){const ps=expand(ref);if(!ps.length)return "";const a=ps[0],z=ps[ps.length-1],bk=spokenBook(a[0]);
+  if(ps.length===1)return `${bk} ${a[1]}, verse ${a[2]}.`;
+  if(a[0]!==z[0])return `${bk} ${a[1]}, verse ${a[2]}, to ${spokenBook(z[0])} ${z[1]}, verse ${z[2]}.`;
+  if(a[1]!==z[1])return `${bk} ${a[1]}, verse ${a[2]}, to chapter ${z[1]}, verse ${z[2]}.`;
+  return `${bk} ${a[1]}, verses ${a[2]} to ${z[2]}.`}
+function verseSpeech(f,withRef,byP){let t=B[f.b][f.c-1][f.v-1];if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
+function textAt(i,r){const f=flat[i];if(!f)return "";const byP=eff("by")==="passage";return sayable(verseSpeech(f,byP?r===0&&f.first:r===0,byP))}
+const aiWarm=()=>opt.eng==="ai"&&AI.ready;
+function prefetchNext(){if(!aiWarm())return;const byP=eff("by")==="passage";for(let k=1;k<=(byP?3:1);k++){const i=(pos+k)%flat.length;if(flat[i])aiChunks(textAt(i,byP?rep:0)).forEach(c=>aiGen(c,2))}}
+// Prepare the opening words of a passage before Play is pressed.
+function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;const ps=expand(ref);if(!ps.length)return;const[b,c,v]=ps[0];let t=B[b][c-1][v-1];
+  if(opt.say==="1")t=((story||opt.by==="passage")?spokenRef(ref):`${spokenBook(b)} ${c}, verse ${v}.`)+" "+t;aiChunks(sayable(t)).slice(0,3).forEach(aiGen)}
+// Shorter first pieces so the natural voice can start sooner.
+function aiChunks(text){const out=[];chunks(text).forEach((c,i)=>{if(i<3&&c.length>90){const k=c.indexOf(", ",30);if(k>0&&k<c.length-20){out.push(c.slice(0,k+1));out.push(c.slice(k+2));return}}out.push(c)});return out}
+function mediaSession(f){try{if(!("mediaSession"in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:`${NAMES[f.b]} ${f.c}:${f.v}`,artist:"WordAbide",album:ver.toUpperCase()});
+  const ms=navigator.mediaSession;ms.setActionHandler("play",()=>play());ms.setActionHandler("pause",()=>stop());ms.setActionHandler("nexttrack",()=>$("#nextBtn").click());ms.setActionHandler("previoustrack",()=>$("#prevBtn").click())}catch(e){}}
+
+$("#oPitch").value=opt.pitch||"1";$("#oPitch").onchange=e=>{opt.pitch=e.target.value;store.set("opt",opt)};
+$("#oLangs").value=opt.langs||"en";$("#oLangs").onchange=e=>{opt.langs=e.target.value;store.set("opt",opt);loadVoices()};
+$("#vPrev").onclick=()=>{
+  if(!S){toast("This browser can't read aloud");return}
+  if(playing)stop();if(S)S.cancel();
+  if(opt.eng==="ai"){ensureCtx();if(!AI.ready){toast(AI.loading?"Natural voices are still loading":"Download the natural voices first");return}
+    const my=++token;const t=sayable(B&&B[18]&&B[18][22]?B[18][22][0]:"The Lord is my shepherd; I shall not want.");
+    $("#vPrev").textContent="Preparing…";Promise.all(aiChunks(t).map(x=>aiGen(x,3))).then(async bs=>{$("#vPrev").textContent="Preview";for(const b of bs)await playBuf(b,my)}).catch(()=>{$("#vPrev").textContent="Preview";toast("Couldn't preview that voice")});return}
+  const t=sayable(B&&B[18]&&B[18][22]?B[18][22][0]:"The Lord is my shepherd; I shall not want.");
+  const u=new SpeechSynthesisUtterance(t);u.rate=+opt.rate;u.pitch=+(opt.pitch||1);u.lang="en-GB";
+  const v=voices.find(x=>x.name===opt.voice);if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}S.speak(u);
+};
+
+let queue=store.get("queue",[]),flat=[],pos=0,rep=0,playing=false,timer=null,watch=null,sleepAt=0,wake=null,token=0;
+function buildFlat(){flat=[];queue.forEach((r,qi)=>expand(r).forEach((x,j)=>flat.push({b:x[0],c:x[1],v:x[2],qi,first:j===0})))}
+function renderQueue(){
+  $("#qCount").textContent=queue.length;
+  $("#qList").innerHTML=queue.map((r,i)=>`<li><span>${esc(label(r))}</span><button data-qd="${i}" aria-label="Remove">Remove</button></li>`).join("")||"<li class='muted'>Empty</li>";
+}
+$("#qList").onclick=e=>{const i=e.target.dataset.qd;if(i==null)return;queue.splice(+i,1);store.set("queue",queue);stop();buildFlat();renderQueue();showNow()};
+async function setQueue(refs,start=true,mode=null){if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
+function showNow(){
+  const f=flat[pos];
+  if(!f){$("#nowRefT").textContent="Nothing playing yet";return}
+  $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v} · ${ver.toUpperCase()}`;
+  $("#nowText").textContent=B[f.b][f.c-1][f.v-1];
+  const need=+eff("rep");
+  $("#nowMeta").textContent=`Verse ${pos+1} of ${flat.length}`+(playing?` · ${eff("by")==="passage"?"passage":"verse"} reading ${rep+1}${need?` of ${need}`:""}`:"");
+}
+// Split a verse into short pieces: long single utterances get cut off on some phones.
+function chunks(t){
+  const parts=t.match(/[^.!?;:]+[.!?;:]+["'”’)]*\s*|[^.!?;:]+$/g)||[t];const out=[];
+  for(let p of parts){p=p.trim();if(!p)continue;
+    while(p.length>180){let i=p.lastIndexOf(", ",180);if(i<60)i=p.lastIndexOf(" ",180);if(i<1)i=180;out.push(p.slice(0,i+1).trim());p=p.slice(i+1).trim()}
+    if(p)out.push(p)}
+  return out;
+}
+let liveU=[];// keep utterances referenced so the browser doesn't drop their end event
+function phoneSpeak(text,done){
+  if(!S){toast("This browser can't read aloud");stop();return}
+  const my=++token;const list=chunks(text);let i=0;
+  const v=voices.find(x=>x.name===opt.voice);
+  const next=()=>{
+    if(my!==token)return;
+    if(i>=list.length){liveU=[];done();return}
+    const piece=list[i++];const u=new SpeechSynthesisUtterance(piece);liveU.push(u);
+    u.rate=+opt.rate;u.pitch=+(opt.pitch||1);u.lang="en-GB";if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}
+    let fin=false;const end=()=>{if(fin||my!==token)return;fin=true;clearTimeout(watch);next()};
+    u.onend=end;u.onerror=e=>{if(e.error!=="interrupted"&&e.error!=="canceled")end()};
+    // Safety net only: if no end event arrives, move on once the phone has gone quiet.
+    const est=(piece.length/6/+opt.rate+4)*1000;
+    const check=()=>{if(fin||my!==token)return;if(S.speaking||S.pending)watch=setTimeout(check,1500);else end()};
+    clearTimeout(watch);watch=setTimeout(check,est);
+    S.speak(u);
+  };
+  next();
+}
+// Words in capitals (LORD, GOD) are read letter by letter by some voices, so say them as normal words.
+const sayable=t=>t.replace(/\b([A-Z])([A-Z]+)\b/g,(m,a,b)=>a+b.toLowerCase());
+function speak(text,done){
+  text=sayable(text);
+  if(opt.eng==="ai"){if(aiOn()){aiSpeak(text,done);prefetchNext();return}if(!speak.warned){speak.warned=1;toast(AI.loading?"Natural voices still loading, using the phone voice for now":"Download the natural voices in Playback settings first")}}
+  phoneSpeak(text,done);
+}
+function step(){
+  if(!playing)return;
+  if(sleepAt&&Date.now()>sleepAt){stop();toast("Sleep timer finished");return}
+  const f=flat[pos];if(!f){stop();return}
+  showNow();
+  const byP=eff("by")==="passage";
+  const t=verseSpeech(f,byP?rep===0&&f.first:rep===0,byP);mediaSession(f);
+  speak(t,()=>{
+    if(!playing)return;const need=+eff("rep");
+    if(byP){
+      const nx=pos+1,end=nx>=flat.length||flat[nx].qi!==f.qi;
+      if(!end){pos=nx;store.set("pos",pos);pauseFor(0.3,step);return}
+      rep++;
+      if(need===0||rep<need){pos=flat.findIndex(x=>x.qi===f.qi);pauseFor(+opt.gap,step);return}
+      rep=0;pos=nx;
+    }else{
+      rep++;
+      if(need===0||rep<need){pauseFor(+opt.gap,step);return}
+      rep=0;pos++;
+    }
+    if(pos>=flat.length){if(opt.loop==="1")pos=0;else{stop();pos=0;showNow();return}}
+    store.set("pos",pos);pauseFor(Math.min(+opt.gap,5)+0.4,step);
+  });
+}
+async function lockOn(){try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
+function armSleep(){sleepAt=+opt.sleep&&playing?Date.now()+opt.sleep*60000:0}
+function noAudio(){toast("Reading aloud isn't permitted for "+APIV[ver].name+". Switch to BSB, WEB or The Message to listen.")}
+function play(){
+  if(audioRule()==="none"){noAudio();return}
+  if(!flat.length){toast("Choose some verses first");return}
+  ensureCtx();AI.jobs.forEach(j=>{if(j.pri>2)j.pri=2});if(S)S.cancel();stopBuf();clearTimeout(timer);playing=true;armSleep();lockOn();
+  setPlayUI(true);$("#stage").classList.add("on");if(aiOn())step();else timer=setTimeout(step,80);
+}
+function stop(){
+  playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();
+  setPlayUI(false);$("#stage").classList.remove("on");try{wake&&wake.release()}catch(e){}wake=null;showNow();
+}
+function setPlayUI(on){$("#playLbl").textContent=on?"Pause":"Play";$("#playBtn").setAttribute("aria-label",on?"Pause":"Play");$("#playIco").innerHTML=on?'<path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z"/>':'<path d="M7 4.5v15L20 12z"/>'}
+$("#playBtn").onclick=()=>playing?stop():play();
+$("#stopBtn").onclick=()=>{stop();pos=0;rep=0;showNow()};
+$("#nextBtn").onclick=()=>{if(!flat.length)return;pos=(pos+1)%flat.length;rep=0;playing?play():showNow()};
+$("#prevBtn").onclick=()=>{if(!flat.length)return;pos=(pos-1+flat.length)%flat.length;rep=0;playing?play():showNow()};
+document.addEventListener("visibilitychange",()=>{if(playing&&document.visibilityState==="visible")lockOn()});
+
+/* ---------- playlists ---------- */
+let lists=store.get("lists",[]);
+const saveLists=()=>store.set("lists",lists);
+function sheet(html){$("#sheetIn").innerHTML=html;$("#sheet").classList.add("show")}
+const closeSheet=()=>$("#sheet").classList.remove("show");
+$("#sheet").onclick=e=>{if(e.target.id==="sheet"||e.target.dataset.close!=null)closeSheet()};
+function pickList(refs){
+  sheet(`<h2>Add to playlist</h2><p class="muted">${esc(refs.length===1?label(refs[0]):refs.length+" passages")}</p>
+  <div class="row"><input id="nlName" placeholder="New playlist name" aria-label="New playlist name"><button class="pri" id="nlMake">Create</button></div>
+  <ul class="res">${lists.map((l,i)=>`<li><button data-li="${i}" style="width:100%;text-align:left">${esc(l.name)} <span class="muted">· ${l.refs.length}</span></button></li>`).join("")}</ul>
+  <div class="row" style="margin-top:12px"><button data-close>Cancel</button></div>`);
+  $("#nlMake").onclick=()=>{const n=$("#nlName").value.trim()||"My verses";lists.push({name:n,refs:refs.slice()});saveLists();closeSheet();toast(`Saved to “${n}”`);renderLists()};
+  $("#sheetIn").querySelectorAll("[data-li]").forEach(b=>b.onclick=()=>{const l=lists[+b.dataset.li];refs.forEach(r=>{if(!l.refs.includes(r))l.refs.push(r)});saveLists();closeSheet();toast(`Added to “${l.name}”`);renderLists()});
+}
+$("#saveQ").onclick=()=>queue.length?pickList(queue):toast("Nothing in the list yet");
+let openList=-1;
+function renderLists(){
+  const el=$("#lBody");
+  if(openList>=0&&lists[openList]){
+    const l=lists[openList];
+    if(isApi(ver)&&!loadedRefs(l.refs)){el.innerHTML=loadingHTML;ensureRefs(l.refs).then(renderLists).catch(e=>apiErr(e,el));return}
+    el.innerHTML=`<div class="row"><button id="lBack">‹ All playlists</button></div><h2>${esc(l.name)}</h2>
+    <p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="lPlay">Play all</button><button id="lRen">Rename</button><button id="lDel">Delete</button></div>
+    ${l.refs.length?`<ul class="res">${l.refs.map((r,i)=>`<li><div class="r">${esc(label(r))}</div><div class="t scrip">${esc(textOf(r))}</div><div class="acts"><button data-a="play" data-i="${i}">Play</button><button data-a="up" data-i="${i}" aria-label="Move up">↑</button><button data-a="down" data-i="${i}" aria-label="Move down">↓</button><button data-a="rm" data-i="${i}">Remove</button></div></li>`).join("")}</ul>`:`<div class="empty muted">This playlist is empty. Add verses from Read, Topics or Search.</div>`}`;
+    $("#lBack").onclick=()=>{openList=-1;renderLists()};
+    if(l.refs.length&&!$("#p-lists").hidden)prepareRefs(l.refs,true,1,"#prepStat");
+    $("#lPlay").onclick=()=>l.refs.length&&setQueue(l.refs,true,"story");
+    $("#lRen").onclick=()=>{sheet(`<h2>Rename</h2><div class="row"><input id="rn" value="${esc(l.name)}" aria-label="Name"><button class="pri" id="rnOk">Save</button><button data-close>Cancel</button></div>`);$("#rnOk").onclick=()=>{l.name=$("#rn").value.trim()||l.name;saveLists();closeSheet();renderLists()}};
+    $("#lDel").onclick=()=>{sheet(`<h2>Delete “${esc(l.name)}”?</h2><p class="muted">This can't be undone.</p><div class="row"><button class="pri" id="dOk">Delete</button><button data-close>Keep it</button></div>`);$("#dOk").onclick=()=>{lists.splice(openList,1);openList=-1;saveLists();closeSheet();renderLists()}};
+    el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const i=+b.dataset.i,a=b.dataset.a;
+      if(a==="play")setQueue([l.refs[i]],true,"story");
+      if(a==="rm")l.refs.splice(i,1);
+      if(a==="up"&&i>0)[l.refs[i-1],l.refs[i]]=[l.refs[i],l.refs[i-1]];
+      if(a==="down"&&i<l.refs.length-1)[l.refs[i+1],l.refs[i]]=[l.refs[i],l.refs[i+1]];
+      saveLists();if(a!=="play")renderLists()});
+    return;
+  }
+  el.innerHTML=`<h2>Your playlists</h2>`+(lists.length?`<ul class="res">${lists.map((l,i)=>`<li style="display:flex;gap:8px;align-items:center;justify-content:space-between"><button data-o="${i}" style="flex:1;text-align:left;border:0;background:none;padding:0"><b>${esc(l.name)}</b><br><span class="muted" style="font-size:14px">${l.refs.length} passages</span></button><button class="pri" data-p="${i}">Play</button></li>`).join("")}</ul>`:`<div class="empty"><p style="margin-top:0">No playlists yet.</p><p class="muted" style="margin-bottom:0">Open a topic and press “Save as playlist”, or choose verses in Read and add them. Playlists stay on this phone.</p></div>`);
+  el.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{openList=+b.dataset.o;renderLists()});
+  el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const l=lists[+b.dataset.p];l.refs.length?setQueue(l.refs,true,"story"):toast("That playlist is empty")});
+}
+
+/* ---------- results list (topics, search, related) ---------- */
+function resultList(refs,hl,titles){
+  return `<ul class="res">${refs.map((r,i)=>{let t=esc(textOf(r));if(hl)t=hl(t);return `<li><div class="r">${titles&&titles[i]?esc(titles[i])+" · ":""}${esc(label(r))}</div><div class="t scrip">${t}</div><div class="acts"><button data-a="play" data-r="${r}">Play</button><button data-a="add" data-r="${r}">Add to playlist</button><button data-a="rel" data-r="${r}">Related</button><button data-a="read" data-r="${r}">Open chapter</button></div></li>`}).join("")}</ul>`;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-r]");if(!b)return;const r=b.dataset.r,a=b.dataset.a;
+  if(a==="play"){closeSheet();setQueue([r],true,"story")}
+  if(a==="add")pickList([r]);
+  if(a==="rel")related(r);
+  if(a==="read"){closeSheet();const s=P(r.split("-")[0]);tab("read");showChapter(s[0],s[1],s[2])}
+});
+async function related(r){
+  sheet(`<p class="muted">Loading related verses…</p>`);
+  try{XR=XR||await getJSON("xref")}catch(e){sheet(`<p>Couldn't load related verses.</p><button data-close>Close</button>`);return}
+  const first=r.split("-")[0];const refs=(XR[first]||[]).filter(x=>expand(x).length);
+  if(isApi(ver)){try{await ensureRefs([first,...refs])}catch(e){sheet(`<p>${esc(e.message)}</p><button data-close>Close</button>`);return}}
+  sheet(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Related to ${esc(label(first))}</h2><button data-close>Close</button></div>`+(refs.length?`<div class="row"><button class="pri" id="relPlay">Play all</button><button id="relSave">Save as playlist</button></div>`+resultList(refs):`<div class="empty muted">No related verses listed for this one.</div>`));
+  if(refs.length){$("#relPlay").onclick=()=>{closeSheet();setQueue([first,...refs],true,"story")};$("#relSave").onclick=()=>pickList([first,...refs])}
+}
+
+/* ---------- topics ---------- */
+const COLL=[
+{g:"Prayers of Paul",k:"pauline prayers paul's prayers apostle paul epistles",items:[
+["For wisdom and revelation","Ephesians 1:15-23"],["To know the love of Christ","Ephesians 3:14-21"],["For love that abounds","Philippians 1:9-11"],["To be filled with knowledge of His will","Colossians 1:9-14"],["For love and holiness","1 Thessalonians 3:11-13"],["To be sanctified completely","1 Thessalonians 5:23-24"],["To be worthy of His calling","2 Thessalonians 1:11-12"],["For comfort and strength","2 Thessalonians 2:16-17"],["For the Lord's peace","2 Thessalonians 3:16"],["For unity and praise","Romans 15:5-6"],["For hope and joy","Romans 15:13"],["Thanksgiving for the church","1 Corinthians 1:4-9"],["For Israel's salvation","Romans 10:1"],["For partnership in the faith","Philemon 1:4-7"],["Grace, love and fellowship","2 Corinthians 13:14"]]},
+{g:"Prayers of Jesus",k:"jesus christ prayers lord's prayer our father",items:[
+["The Lord's Prayer","Matthew 6:9-13"],["Thanks to the Father","Matthew 11:25-26"],["The High Priestly Prayer","John 17:1-26"],["In Gethsemane","Matthew 26:36-46"],["At Lazarus' tomb","John 11:41-42"],["Prayers from the cross","Luke 23:34-46"]]},
+{g:"Prayers in the Old Testament",k:"old testament prayers intercession repentance",items:[
+["Moses pleads for Israel","Exodus 32:11-14"],["Hannah's prayer","1 Samuel 2:1-10"],["Solomon asks for wisdom","1 Kings 3:5-14"],["Solomon dedicates the temple","1 Kings 8:22-30"],["Elijah on Mount Carmel","1 Kings 18:36-39"],["Hezekiah's prayer for deliverance","2 Kings 19:14-19"],["The prayer of Jabez","1 Chronicles 4:10"],["David's prayer of praise","1 Chronicles 29:10-13"],["Jehoshaphat's prayer","2 Chronicles 20:5-12"],["Nehemiah's prayer","Nehemiah 1:4-11"],["David's prayer of repentance","Psalm 51:1-17"],["Daniel's prayer of confession","Daniel 9:3-19"],["Jonah's prayer from the fish","Jonah 2:1-10"],["Habakkuk's prayer","Habakkuk 3:17-19"]]},
+{g:"Prayers of the early church",k:"acts church prayers boldness",items:[
+["Prayer for boldness","Acts 4:24-31"],["Stephen's last prayer","Acts 7:59-60"],["Prayer for Peter in prison","Acts 12:5-12"]]},
+{g:"Blessings and songs",k:"benediction blessing doxology song canticle magnificat",items:[
+["The priestly blessing","Numbers 6:24-26"],["The song of Moses","Exodus 15:1-18"],["Mary's song (Magnificat)","Luke 1:46-55"],["Zechariah's song","Luke 1:68-79"],["Simeon's song","Luke 2:29-32"],["The God of peace equip you","Hebrews 13:20-21"],["To Him who is able","Jude 1:24-25"],["Glory in the church","Ephesians 3:20-21"]]},
+{g:"Stories: beginnings and patriarchs",k:"stories old testament genesis",items:[
+["Creation","Genesis 1:1-2:3"],["The fall","Genesis 3:1-24"],["Noah and the flood","Genesis 6:9-8:22"],["God's covenant rainbow","Genesis 9:8-17"],["The tower of Babel","Genesis 11:1-9"],["The call of Abram","Genesis 12:1-9"],["Abraham offers Isaac","Genesis 22:1-19"],["Jacob's ladder","Genesis 28:10-22"],["Jacob wrestles with God","Genesis 32:22-32"],["Joseph sold by his brothers","Genesis 37:1-36"],["Joseph forgives his brothers","Genesis 45:1-15"]]},
+{g:"Stories: Moses to the kings",k:"stories old testament exodus judges kings",items:[
+["The burning bush","Exodus 3:1-15"],["The Passover","Exodus 12:1-32"],["Crossing the Red Sea","Exodus 14:10-31"],["The Ten Commandments","Exodus 20:1-17"],["The walls of Jericho","Joshua 6:1-27"],["Gideon's call","Judges 6:11-24"],["Samson and Delilah","Judges 16:4-31"],["Ruth and Naomi","Ruth 1:1-22"],["God calls Samuel","1 Samuel 3:1-21"],["David and Goliath","1 Samuel 17:1-54"],["David and Bathsheba","2 Samuel 11:1-12:13"],["Elijah and the prophets of Baal","1 Kings 18:16-39"],["Elijah hears the gentle whisper","1 Kings 19:1-18"],["Naaman is healed","2 Kings 5:1-15"],["Esther's courage","Esther 4:1-17"]]},
+{g:"Stories: prophets and exile",k:"stories old testament prophets daniel jonah",items:[
+["Isaiah sees the Lord","Isaiah 6:1-8"],["The suffering servant","Isaiah 52:13-53:12"],["The fiery furnace","Daniel 3:1-30"],["Daniel in the lions' den","Daniel 6:1-28"],["Jonah runs from God","Jonah 1:1-17"],["The valley of dry bones","Ezekiel 37:1-14"]]},
+{g:"Stories: the life of Jesus",k:"stories gospels jesus miracles",items:[
+["The birth of Jesus","Luke 2:1-20"],["The wise men","Matthew 2:1-12"],["The boy Jesus in the temple","Luke 2:41-52"],["The baptism of Jesus","Matthew 3:13-17"],["The temptation in the wilderness","Matthew 4:1-11"],["Water into wine","John 2:1-11"],["Nicodemus","John 3:1-21"],["The woman at the well","John 4:1-42"],["The Beatitudes","Matthew 5:1-12"],["Jesus calms the storm","Mark 4:35-41"],["Feeding the five thousand","John 6:1-14"],["Walking on water","Matthew 14:22-33"],["The transfiguration","Matthew 17:1-13"],["Lazarus raised from the dead","John 11:1-44"],["Zacchaeus","Luke 19:1-10"],["The triumphal entry","Matthew 21:1-11"],["Jesus washes the disciples' feet","John 13:1-17"],["The Last Supper","Luke 22:7-23"],["The crucifixion","Luke 23:26-49"],["The resurrection","John 20:1-18"],["The road to Emmaus","Luke 24:13-35"],["Thomas believes","John 20:24-29"],["Breakfast by the sea","John 21:1-19"],["The Great Commission","Matthew 28:16-20"]]},
+{g:"Parables of Jesus",k:"stories parables",items:[
+["The sower","Matthew 13:1-23"],["The good Samaritan","Luke 10:25-37"],["The lost sheep","Luke 15:1-7"],["The lost coin","Luke 15:8-10"],["The prodigal son","Luke 15:11-32"],["The wise and foolish builders","Matthew 7:24-27"],["The mustard seed","Matthew 13:31-32"],["The persistent widow","Luke 18:1-8"],["The Pharisee and the tax collector","Luke 18:9-14"],["The talents","Matthew 25:14-30"],["The ten virgins","Matthew 25:1-13"],["The unforgiving servant","Matthew 18:21-35"]]},
+{g:"Stories: the early church",k:"stories acts apostles",items:[
+["The ascension","Acts 1:6-11"],["Pentecost","Acts 2:1-41"],["The lame man healed","Acts 3:1-10"],["Saul meets Jesus","Acts 9:1-19"],["Peter and Cornelius","Acts 10:1-48"],["Peter freed from prison","Acts 12:1-19"],["Paul and Silas in prison","Acts 16:16-34"],["Shipwreck","Acts 27:13-44"]]},
+{g:"Well-known passages",k:"famous favourite passages chapters comfort",items:[
+["The Lord is my shepherd","Psalm 23"],["Under His wings","Psalm 91"],["My help comes from the Lord","Psalm 121"],["You have searched me and known me","Psalm 139"],["Trust in the Lord","Proverbs 3:5-6"],["They will soar on wings like eagles","Isaiah 40:28-31"],["Fear not, I am with you","Isaiah 41:10"],["Plans to give you hope","Jeremiah 29:11-13"],["His mercies are new every morning","Lamentations 3:22-26"],["Be strong and courageous","Joshua 1:9"],["Come to Me, all who are weary","Matthew 11:28-30"],["Do not worry","Matthew 6:25-34"],["I am the way","John 14:1-6"],["Nothing can separate us","Romans 8:28-39"],["The love chapter","1 Corinthians 13"],["The fruit of the Spirit","Galatians 5:22-23"],["The armour of God","Ephesians 6:10-18"],["Rejoice and do not be anxious","Philippians 4:4-9"],["The hall of faith","Hebrews 11"],["Run the race","Hebrews 12:1-3"],["A new heaven and a new earth","Revelation 21:1-7"]]}
+];
+
+const words=q=>q.toLowerCase().replace(/[^a-z0-9' ]/g," ").split(/\s+/).filter(Boolean);
+function collMatches(q){
+  const w=words(q);if(!w.length)return{groups:[],items:[]};
+  const has=(hay,ww)=>ww.every(x=>hay.includes(x.replace(/s$/,"")));
+  const groups=[],items=[];
+  COLL.forEach((g,gi)=>{if(has((g.g+" "+g.k).toLowerCase(),w))groups.push(gi);g.items.forEach(([t,r],ii)=>{if(has((t+" "+r).toLowerCase(),w))items.push([gi,ii])})});
+  return{groups,items};
+}
+const collChips=m=>m.groups.map(gi=>`<button data-grp="${gi}">${esc(COLL[gi].g)} <span class="muted">· ${COLL[gi].items.length}</span></button>`).join("")+m.items.slice(0,40).map(([gi,ii])=>`<button data-item="${gi}.${ii}">${esc(COLL[gi].items[ii][0])} <span class="muted">· ${esc(COLL[gi].items[ii][1])}</span></button>`).join("");
+function renderTopicHome(q){collView=false;
+  const el=$("#topBody");q=(q||"").trim().toLowerCase();
+  if(!q){el.innerHTML=`<h2>Prayers and stories</h2><div class="chips">${COLL.map((g,gi)=>`<button data-grp="${gi}">${esc(g.g)} <span class="muted">· ${g.items.length}</span></button>`).join("")}</div>`+(TOP?`<h2>Popular topics</h2><div class="chips">${FEAT.filter(t=>TOP[t]).map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div><p class="muted">Or type above to search every story, prayer and ${Object.keys(TOP).length.toLocaleString("en-GB")} topics.</p>`:`<p class="muted">Loading topics…</p>`);return}
+  const m=collMatches(q);
+  const keys=TOP?Object.keys(TOP):[];const hit=keys.filter(k=>k.includes(q)).sort((a,b)=>(b.startsWith(q)-a.startsWith(q))||a.length-b.length).slice(0,60);
+  let h="";
+  if(m.groups.length||m.items.length)h+=`<h2>Prayers and stories</h2><div class="chips">${collChips(m)}</div>`;
+  if(hit.length)h+=`<h2>Topics</h2><div class="chips">${hit.map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
+  el.innerHTML=h||`<div class="empty muted">Nothing matches “${esc(q)}”. Try a shorter word, or use Search to find it in the text.</div>`;
+}
+async function openRefs(title,sub,refs,titles){
+  refs=refs.filter(r=>r&&expand(r).length);
+  if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}
+  $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Explore</button></div><h2>${esc(title)}</h2><p class="muted" style="margin-top:0">${esc(sub)}</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs,null,titles);
+  $("#tBack").onclick=()=>renderTopicHome($("#topIn").value);
+  $("#tPlay").onclick=()=>setQueue(refs,true,"story");
+  $("#tSave").onclick=()=>{lists.push({name:title,refs});saveLists();renderLists();toast("Saved as a playlist")};
+  collView=true;warmRef(refs[0],true);prepareRefs(refs,true,1,"#prepStat");window.scrollTo({top:$("#topBody").offsetTop-80});
+}
+function openGroup(gi){const g=COLL[gi];const it=g.items.map(([t,r])=>[t,parseRef(r)]).filter(x=>x[1]);openRefs(g.g,`${it.length} passages`,it.map(x=>x[1]),it.map(x=>x[0]))}
+function openItem(gi,ii){const[t,r]=COLL[gi].items[ii];const ref=parseRef(r);if(ref)openRefs(t,COLL[gi].g,[ref],[t])}
+async function openTopic(t){collView=true;
+  const refs=(TOP[t]||[]).filter(r=>expand(r).length);
+  if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}window.scrollTo({top:$("#topBody").offsetTop-80});
+  $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Topics</button></div><h2>${esc(t[0].toUpperCase()+t.slice(1))}</h2><p class="muted" style="margin-top:0">${refs.length} passages, most helpful first.</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs);
+  $("#tBack").onclick=()=>renderTopicHome($("#topIn").value);
+  $("#tPlay").onclick=()=>setQueue(refs,true,"story");
+  $("#tSave").onclick=()=>{lists.push({name:t[0].toUpperCase()+t.slice(1),refs});saveLists();renderLists();toast("Saved as a playlist")};
+  prepareRefs(refs,true,1,"#prepStat");
+}
+$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item]");if(!b)return;if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
+$("#sBody").addEventListener("click",e=>{const b=e.target.closest("[data-grp],[data-item]");if(!b)return;tab("topics");if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}});
+$("#topIn").oninput=e=>renderTopicHome(e.target.value);
+
+/* ---------- search ---------- */
+$("#sForm").onsubmit=async e=>{
+  e.preventDefault();const q=$("#sIn").value.trim().toLowerCase();if(!q)return;
+  const mode=$("#sMode").value;const words=q.split(/\s+/).filter(Boolean);const out=[];
+  const api=isApi(ver);let SB=B;if(api){$("#sBody").innerHTML=loadingHTML;try{SB=await getJSON("bsb")}catch(err){return apiErr(err,$("#sBody"))}}
+  for(let b=0;b<66;b++)SB[b].forEach((ch,ci)=>ch.forEach((t,vi)=>{const l=t.toLowerCase();if(mode==="phrase"?l.includes(q):words.every(w=>l.includes(w)))out.push(`${b}.${ci+1}.${vi+1}`)}));
+  const shown=out.slice(0,api?20:150);
+  if(api&&shown.length){try{await ensureRefs(shown)}catch(err){return apiErr(err,$("#sBody"))}}
+  const terms=(mode==="phrase"?[q]:words).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).map(w=>esc(w));
+  const re=new RegExp("("+terms.join("|")+")","gi");
+  const cm=collMatches(q);const cmH=cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div><h2>Verses</h2>`:"";
+  $("#sBody").innerHTML=cmH+(out.length?`<p class="muted">${api?`Searched the BSB wording; showing the first ${shown.length} of ${out.length.toLocaleString("en-GB")} matching verses in the ${ver.toUpperCase()}.`:`${out.length.toLocaleString("en-GB")} verses${out.length>150?", first 150 shown":""}.`}</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown,t=>t.replace(re,"<mark>$1</mark>")):`<div class="empty muted">No verses contain that in the ${ver.toUpperCase()}. Different translations word things differently, so try another translation or fewer words.</div>`);
+  if(out.length){$("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown)}
+};
+
+/* ---------- reader ---------- */
+let cur=store.get("where",[42,3]),selA=null,selB=null;
+$("#bookSel").innerHTML=NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join("");
+function fillCh(b){$("#chSel").innerHTML=B[b].map((_,i)=>`<option value="${i+1}">Chapter ${i+1}</option>`).join("")}
+function showChapter(b,c,focusV){
+  if(!B[b]||!B[b][c-1])return;cur=[b,c];store.set("where",cur);
+  $("#bookSel").value=b;fillCh(b);$("#chSel").value=c;
+  if(isApi(ver)&&!B[b][c-1].loaded){$("#verses").innerHTML=loadingHTML;const v=ver;ensureChapters([[b,c]]).then(()=>{if(ver===v&&cur[0]===b&&cur[1]===c)showChapter(b,c,focusV)}).catch(e=>apiErr(e,$("#verses")));return}
+  $("#verses").innerHTML=B[b][c-1].map((t,i)=>t?`<p data-v="${i+1}"><sup>${i+1}</sup>${esc(t)}</p>`:"").join("")+citeHTML();
+  selA=selB=null;paintSel();
+  if(focusV){selA=focusV;paintSel();const p=$(`#verses [data-v="${focusV}"]`);p&&p.scrollIntoView({block:"center"})}
+}
+function warmSel(){try{warmRef(selRef(),false)}catch(e){}}
+function selRef(){if(!selA)return null;const[b,c]=cur;const a=Math.min(selA,selB||selA),z=Math.max(selA,selB||selA);return a===z?`${b}.${c}.${a}`:`${b}.${c}.${a}-${b}.${c}.${z}`}
+function paintSel(){
+  const a=selA&&Math.min(selA,selB||selA),z=selA&&Math.max(selA,selB||selA);
+  document.querySelectorAll("#verses p[data-v]").forEach(p=>p.classList.toggle("sel",!!selA&&+p.dataset.v>=a&&+p.dataset.v<=z));
+  $("#selBar").classList.toggle("show",!!selA);if(selA)$("#selLbl").textContent=label(selRef());
+}
+$("#verses").onclick=e=>{const p=e.target.closest("p[data-v]");if(!p)return;const v=+p.dataset.v;
+  if(!selA||selB)selA=v,selB=null;else if(v===selA)selA=null;else selB=v;paintSel();clearTimeout(warmSel.t);warmSel.t=setTimeout(warmSel,600)};
+$("#selPlay").onclick=()=>setQueue([selRef()]);
+$("#selAdd").onclick=()=>pickList([selRef()]);
+$("#selRel").onclick=()=>related(selRef());
+$("#selClear").onclick=()=>{selA=selB=null;paintSel()};
+$("#bookSel").onchange=e=>showChapter(+e.target.value,1);
+$("#chSel").onchange=e=>showChapter(cur[0],+e.target.value);
+$("#chNext").onclick=()=>{const[b,c]=cur;if(c<B[b].length)showChapter(b,c+1);else if(b<65)showChapter(b+1,1)};
+$("#chPrev").onclick=()=>{const[b,c]=cur;if(c>1)showChapter(b,c-1);else if(b>0)showChapter(b-1,B[b-1].length)};
+$("#goForm").onsubmit=async e=>{e.preventDefault();const r=parseRef($("#goIn").value);if(!r){toast("I couldn't read that reference");return}
+  const s=P(r.split("-")[0]);if(isApi(ver)){$("#verses").innerHTML=loadingHTML;try{await ensureRefs([r])}catch(err){return apiErr(err,$("#verses"))}}showChapter(s[0],s[1]);
+  if(r.includes("-")||$("#goIn").value.includes(":")){const e2=P((r.split("-")[1]||r.split("-")[0]));selA=s[2];selB=e2[1]===s[1]&&e2[2]!==s[2]?e2[2]:null;paintSel();const p=$(`#verses [data-v="${s[2]}"]`);p&&p.scrollIntoView({block:"center"})}};
+
+/* ---------- tabs & boot ---------- */
+function tab(t){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));["read","topics","search","lists"].forEach(x=>$("#p-"+x).hidden=x!==t);store.set("tab",t)}
+document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
+async function loadVersion(v){
+  stop();
+  if(isApi(v)&&!apiKey){toast("Add your API.Bible key in Playback settings to use "+APIV[v].name);$("#ver").value=ver;$("#optBox").open=true;$("#apiKeyIn").focus();if(B)return;v="bsb"}
+  try{if(isApi(v)){const base=await getJSON("bsb","Berean Standard Bible");B=base.map(bk=>bk.map(ch=>ch.map(()=>"")))}else B=await getJSON(v,{bsb:"Berean Standard Bible",webbe:"World English Bible"}[v]||"Bible")}
+  catch(e){$("#verses").innerHTML=`<p>Couldn't load the text. Check your connection and reload.</p>`;return}
+  ver=v;store.set("ver",v);$("#ver").value=v;document.body.classList.toggle("lic",isApi(v));$("#apiLine").style.display=isApi(v)?"":"none";
+  if(isApi(v)){apiCopyright(v);try{await ensureRefs(queue)}catch(e){apiErr(e)}}
+  buildFlat();pos=Math.min(store.get("pos",0),Math.max(flat.length-1,0));renderQueue();showNow();
+  showChapter(cur[0],cur[1]);renderLists();
+  if($("#sIn").value&&$("#sBody .res"))$("#sForm").requestSubmit();
+}
+$("#ver").onchange=e=>loadVersion(e.target.value);
+renderCopyright();apiStatus();engUI();if(opt.eng==="ai")idbGet("kokoro-q8").then(m=>{if(m)loadAI()});
+tab(store.get("tab","read"));
+loadVersion(ver).then(async()=>{try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
+renderTopicHome("");
+}
+</script>
+</body>
+</html>
