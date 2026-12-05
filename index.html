@@ -513,9 +513,11 @@ function chunks(t){
   return out;
 }
 let liveU=[];// keep utterances referenced so the browser doesn't drop their end event
+// Join short clauses into pieces of up to ~220 characters: fewer restarts of the phone's speech engine.
+function phoneChunks(t){const out=[];for(const c of chunks(t)){const last=out[out.length-1];if(last&&last.length+c.length<220)out[out.length-1]=last+" "+c;else out.push(c)}return out}
 function phoneSpeak(text,done){
   if(!S){toast("This browser can't read aloud");stop();return}
-  const my=++token;const list=chunks(text);let i=0;
+  const my=++token;const list=phoneChunks(text);let i=0;
   const v=voices.find(x=>x.name===opt.voice);
   const next=()=>{
     if(my!==token)return;
@@ -560,7 +562,7 @@ function step(){
       rep=0;pos++;
     }
     if(pos>=flat.length){if(opt.loop==="1")pos=0;else{stop();pos=0;showNow();return}}
-    store.set("pos",pos);pauseFor(Math.min(+opt.gap,5)+0.4,step);
+    store.set("pos",pos);pauseFor(0.5,step);
   });
 }
 async function lockOn(){try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
