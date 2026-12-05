@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WordAbide Scripture Meditation</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#6e1d5a">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Figtree:wght@400;600;700&display=swap">
 <style>
@@ -772,6 +776,7 @@ async function loadVersion(v){
   if($("#sIn").value&&$("#sBody .res"))$("#sForm").requestSubmit();
 }
 $("#ver").onchange=e=>loadVersion(e.target.value);
+try{if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")}catch(e){}
 renderCopyright();apiStatus();engUI();if(opt.eng==="ai")idbGet("kokoro-q8").then(m=>{if(m)loadAI()});
 tab(store.get("tab","read"));
 loadVersion(ver).then(async()=>{try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
