@@ -385,7 +385,12 @@ function loadAI(){
     if(!vo){const t=await fetchBytes([BASE+"kk/voices.json"],prog);base+=VOICES_CHARS;vo=JSON.parse(await t.text());await idbPut("kokoro-voices",vo)}
     if(!model){model=await fetchBytes([BASE+"kk/kokoro/onnx/model_quantized.onnx"],prog);await idbPut("kokoro-q8",model)}
     aiStatus("Starting natural voices…");
-    const w=new Worker(BASE+"kk/aiworker.js",{type:"module"});AI.worker=w;
+    // The small engine files are saved alongside the model so natural voices also start offline.
+    let eng=await idbGet("engine-v1");
+    if(!eng){const get=async f=>{const r=await fetch(BASE+"kk/"+f);if(!r.ok)throw new Error("download failed ("+r.status+")");return r.text()};
+      eng={worker:await get("aiworker.js"),kokoro:await get("kokoro.web.js"),mjs:await get("ort/ort-wasm-simd-threaded.jsep.mjs"),cfg:await get("kokoro/config.json"),tok:await get("kokoro/tokenizer.json"),tokcfg:await get("kokoro/tokenizer_config.json")};
+      await idbPut("engine-v1",eng)}
+    const w=new Worker(URL.createObjectURL(new Blob([eng.worker],{type:"text/javascript"})),{type:"module"});AI.worker=w;
     await new Promise((res,rej)=>{
       w.onmessage=e=>{const m=e.data;
         if(m.type==="ready")return res();
@@ -395,7 +400,7 @@ function loadAI(){
         pump();
       };
       w.onerror=e=>rej(new Error(e.message||"worker failed"));
-      Promise.all([model.arrayBuffer(),wasm.arrayBuffer()]).then(([mb,wb])=>w.postMessage({type:"init",base:BASE,model:mb,wasm:wb,voices:vo,voice:opt.aiv},[mb,wb]));
+      Promise.all([model.arrayBuffer(),wasm.arrayBuffer()]).then(([mb,wb])=>w.postMessage({type:"init",base:BASE,model:mb,wasm:wb,voices:vo,voice:opt.aiv,eng},[mb,wb]));
     });
     AI.ready=true;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}aiStatus("Natural voices ready. They now work offline on this phone.");engUI();
   })().catch(e=>{AI.loading=null;aiStatus("Couldn't load natural voices ("+(e&&e.message||e)+"). Phone voices will be used for now.");$("#aiGet").style.display="";$("#aiGet").textContent="Try again"});

@@ -15,15 +15,24 @@ self.onmessage = async (e) => {
         if (!voices[name]) throw new Error("voice missing");
         return b64(voices[name]).buffer;
       };
-      const { KokoroTTS, tenv } = await import(m.base + "kk/kokoro.web.js");
+      const e = m.eng || {};
+      // Code loaded from saved storage has no real file location, so give it the original one.
+      const blobUrl = (txt, real) => URL.createObjectURL(new Blob([real ? txt.split("import.meta.url").join(JSON.stringify(real)) : txt], { type: "text/javascript" }));
+      const { KokoroTTS, tenv } = await import(e.kokoro ? blobUrl(e.kokoro, m.base + "kk/kokoro.web.js") : m.base + "kk/kokoro.web.js");
       tenv.allowRemoteModels = false; tenv.allowLocalModels = true;
       tenv.localModelPath = m.base + "kk/"; tenv.useBrowserCache = false;
       const w = tenv.backends.onnx.wasm;
-      w.wasmPaths = m.base + "kk/ort/"; w.numThreads = 1; w.wasmBinary = m.wasm;
+      w.wasmPaths = e.mjs ? { mjs: blobUrl(e.mjs, m.base + "kk/ort/ort-wasm-simd-threaded.jsep.mjs") } : m.base + "kk/ort/"; w.numThreads = 1; w.wasmBinary = m.wasm;
       const model = m.model;
       tenv.useCustomCache = true;
       tenv.customCache = {
-        async match(k) { if (String(k).endsWith("model_quantized.onnx")) return new Response(model); return undefined; },
+        async match(k) {
+          k = String(k);
+          if (k.endsWith("model_quantized.onnx")) return new Response(model);
+          const json = { "config.json": e.cfg, "tokenizer.json": e.tok, "tokenizer_config.json": e.tokcfg }[k.split("/").pop()];
+          if (json) return new Response(json, { headers: { "content-type": "application/json" } });
+          return undefined;
+        },
         async put() {}
       };
       tts = await KokoroTTS.from_pretrained("kokoro", { dtype: "q8", device: "wasm" });
