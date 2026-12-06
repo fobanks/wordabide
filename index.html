@@ -93,9 +93,10 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <label>Pause between repeats<select id="oGap"><option value="0">None</option><option value="2">2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option></select></label>
     <label>When the list ends<select id="oLoop"><option value="1">Start again</option><option value="0">Stop</option></select></label>
     <label>Reading speed<select id="oRate"><option value="0.7">Slow</option><option value="0.85">Gentle</option><option value="1">Normal</option><option value="1.15">Brisk</option></select></label>
-    <label>Voice type<select id="oEng"><option value="phone">Phone voices</option><option value="ai">Natural voices</option></select></label>
+    <label>Voice type<select id="oEng"><option value="phone">Phone voices</option><option value="ai">Natural voices</option><option value="rec">My audio Bible</option></select></label>
+    <div id="recBox" style="grid-column:1/-1;display:none;font-size:13px"><p class="muted" style="margin:0 0 6px">Plays your own recording, a whole chapter at a time. Your files are copied into WordAbide on this phone only. They are never uploaded.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="recDir">Choose folder</button><button type="button" id="recFiles">Choose files</button><button type="button" id="recDel">Remove</button></div><input type="file" id="recInDir" webkitdirectory multiple hidden><input type="file" id="recIn" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wma" multiple hidden><p id="recStat" class="muted" style="margin:6px 0 0"></p><details id="recMissD" style="display:none"><summary>Files it couldn't place</summary><ul id="recMiss" style="margin:4px 0;padding-left:18px;max-height:180px;overflow:auto"></ul></details></div>
     <div id="aiBox" style="grid-column:1/-1;display:none;font-size:13px"><p id="aiStat" class="muted" style="margin:0 0 6px"></p><button type="button" id="aiGet">Download natural voices</button><div id="bgBox" style="display:none;margin-top:8px"><button type="button" id="bgAll">Prepare all prayers and stories</button><p id="bgStat" class="muted" style="margin:6px 0 0"></p></div></div>
-    <label style="grid-column:1/-1">Voice<span style="display:flex;gap:8px"><select id="oVoice" style="flex:1"></select><button type="button" id="vPrev">Preview</button></span></label>
+    <label id="lblVoice" style="grid-column:1/-1">Voice<span style="display:flex;gap:8px"><select id="oVoice" style="flex:1"></select><button type="button" id="vPrev">Preview</button></span></label>
     <label id="lblPitch">Voice pitch<select id="oPitch"><option value="0.8">Deeper</option><option value="0.9">Slightly deeper</option><option value="1">Natural</option><option value="1.1">Slightly higher</option><option value="1.2">Higher</option></select></label>
     <label id="lblLangs">Accents shown<select id="oLangs"><option value="en">English only</option><option value="all">All languages</option></select></label>
     <p id="vNote" class="muted" style="grid-column:1/-1;margin:0;font-size:13px"></p>
@@ -353,12 +354,105 @@ function renderAIVoices(){
   $("#vNote").textContent="Natural voices are generated on your phone, so they work offline once downloaded. Emma and Heart sound the most natural. The first reading of each verse can take a few seconds; repeats play instantly.";
 }
 function engUI(){
-  const ai=opt.eng==="ai";$("#aiBox").style.display=ai?"":"none";$("#lblPitch").style.display=ai?"none":"";$("#lblLangs").style.display=ai?"none":"";
+  const ai=opt.eng==="ai",rc=opt.eng==="rec";$("#recBox").style.display=rc?"":"none";["#lblVoice","#vNote","#lblLangs","#lblPitch"].forEach(q=>$(q).style.display=rc?"none":"");if(rc){$("#aiBox").style.display="none";recStatus();return}$("#aiBox").style.display=ai?"":"none";$("#lblPitch").style.display=ai?"none":"";$("#lblLangs").style.display=ai?"none":"";
   if(ai){renderAIVoices();if(AI.ready)aiStatus("Natural voices ready.");else if(!AI.loading)aiStatus("Natural voices need a one-time download of about 115 MB. Use Wi-Fi if you can.")}else loadVoices();
   $("#aiGet").style.display=ai&&!AI.ready&&!AI.loading?"":"none";$("#bgBox").style.display=ai&&AI.ready?"":"none";
 }
 function aiStatus(m){$("#aiStat").textContent=m}
 $("#oEng").onchange=e=>{opt.eng=e.target.value;store.set("opt",opt);stop();engUI()};
+// ---- My audio Bible: the user's own recording, kept on this phone only ----
+const CHN=[50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
+const REC={map:store.get("recMap",{}),approx:store.get("recApprox",[]),miss:store.get("recMiss",[]),au:null,url:"",list:[],i:0,rep:0,tok:0,t:null};
+const RECAL=(()=>{const ex={0:["gen","gn"],1:["exo","exod","ex"],2:["lev","lv"],3:["num","nm"],4:["deut","deu","dt"],5:["josh","jos"],6:["judg","jdg"],7:["rut"],17:["job"],18:["psalm","psalms","psa","ps","pss"],19:["prov","pro","prv"],20:["eccl","ecc","eccles","qoheleth"],21:["song of solomon","song of songs","songs","song","canticles","sos","sng"],22:["isa"],23:["jer"],24:["lam"],25:["ezek","ezk","eze"],26:["dan"],27:["hos"],28:["joel","jol"],29:["amos","amo"],30:["obad","oba"],31:["jon","jonah"],32:["mic"],33:["nah","nam"],34:["hab"],35:["zeph","zep"],36:["hag"],37:["zech","zec"],38:["mal"],39:["matt","mat","mt"],40:["mark","mrk","mk"],41:["luke","luk","lk"],42:["john","jhn","jn"],43:["acts","act"],44:["rom"],47:["gal"],48:["eph"],49:["phil","php"],50:["col"],55:["tit"],56:["philem","phm"],57:["heb"],58:["jas","jam"],64:["jude","jud"],65:["rev","revelations","apocalypse"]};
+  const nums={1:["1","i","first","1st"],2:["2","ii","second","2nd"],3:["3","iii","third","3rd"]},out=[];
+  NAMES.forEach((n,b)=>{const l=n.toLowerCase(),m=l.match(/^([123]) (.+)$/);let base=[l,USFM[b].toLowerCase(),...(ex[b]||[])];
+    if(m){const stem=m[2],ab={"samuel":["sam","sa"],"kings":["kgs","ki","kin"],"chronicles":["chron","chr","ch"],"corinthians":["cor","co"],"thessalonians":["thess","thes","th"],"timothy":["tim","ti"],"peter":["pet","pe","pt"],"john":["john","jn","jhn","jo"]}[stem]||[];
+      base=[USFM[b].toLowerCase()];for(const w of nums[m[1]])for(const s of[stem,...ab]){base.push(w+" "+s);base.push(w+s)}}
+    for(const a of new Set(base))out.push([a,b])});
+  return out.sort((x,y)=>y[0].length-x[0].length)})();
+function recNorm(s){return(" "+String(s||"").toLowerCase().replace(/\.[a-z0-9]{2,4}$/,"").replace(/[_.]+/g," ").replace(/\s+/g," ")+" ")}
+function recBook(s){if(!s)return null;const t=recNorm(s);
+  for(const[a,b]of RECAL){const re=new RegExp("(^|[^a-z0-9])"+a.replace(/ /g,"[ ]?")+"(?=[^a-z]|$)");const m=t.match(re);if(m)return{b,rest:t.slice(m.index+m[0].length)}}return null}
+function recChap(rest,b){const m=rest.match(/^[^0-9]{0,14}?(\d{1,3})(?:\s*(?:-|–|to|&|and)\s*(\d{1,3}))?/);if(!m)return null;const a=+m[1],z=m[2]?+m[2]:a;if(a<1||a>CHN[b]||z<a||z>CHN[b])return null;return[a,z]}
+async function recTags(f){const o={};try{const h=new Uint8Array(await f.slice(0,10).arrayBuffer());if(h[0]!==73||h[1]!==68||h[2]!==51)return o;
+  const v=h[3],ss=(d,i)=>(d[i]&127)<<21|(d[i+1]&127)<<14|(d[i+2]&127)<<7|(d[i+3]&127),be=(d,i)=>(d[i]<<24|d[i+1]<<16|d[i+2]<<8|d[i+3])>>>0;
+  const size=ss(h,6),d=new Uint8Array(await f.slice(10,10+Math.min(size,300000)).arrayBuffer());let p=0;
+  if(v>2&&h[5]&64)p=v===4?ss(d,0):be(d,0)+4;
+  const want={TIT2:"title",TT2:"title",TALB:"album",TAL:"album",TRCK:"track",TRK:"track",TPOS:"disc",TPA:"disc",TIT1:"group",TT1:"group"};
+  const txt=x=>{const e=x[0],b=x.subarray(1);let r;try{r=e===0?new TextDecoder("latin1").decode(b):e===3?new TextDecoder("utf-8").decode(b):e===2?new TextDecoder("utf-16be").decode(b):(b[0]===0xfe&&b[1]===0xff?new TextDecoder("utf-16be").decode(b.subarray(2)):new TextDecoder("utf-16le").decode(b[0]===0xff?b.subarray(2):b))}catch(err){r=""}return r.replace(/\u0000+$/,"").split("\u0000")[0].trim()};
+  while(p<d.length-6){const n=v===2?3:4,hd=v===2?6:10,id=String.fromCharCode(...d.subarray(p,p+n));if(!/^[A-Z0-9]+$/.test(id))break;
+    const sz=v===2?(d[p+3]<<16|d[p+4]<<8|d[p+5]):v===4?ss(d,p+4):be(d,p+4);if(sz<=0||p+hd+sz>d.length)break;
+    if(want[id]&&!o[want[id]])o[want[id]]=txt(d.subarray(p+hd,p+hd+sz));p+=hd+sz}}catch(e){}return o}
+function recStatus(){const n=Object.keys(REC.map).length;let m=n?`${n} of 1,189 chapters ready.`:"No recording added yet. Tap Choose folder and pick Music › Bible Experience, or Choose files and select them all.";
+  if(n&&REC.approx.length)m+=` ${REC.approx.length} book${REC.approx.length>1?"s are":" is"} split by track order, so chapter starts may be approximate.`;
+  $("#recStat").textContent=m;$("#recDel").style.display=n?"":"none";const ul=$("#recMiss");ul.innerHTML="";REC.miss.slice(0,300).forEach(x=>{const li=document.createElement("li");li.textContent=x;ul.appendChild(li)});$("#recMissD").style.display=REC.miss.length?"":"none";$("#recMissD summary").textContent=`Files it couldn't place (${REC.miss.length})`}
+async function idbClear(st){try{const d=await idb();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).clear();t.oncomplete=r;t.onerror=r})}catch(e){}}
+async function recImport(files){
+  files=[...files].filter(f=>/^audio\//.test(f.type)||/\.(mp3|m4a|m4b|aac|ogg|oga|opus|wma|wav|flac)$/i.test(f.name));
+  if(!files.length){toast("No audio files were chosen");return}
+  stop();try{await navigator.storage.persist()}catch(e){}
+  const total=files.reduce((a,f)=>a+f.size,0);
+  try{const est=await navigator.storage.estimate();if(est.quota&&est.quota-est.usage<total*1.05){$("#recStat").textContent=`Not enough free space: these files need ${(total/1e9).toFixed(1)} GB.`;return}}catch(e){}
+  const map={},seq={},miss=[],approx=[];let done=0,bytes=0;
+  for(const f of files){
+    const tg=await recTags(f),key="r:"+f.name+"|"+f.size,path=f.webkitRelativePath||"";
+    const name=f.name.replace(/\.[^.]+$/,""),nameT=name.replace(/^\s*\d{2,}\s*[-._ ]\s*/,"").replace(/^\s*\d+\s*[-._]\s*/,"");
+    let hit=null,ch=null;
+    for(const s of[tg.title,nameT,name,tg.album,tg.group,path.split("/").slice(-2,-1)[0]]){const r=recBook(s);if(r){hit=r;ch=recChap(r.rest,r.b);break}}
+    if(hit&&!ch)for(const s of[tg.title,nameT]){const m=recNorm(s).match(/\b(?:chapter|chap|ch)\s*(\d{1,3})/);if(m&&+m[1]<=CHN[hit.b]){ch=[+m[1],+m[1]];break}}
+    await idbPut(key,f,"aud");bytes+=f.size;
+    if(!hit)miss.push(path||f.name);
+    else if(ch){for(let c=ch[0];c<=ch[1];c++){(map[hit.b+"."+c]=map[hit.b+"."+c]||[]).includes(key)||map[hit.b+"."+c].push(key)}}
+    else(seq[hit.b]=seq[hit.b]||[]).push({key,disc:parseInt(tg.disc)||0,track:parseInt(tg.track)||0,name:path||f.name});
+    done++;if(done%5===0||done===files.length)$("#recStat").textContent=`Adding ${done} of ${files.length} files (${(bytes/1e6).toFixed(0)} of ${(total/1e6).toFixed(0)} MB)…`;
+  }
+  for(const b in seq){const L=seq[b].sort((x,y)=>x.disc-y.disc||x.track-y.track||x.name.localeCompare(y.name,undefined,{numeric:true})),n=CHN[b];
+    const free=[];for(let c=1;c<=n;c++)if(!map[b+"."+c])free.push(c);if(!free.length)continue;
+    if(L.length!==free.length)approx.push(NAMES[b]);
+    L.forEach((x,i)=>{const a=Math.floor(i*free.length/L.length),z=Math.max(a,Math.floor((i+1)*free.length/L.length)-1);for(let k=a;k<=z;k++)map[b+"."+free[k]]=[x.key]})}
+  REC.map={...REC.map,...map};REC.approx=[...new Set([...REC.approx.filter(n=>!Object.keys(map).some(k=>NAMES[k.split(".")[0]]===n)),...approx])];REC.miss=miss;
+  store.set("recMap",REC.map);store.set("recApprox",REC.approx);store.set("recMiss",REC.miss);recStatus();
+  toast(`Audio Bible added: ${Object.keys(REC.map).length} chapters${miss.length?`, ${miss.length} files not placed`:""}`);
+}
+$("#recDir").onclick=()=>$("#recInDir").click();$("#recFiles").onclick=()=>$("#recIn").click();
+$("#recInDir").onchange=e=>{recImport(e.target.files);e.target.value=""};$("#recIn").onchange=e=>{recImport(e.target.files);e.target.value=""};
+$("#recDel").onclick=async()=>{if(!confirm("Remove your audio Bible from WordAbide? The files in your Music folder are not touched."))return;stop();await idbClear("aud");REC.map={};REC.approx=[];REC.miss=[];["recMap","recApprox","recMiss"].forEach(k=>store.set(k,k==="recMap"?{}:[]));recStatus();toast("Audio Bible removed from WordAbide")};
+window.__rec=()=>({map:REC.map,miss:REC.miss,approx:REC.approx,list:REC.list.map(x=>x.id+(x.to?"-"+x.to:"")+":"+(x.key||"none")),i:REC.i,playing,paused:REC.au?REC.au.paused:null,time:REC.au?REC.au.currentTime:0,at:REC.at});window.__q=(r,m)=>setQueue(r,true,m);
+function recBuild(){const L=[];let last="";flat.forEach((f,i)=>{const ks=REC.map[f.b+"."+f.c];const id=f.b+"."+f.c;if(L.length&&L[L.length-1].id===id)return;
+  if(!ks){L.push({id,b:f.b,c:f.c,pos:i,key:null});return}ks.forEach(k=>{if(k===last&&L.length){L[L.length-1].to=f.c;return}last=k;L.push({id,b:f.b,c:f.c,pos:i,key:k})})});return L}
+function recHalt(save){if(save&&REC.au&&!REC.au.paused&&REC.list[REC.i]){const x=REC.list[REC.i];REC.at={k:x.id+"|"+x.key,t:REC.au.currentTime}}REC.tok++;clearTimeout(REC.t);if(REC.au){try{REC.au.pause()}catch(e){}}}
+function recShow(it,note){const L=REC.list;$("#nowRefT").textContent=`${NAMES[it.b]} ${it.c}${it.to&&it.to!==it.c?"–"+it.to:""} · your recording`;
+  $("#nowText").textContent=note||`Playing your audio Bible (TNIV). The words in the app are the ${ver.toUpperCase()}, so some wording will differ.`;
+  const need=+eff("rep");$("#nowMeta").textContent=`Part ${REC.i+1} of ${L.length}`+(playing?` · listening ${REC.rep+1}${need?` of ${need}`:""}`:"")}
+function recPlay(at){
+  if(!Object.keys(REC.map).length){toast("Add your audio Bible first: Playback settings › Voice type › My audio Bible");$("#optBox").open=true;return}
+  if(!flat.length){toast("Choose a chapter or passage first");return}
+  recHalt();if(S)S.cancel();stopBuf();clearTimeout(timer);
+  REC.list=recBuild();const cur=flat[pos]||flat[0];REC.i=at!=null?at:Math.max(0,REC.list.findIndex(x=>x.id===cur.b+"."+cur.c));REC.rep=0;
+  if(!REC.list.some(x=>x.key)){toast("Your audio Bible doesn't have "+NAMES[cur.b]+" "+cur.c);return}
+  playing=true;armSleep();setPlayUI(true);$("#stage").classList.add("on");recGo();
+}
+async function recGo(){
+  const tk=++REC.tok;if(!playing)return;
+  if(sleepAt&&Date.now()>sleepAt){stop();toast("Sleep timer finished");return}
+  const it=REC.list[REC.i];if(!it){stop();return}
+  pos=it.pos;store.set("pos",pos);
+  if(!it.key){recShow(it,`Your audio Bible doesn't include ${NAMES[it.b]} ${it.c}. Skipping.`);REC.t=setTimeout(()=>recNext(true),1500);return}
+  const blob=await idbGet(it.key,"aud");if(tk!==REC.tok)return;
+  if(!blob){recShow(it,"This file is missing. Please add your audio Bible again.");REC.t=setTimeout(()=>recNext(true),1500);return}
+  if(!REC.au){REC.au=new Audio();REC.au.preload="auto"}
+  if(REC.url)URL.revokeObjectURL(REC.url);REC.url=URL.createObjectURL(blob);
+  const au=REC.au;au.src=REC.url;if(REC.at&&REC.at.k===it.id+"|"+it.key){const t=REC.at.t;au.addEventListener("loadedmetadata",()=>{try{au.currentTime=t}catch(e){}},{once:true})}REC.at=null;au.onended=()=>{if(tk===REC.tok)recNext(false)};au.onerror=()=>{if(tk===REC.tok){toast("This phone can't play "+(blob.name||"that file"));REC.t=setTimeout(()=>recNext(true),800)}};
+  recShow(it);
+  try{if("mediaSession"in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:`${NAMES[it.b]} ${it.c}${it.to&&it.to!==it.c?"–"+it.to:""}`,artist:"WordAbide",album:"My audio Bible"});const ms=navigator.mediaSession;ms.setActionHandler("play",()=>play());ms.setActionHandler("pause",()=>stop());ms.setActionHandler("nexttrack",()=>recJump(1));ms.setActionHandler("previoustrack",()=>recJump(-1))}}catch(e){}
+  try{await au.play()}catch(e){if(tk===REC.tok&&e.name!=="AbortError"){toast("Tap Play to start the recording");stop()}}
+}
+function recNext(skip){const need=+eff("rep");
+  if(!skip){REC.rep++;if(need===0||REC.rep<need){REC.t=setTimeout(recGo,+opt.gap*1000);recShow(REC.list[REC.i]);return}}
+  REC.rep=0;REC.i++;if(REC.i>=REC.list.length){if(opt.loop==="1"&&REC.list.some(x=>x.key))REC.i=0;else{stop();REC.i=0;pos=0;showNow();return}}
+  REC.t=setTimeout(recGo,skip?0:700)}
+function recJump(d){const L=REC.list.length&&playing?REC.list:recBuild();if(!L.length)return;REC.list=L;const cur=flat[pos]||flat[0];let i=playing?REC.i:Math.max(0,L.findIndex(x=>x.id===cur.b+"."+cur.c));i=(i+d+L.length)%L.length;
+  if(playing){recHalt();REC.i=i;REC.rep=0;recGo()}else{REC.i=i;pos=L[i].pos;showNow()}}
 $("#aiGet").onclick=()=>{ensureCtx();loadAI()};
 function apiStatus(){$("#apiStat").textContent=apiKey?"Key saved on this device. "+Object.keys(APIV).map(k=>APIV[k].abbr+(apiIds[k]?" ✓":"")).join(" · "):"No key saved yet."}
 $("#apiSave").onclick=async()=>{const k=$("#apiKeyIn").value.trim();if(!k){toast("Paste your key first");return}
@@ -368,7 +462,7 @@ $("#apiSave").onclick=async()=>{const k=$("#apiKeyIn").value.trim();if(!k){toast
 $("#apiDel").onclick=()=>{apiKey="";apiIds={};store.set("apikey","");store.set("apiIds",{});apiStatus();if(isApi(ver))loadVersion("kjv");toast("Key removed from this device")};
 $("#bgAll").onclick=()=>{const refs=[];COLL.forEach(g=>g.items.forEach(([,r])=>{const x=parseRef(r);if(x)refs.push(x)}));try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   prepareRefs(refs,true,0,"#bgStat");$("#bgAll").style.display="none";toast("Preparing in the background while WordAbide is open")};
-function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",3);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",4);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch","aud"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
 async function idbGet(k,st="f"){try{const d=await idb();return await new Promise(r=>{const q=d.transaction(st).objectStore(st).get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})}catch(e){return undefined}}
 async function idbPut(k,v,st="f"){try{const d=await idb();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).put(v,k);t.oncomplete=r;t.onerror=r;t.onabort=r})}catch(e){}}
 function b64(s){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
@@ -569,20 +663,21 @@ async function lockOn(){try{if(navigator.wakeLock)wake=await navigator.wakeLock.
 function armSleep(){sleepAt=+opt.sleep&&playing?Date.now()+opt.sleep*60000:0}
 function noAudio(){toast("Reading aloud isn't permitted for "+APIV[ver].name+". Switch to the KJV or The Message to listen.")}
 function play(){
+  if(opt.eng==="rec"){recPlay();return}
   if(audioRule()==="none"){noAudio();return}
   if(!flat.length){toast("Choose some verses first");return}
   ensureCtx();AI.jobs.forEach(j=>{if(j.pri>2)j.pri=2});if(S)S.cancel();stopBuf();clearTimeout(timer);playing=true;armSleep();lockOn();
   setPlayUI(true);$("#stage").classList.add("on");if(aiOn())step();else timer=setTimeout(step,80);
 }
 function stop(){
-  playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();
+  recHalt(true);playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();
   setPlayUI(false);$("#stage").classList.remove("on");try{wake&&wake.release()}catch(e){}wake=null;showNow();
 }
 function setPlayUI(on){$("#playLbl").textContent=on?"Pause":"Play";$("#playBtn").setAttribute("aria-label",on?"Pause":"Play");$("#playIco").innerHTML=on?'<path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z"/>':'<path d="M7 4.5v15L20 12z"/>'}
 $("#playBtn").onclick=()=>playing?stop():play();
 $("#stopBtn").onclick=()=>{stop();pos=0;rep=0;showNow()};
-$("#nextBtn").onclick=()=>{if(!flat.length)return;pos=(pos+1)%flat.length;rep=0;playing?play():showNow()};
-$("#prevBtn").onclick=()=>{if(!flat.length)return;pos=(pos-1+flat.length)%flat.length;rep=0;playing?play():showNow()};
+$("#nextBtn").onclick=()=>{if(!flat.length)return;if(opt.eng==="rec"){recJump(1);return}pos=(pos+1)%flat.length;rep=0;playing?play():showNow()};
+$("#prevBtn").onclick=()=>{if(!flat.length)return;if(opt.eng==="rec"){recJump(-1);return}pos=(pos-1+flat.length)%flat.length;rep=0;playing?play():showNow()};
 document.addEventListener("visibilitychange",()=>{if(playing&&document.visibilityState==="visible")lockOn()});
 
 /* ---------- playlists ---------- */
