@@ -170,8 +170,8 @@ footer{font-size:13px;padding:10px 0 40px}
 </section>
 
 <section class="pane" id="p-search" hidden>
-  <form class="row" id="sForm"><input id="sIn" placeholder="Words or a phrase, e.g. fear not" aria-label="Search"><select id="sMode" aria-label="Match"><option value="all">All words</option><option value="phrase">Exact phrase</option></select><button class="pri">Search</button></form>
-  <div id="sBody"><div class="empty muted">Searches every verse in the chosen translation, offline once it has loaded.</div></div>
+  <form class="row" id="sForm"><input id="sIn" placeholder="An idea or words, e.g. God is my source" aria-label="Search"><select id="sMode" aria-label="Match"><option value="mean">By meaning</option><option value="all">All words</option><option value="phrase">Exact phrase</option></select><button class="pri">Search</button></form>
+  <div id="sBody"><div class="empty muted"><b>By meaning</b> finds verses about an idea, like “God is my source” or “peace when I’m anxious”. <b>All words</b> and <b>Exact phrase</b> look for the exact wording.</div></div>
 </section>
 
 <section class="pane" id="p-lists" hidden>
@@ -950,7 +950,7 @@ $("#topIn").oninput=e=>renderTopicHome(e.target.value);
 /* ---------- search ---------- */
 $("#sForm").onsubmit=async e=>{
   e.preventDefault();const q=$("#sIn").value.trim().toLowerCase();if(!q)return;
-  const mode=$("#sMode").value;const words=q.split(/\s+/).filter(Boolean);const out=[];
+  const mode=$("#sMode").value;if(mode==="mean"){semSearch(q);return}const words=q.split(/\s+/).filter(Boolean);const out=[];
   const api=isApi(ver);let SB=B;if(api){$("#sBody").innerHTML=loadingHTML;try{SB=await getJSON("kjv")}catch(err){return apiErr(err,$("#sBody"))}}
   for(let b=0;b<66;b++)SB[b].forEach((ch,ci)=>ch.forEach((t,vi)=>{const l=t.toLowerCase();if(mode==="phrase"?l.includes(q):words.every(w=>l.includes(w)))out.push(`${b}.${ci+1}.${vi+1}`)}));
   const shown=out.slice(0,api?20:150);
@@ -958,9 +958,62 @@ $("#sForm").onsubmit=async e=>{
   const terms=(mode==="phrase"?[q]:words).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).map(w=>esc(w));
   const re=new RegExp("("+terms.join("|")+")","gi");
   const cm=collMatches(q);const cmH=cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div><h2>Verses</h2>`:"";
-  $("#sBody").innerHTML=cmH+(out.length?`<p class="muted">${api?`Searched the KJV wording; showing the first ${shown.length} of ${out.length.toLocaleString("en-GB")} matching verses in the ${ver.toUpperCase()}.`:`${out.length.toLocaleString("en-GB")} verses${out.length>150?", first 150 shown":""}.`}</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown,t=>t.replace(re,"<mark>$1</mark>")):`<div class="empty muted">No verses contain that in the ${ver.toUpperCase()}. Different translations word things differently, so try another translation or fewer words.</div>`);
+  $("#sBody").innerHTML=cmH+(out.length?`<p class="muted">${api?`Searched the KJV wording; showing the first ${shown.length} of ${out.length.toLocaleString("en-GB")} matching verses in the ${ver.toUpperCase()}.`:`${out.length.toLocaleString("en-GB")} verses${out.length>150?", first 150 shown":""}.`}</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown,t=>t.replace(re,"<mark>$1</mark>")):`<div class="empty muted">No verses contain that in the ${ver.toUpperCase()}. Different translations word things differently, so try another translation or fewer words.<p><button data-smean>Search by meaning instead</button></p></div>`);
   if(out.length){$("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown)}
 };
+
+// ---- Meaning search: finds verses about an idea, even when the Bible words it differently ----
+const SEM={files:["config.json","tokenizer.json","tokenizer_config.json","special_tokens_map.json","model_quantized.onnx"],size:34014426+711396+683+366+125+11943168+2577408,ok:store.get("semOk",false),ready:null,w:null,pend:{},n:0};
+function semLoad(onp=()=>{}){
+  if(SEM.ready)return SEM.ready;
+  SEM.ready=(async()=>{
+    let wasm=await idbGet("ort-wasm-1.22");const got={};for(const n of SEM.files)got[n]=await idbGet("sem:"+n);let Eb=await idbGet("sem:E"),TEb=await idbGet("sem:TE");
+    const miss=SEM.files.filter(n=>!got[n]),need=(wasm?0:WASM_SIZE)+(miss.length||!Eb||!TEb?SEM.size:0);let base=0;
+    const prog=g=>onp(need?Math.min(99,Math.round((base+g)/need*100)):100,need);
+    if(!wasm){wasm=await fetchBytes([BASE+"kk/ort/ort-wasm-simd-threaded.jsep.wasm"],prog);base+=WASM_SIZE;await idbPut("ort-wasm-1.22",wasm)}
+    for(const n of miss){const b=await fetchBytes([BASE+"kk/sem/"+(n.endsWith(".onnx")?"onnx/":"")+n],prog);base+=b.size;await idbPut("sem:"+n,b);got[n]=b}
+    if(!Eb){Eb=await fetchBytes([BASE+"data/meaning.bin"],prog);base+=Eb.size;await idbPut("sem:E",Eb)}
+    if(!TEb){TEb=await fetchBytes([BASE+"data/topicmeaning.bin"],prog);base+=TEb.size;await idbPut("sem:TE",TEb)}
+    let eng=await idbGet("sem-eng-1");
+    if(!eng){const get=async f=>{const r=await fetch(BASE+"kk/"+f);if(!r.ok)throw new Error("download failed ("+r.status+")");return r.text()};
+      eng={worker:await get("semworker.js"),tf:await get("transformers.min.js"),mjs:await get("ort/ort-wasm-simd-threaded.jsep.mjs")};await idbPut("sem-eng-1",eng)}
+    SEM.ok=true;store.set("semOk",true);try{navigator.storage.persist()}catch(e){}
+    onp(100,0);
+    const kjv=await getJSON("kjv","King James Version"),refs=[];for(let b=0;b<66;b++)kjv[b].forEach((ch,c)=>ch.forEach((t,v)=>refs.push(`${b}.${c+1}.${v+1}`)));
+    if(!TOP)TOP=await getJSON("topics");
+    const w=new Worker(URL.createObjectURL(new Blob([eng.worker],{type:"text/javascript"})),{type:"module"});SEM.w=w;
+    const files={};for(const n of SEM.files)files[n]=await got[n].arrayBuffer();
+    const [wb,E,TE]=await Promise.all([wasm.arrayBuffer(),Eb.arrayBuffer(),TEb.arrayBuffer()]);
+    await new Promise((res,rej)=>{
+      w.onmessage=e=>{const m=e.data;if(m.type==="ready")return res();const j=SEM.pend[m.id];delete SEM.pend[m.id];if(m.type==="done"&&j)j.res(m);else if(m.type==="error"){if(j)j.rej(new Error(m.msg));else rej(new Error(m.msg))}};
+      w.onerror=e=>rej(new Error(e.message||"meaning search failed to start"));
+      w.postMessage({type:"init",base:BASE,wasm:wb,files,eng,E,TE,names:Object.keys(TOP),topics:TOP,refs},[wb,E,TE]);
+    });
+    return true;
+  })();
+  SEM.ready.catch(()=>{SEM.ready=null});return SEM.ready;
+}
+function semAsk(q){const id=++SEM.n;return new Promise((res,rej)=>{SEM.pend[id]={res,rej};SEM.w.postMessage({type:"run",id,q})})}
+async function semSearch(q,go){
+  const el=$("#sBody");
+  if(!SEM.ok&&!SEM.ready){const mb=Math.round((SEM.size+(SEM.wasm?0:WASM_SIZE))/1048576);
+    el.innerHTML=`<div class="empty"><p>Meaning search finds verses about an idea, such as “God is my source” or “strength when I'm weak”, even when the Bible words it differently.</p><p class="muted">It needs a one-time download of about ${mb} MB, then works offline. Use Wi-Fi if you can.</p><button class="pri" id="semGet">Download and search</button></div>`;
+    if(!go){$("#semGet").onclick=()=>semSearch(q,true);return}}
+  el.innerHTML=`<p class="muted" id="semStat">${SEM.ok?"Searching by meaning…":"Downloading meaning search…"}</p>`;
+  try{await semLoad((p,need)=>{const s=$("#semStat");if(s)s.textContent=need?`Downloading meaning search… ${p}%`:"Starting meaning search…"})}catch(e){el.innerHTML=`<div class="empty muted">Download stopped: ${esc(e.message)}. Check the connection and search again.</div>`;return}
+  const s=$("#semStat");if(s)s.textContent="Searching by meaning…";
+  let r;try{r=await semAsk(q)}catch(e){el.innerHTML=`<div class="empty muted">Meaning search had a problem: ${esc(e.message)}</div>`;return}
+  if($("#sIn").value.trim().toLowerCase()!==q)return;
+  const api=isApi(ver),shown=r.refs.slice(0,api?20:40);
+  if(api){try{await ensureRefs(shown)}catch(err){return apiErr(err,el)}}
+  const cm=collMatches(q);
+  el.innerHTML=(cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div>`:"")
+    +(r.topics.length?`<h2>Related topics</h2><div class="chips">${r.topics.map(t=>`<button data-stop="${esc(t)}">${esc(t[0].toUpperCase()+t.slice(1))}</button>`).join("")}</div>`:"")
+    +`<h2>Verses</h2><p class="muted">The ${shown.length} verses closest in meaning, best first.</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown);
+  $("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown,q[0].toUpperCase()+q.slice(1));
+}
+idbGet("ort-wasm-1.22").then(w=>{SEM.wasm=!!w});
+$("#sBody").addEventListener("click",e=>{const b=e.target.closest("[data-stop],[data-smean]");if(!b)return;if(b.dataset.smean!=null){$("#sMode").value="mean";$("#sForm").requestSubmit();return}tab("topics");openTopic(b.dataset.stop)});
 
 /* ---------- reader ---------- */
 let cur=store.get("where",[42,3]),selA=null,selB=null;

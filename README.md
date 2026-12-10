@@ -7,3 +7,4 @@ A personal, non-commercial Scripture meditation web app: read, search, browse by
 - Topics and cross-references: [OpenBible.info](https://www.openbible.info), CC BY.
 - Natural voices: Kokoro-82M (Apache 2.0) via kokoro-js and ONNX Runtime Web, running on the device.
 - Verse finder for "My audio Bible": Whisper tiny.en (MIT, OpenAI; ONNX export by onnx-community) via Transformers.js (Apache 2.0), running on the device. The user's own recordings stay on their phone and are never uploaded.
+- Meaning search: BGE-small-en-v1.5 (MIT, BAAI; ONNX export by Xenova) via Transformers.js, running on the device. Verse meanings were computed from the World English Bible (public domain).
