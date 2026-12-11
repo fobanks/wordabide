@@ -102,6 +102,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <p id="vNote" class="muted" style="grid-column:1/-1;margin:0;font-size:13px"></p>
     <label>Sleep timer<select id="oSleep"><option value="0">Off</option><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
     <label>Say the reference<select id="oSay"><option value="1">Yes, first time</option><option value="0">No</option></select></label>
+    <p id="verNote" class="muted" style="grid-column:1/-1;font-size:12px;margin:4px 0 0"></p>
   </div></details>
   <details id="queue"><summary>Now playing list (<span id="qCount">0</span>)</summary><ul id="qList"></ul></details>
 </section>
@@ -191,6 +192,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
+const APP_VER="2026-12-11.2";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -1089,7 +1091,14 @@ async function loadVersion(v){
   if($("#sIn").value&&$("#sBody .res"))$("#sForm").requestSubmit();
 }
 $("#ver").onchange=e=>loadVersion(e.target.value);
-try{if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")}catch(e){}
+try{if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").then(r=>{APPREG=r})}catch(e){}
+// Phones keep the app open in the background, so check for a newer version whenever it's brought back.
+async function checkUpdate(){try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.json()).v;if(!v||v===APP_VER)return;
+  try{await APPREG&&APPREG.update()}catch(e){}
+  if(playing){if(!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:50;background:#6e1d5a;color:#fff;padding:12px 14px;border-radius:12px;display:flex;gap:10px;align-items:center;justify-content:space-between";d.innerHTML='<span>A new version of WordAbide is ready.</span><button type="button" style="background:#fff;color:#6e1d5a;border:0;border-radius:8px;padding:8px 12px">Update</button>';d.querySelector("button").onclick=()=>location.reload();document.body.appendChild(d)}}
+  else location.reload()}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});setTimeout(checkUpdate,3000);
+$("#verNote").textContent="WordAbide version "+APP_VER;
 renderCopyright();apiStatus();engUI();if(opt.eng==="ai")idbGet("kokoro-q8").then(m=>{if(m)loadAI()});
 tab(store.get("tab","read"));
 loadVersion(ver).then(async()=>{try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
