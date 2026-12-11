@@ -958,10 +958,35 @@ $("#sForm").onsubmit=async e=>{
   const terms=(mode==="phrase"?[q]:words).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).map(w=>esc(w));
   const re=new RegExp("("+terms.join("|")+")","gi");
   const cm=collMatches(q);const cmH=cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div><h2>Verses</h2>`:"";
-  $("#sBody").innerHTML=cmH+(out.length?`<p class="muted">${api?`Searched the KJV wording; showing the first ${shown.length} of ${out.length.toLocaleString("en-GB")} matching verses in the ${ver.toUpperCase()}.`:`${out.length.toLocaleString("en-GB")} verses${out.length>150?", first 150 shown":""}.`}</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown,t=>t.replace(re,"<mark>$1</mark>")):`<div class="empty muted">No verses contain that in the ${ver.toUpperCase()}. Different translations word things differently, so try another translation or fewer words.<p><button data-smean>Search by meaning instead</button></p></div>`);
+  let ph=[];if(!out.length){try{ph=await phraseFind(q);if(api&&ph.length)await ensureRefs(ph)}catch(err){ph=[]}}
+  $("#sBody").innerHTML=phraseHTML(ph)+cmH+(out.length?`<p class="muted">${api?`Searched the KJV wording; showing the first ${shown.length} of ${out.length.toLocaleString("en-GB")} matching verses in the ${ver.toUpperCase()}.`:`${out.length.toLocaleString("en-GB")} verses${out.length>150?", first 150 shown":""}.`}</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown,t=>t.replace(re,"<mark>$1</mark>")):`<div class="empty muted">No verses contain that in the ${ver.toUpperCase()}. Different translations word things differently, so try another translation or fewer words.<p><button data-smean>Search by meaning instead</button></p></div>`);
   if(out.length){$("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown)}
 };
 
+// ---- Closest wording: finds a well-known Bible phrase even when it's quoted from memory or a modern translation ----
+const PMAP={thee:"you",thou:"you",ye:"you",thy:"your",thine:"your",mine:"my",unto:"to",hath:"has",hast:"have",doth:"does",dost:"do",saith:"says",shalt:"shall",wilt:"will",art:"are",spake:"spoke",our:"my",us:"me",we:"i",your:"my",you:"me",his:"my",him:"me",he:"i",whosoever:"whoever",nought:"nothing",naught:"nothing"};
+const pStem=w=>{w=w.toLowerCase().replace(/[’']s$/,"").replace(/[^a-z0-9]/g,"");if(!w)return"";w=PMAP[w]||w;if(w.length>4)w=w.replace(/(eth|est)$/,"").replace(/ies$/,"y").replace(/(ing|ed|es|s)$/,"");return w};
+// Popular modern wordings that the KJV puts differently. Only references are kept here.
+const PCOMMON=[["i know the plans i have for you plans to prosper you and not to harm you give you hope and a future","23.29.11"],["do not be anxious about anything","49.4.6"],["cast all your anxiety on him because he cares for you","59.5.7"],["he will make your paths straight","19.3.6"],["his mercies are new every morning great is your faithfulness","24.3.22-24.3.23"],["love is patient love is kind","45.13.4"],["faith is confidence in what we hope for assurance about what we do not see","57.11.1"],["come to me all you who are weary and burdened and i will give you rest","39.11.28"],["even though i walk through the darkest valley i will fear no evil","18.23.4"],["those who hope in the lord will renew their strength soar on wings like eagles","22.40.31"],["the lord is close to the brokenhearted saves those crushed in spirit","18.34.18"],["there is a time for everything a season for every activity","20.3.1"],["nothing can separate us from the love of god","44.8.38-44.8.39"],["god is our refuge and strength an ever present help in trouble","18.46.1"],["my grace is sufficient for you my power is made perfect in weakness","46.12.9"],["the lord will fight for you you need only to be still","1.14.14"],["take heart i have overcome the world","42.16.33"],["whatever you do work at it with all your heart","50.3.23"],["do not conform to the pattern of this world","44.12.2"],["no eye has seen no ear has heard no mind has conceived","45.2.9"],["where two or three gather in my name","39.18.20"],["the name of the lord is a fortified tower the righteous run to it and are safe","19.18.10"],["he who began a good work in you will carry it on to completion","49.1.6"],["the thief comes only to steal and kill and destroy i have come that they may have life to the full","42.10.10"],["surely your goodness and love will follow me all the days of my life","18.23.6"],["the lord is my light and my salvation whom shall i fear","18.27.1"],["god is my strength and my shield","18.28.7"],["for i know whom i have believed","54.1.12"],["he gives strength to the weary","22.40.29"]];
+const PH={};
+async function phraseIndex(){if(PH.V)return PH;const kjv=await getJSON("kjv","King James Version");const V=[],R=[],df=new Map();
+  for(let b=0;b<66;b++)kjv[b].forEach((ch,c)=>ch.forEach((t,v)=>{const w=t.split(/\s+/).map(pStem).filter(Boolean);V.push(w);R.push(`${b}.${c+1}.${v+1}`);new Set(w).forEach(x=>df.set(x,(df.get(x)||0)+1))}));
+  PH.df=df;PH.R=R;PH.C=PCOMMON.map(([p,r])=>[p.split(/\s+/).map(pStem).filter(Boolean),r]);PH.V=V;return PH}
+function pScore(qw,vw,idf,tot){const set=new Set(vw);let s=0;for(const w of qw)if(set.has(w))s+=idf(w);if(s<tot*0.45)return 0;
+  const L=Array.from({length:qw.length+1},()=>new Int16Array(vw.length+1));
+  for(let a=1;a<=qw.length;a++)for(let z=1;z<=vw.length;z++)L[a][z]=qw[a-1]===vw[z-1]?L[a-1][z-1]+1:Math.max(L[a-1][z],L[a][z-1]);
+  const pos=new Map();vw.forEach((w,k)=>{if(!pos.has(w))pos.set(w,[]);pos.get(w).push(k)});let adj=0;
+  for(let k=0;k+1<qw.length;k++){const a=pos.get(qw[k]),z=pos.get(qw[k+1]);if(a&&z&&a.some(x=>z.some(y=>y>x&&y-x<=2)))adj++}
+  // longest stretch of the phrase that appears word for word
+  let run=0;for(let a=0;a<qw.length;a++)for(const x of pos.get(qw[a])||[]){let k=0;while(a+k<qw.length&&vw[x+k]===qw[a+k])k++;if(k>run)run=k}
+  return 0.4*s/tot+0.25*L[qw.length][vw.length]/qw.length+0.15*(qw.length>1?adj/(qw.length-1):1)+0.15*run/qw.length+0.05*Math.min(1,qw.length/vw.length)}
+async function phraseFind(q){const P=await phraseIndex(),qw=q.split(/\s+/).map(pStem).filter(Boolean);if(qw.length<3)return[];
+  const N=P.V.length,idf=w=>Math.log(1+N/((P.df.get(w)||0)+1)),tot=qw.reduce((a,w)=>a+idf(w),0),out=new Map();
+  for(let i=0;i<N;i++){const s=pScore(qw,P.V[i],idf,tot);if(s>=0.6)out.set(P.R[i],s)}
+  // a remembered modern wording counts if most of it is there; the score is scaled to its share of the full saying
+  for(const[cw,r]of P.C){const s=pScore(qw,cw,idf,tot);if(s>=0.7&&(out.get(r)||0)<s+0.02)out.set(r,s+0.02)}
+  return[...out].sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0])}
+function phraseHTML(refs){return refs.length?`<h2>Closest wording</h2><p class="muted">Verses that read most like what you typed.</p>`+resultList(refs):""}
 // ---- Meaning search: finds verses about an idea, even when the Bible words it differently ----
 const SEM={files:["config.json","tokenizer.json","tokenizer_config.json","special_tokens_map.json","model_quantized.onnx"],size:34014426+711396+683+366+125+11943168+2577408,ok:store.get("semOk",false),ready:null,w:null,pend:{},n:0};
 function semLoad(onp=()=>{}){
@@ -995,21 +1020,22 @@ function semLoad(onp=()=>{}){
 }
 function semAsk(q){const id=++SEM.n;return new Promise((res,rej)=>{SEM.pend[id]={res,rej};SEM.w.postMessage({type:"run",id,q})})}
 async function semSearch(q,go){
-  const el=$("#sBody");
+  const el=$("#sBody");let ph=[];try{ph=await phraseFind(q)}catch(e){}
+  if(isApi(ver)&&ph.length){try{await ensureRefs(ph)}catch(e){ph=[]}}const phH=phraseHTML(ph);
   if(!SEM.ok&&!SEM.ready){const mb=Math.round((SEM.size+(SEM.wasm?0:WASM_SIZE))/1048576);
-    el.innerHTML=`<div class="empty"><p>Meaning search finds verses about an idea, such as “God is my source” or “strength when I'm weak”, even when the Bible words it differently.</p><p class="muted">It needs a one-time download of about ${mb} MB, then works offline. Use Wi-Fi if you can.</p><button class="pri" id="semGet">Download and search</button></div>`;
+    el.innerHTML=phH+`<div class="empty"><p>Meaning search finds verses about an idea, such as “God is my source” or “strength when I'm weak”, even when the Bible words it differently.</p><p class="muted">It needs a one-time download of about ${mb} MB, then works offline. Use Wi-Fi if you can.</p><button class="pri" id="semGet">Download and search</button></div>`;
     if(!go){$("#semGet").onclick=()=>semSearch(q,true);return}}
-  el.innerHTML=`<p class="muted" id="semStat">${SEM.ok?"Searching by meaning…":"Downloading meaning search…"}</p>`;
+  el.innerHTML=phH+`<p class="muted" id="semStat">${SEM.ok?"Searching by meaning…":"Downloading meaning search…"}</p>`;
   try{await semLoad((p,need)=>{const s=$("#semStat");if(s)s.textContent=need?`Downloading meaning search… ${p}%`:"Starting meaning search…"})}catch(e){el.innerHTML=`<div class="empty muted">Download stopped: ${esc(e.message)}. Check the connection and search again.</div>`;return}
   const s=$("#semStat");if(s)s.textContent="Searching by meaning…";
   let r;try{r=await semAsk(q)}catch(e){el.innerHTML=`<div class="empty muted">Meaning search had a problem: ${esc(e.message)}</div>`;return}
   if($("#sIn").value.trim().toLowerCase()!==q)return;
-  const api=isApi(ver),shown=r.refs.slice(0,api?20:40);
+  const api=isApi(ver),shown=r.refs.filter(x=>!ph.includes(x)).slice(0,api?20:40);
   if(api){try{await ensureRefs(shown)}catch(err){return apiErr(err,el)}}
   const cm=collMatches(q);
-  el.innerHTML=(cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div>`:"")
+  el.innerHTML=phH+(cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div>`:"")
     +(r.topics.length?`<h2>Related topics</h2><div class="chips">${r.topics.map(t=>`<button data-stop="${esc(t)}">${esc(t[0].toUpperCase()+t.slice(1))}</button>`).join("")}</div>`:"")
-    +`<h2>Verses</h2><p class="muted">The ${shown.length} verses closest in meaning, best first.</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown);
+    +`<h2>${ph.length?"Similar in meaning":"Verses"}</h2><p class="muted">The ${shown.length} verses closest in meaning, best first.</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown);
   $("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown,q[0].toUpperCase()+q.slice(1));
 }
 idbGet("ort-wasm-1.22").then(w=>{SEM.wasm=!!w});
