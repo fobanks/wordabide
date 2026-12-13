@@ -91,6 +91,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
       <p id="apiStat" class="muted" style="margin:6px 0 0"></p>
     </div>
     <label>Pause between repeats<select id="oGap"><option value="0">None</option><option value="2">2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option></select></label>
+    <label>When a call or other sound starts<select id="oFocus"><option value="pause">Pause WordAbide</option><option value="off">Keep playing</option></select></label>
     <label>When the list ends<select id="oLoop"><option value="1">Start again</option><option value="0">Stop</option></select></label>
     <label>Reading speed<select id="oRate"><option value="0.7">Slow</option><option value="0.85">Gentle</option><option value="1">Normal</option><option value="1.15">Brisk</option></select></label>
     <label>Voice type<select id="oEng"><option value="phone">Phone voices</option><option value="ai">Natural voices</option><option value="rec">My audio Bible</option></select></label>
@@ -192,7 +193,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="1.6",APP_DATE="11 Dec 2026";let APPREG=null;
+const APP_VER="1.7",APP_DATE="13 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -320,8 +321,9 @@ function parseRef(q){
 const S=window.speechSynthesis;
 const opt=store.get("opt",{rep:"3",gap:"5",loop:"1",rate:"0.85",sleep:"0",say:"1",voice:""});
 const AIV=[["bf_emma","Emma · British, female"],["bf_isabella","Isabella · British, female"],["bm_george","George · British, male"],["bm_fable","Fable · British, male"],["af_heart","Heart · American, female"],["af_bella","Bella · American, female"],["am_michael","Michael · American, male"],["am_fenrir","Fenrir · American, male"]];
-const om={gap:"#oGap",loop:"#oLoop",rate:"#oRate",sleep:"#oSleep",say:"#oSay"};
-for(const k in om){$(om[k]).value=opt[k];$(om[k]).onchange=e=>{opt[k]=e.target.value;store.set("opt",opt);if(k==="sleep")armSleep()}}
+opt.focus=opt.focus||"pause";
+const om={focus:"#oFocus",gap:"#oGap",loop:"#oLoop",rate:"#oRate",sleep:"#oSleep",say:"#oSay"};
+for(const k in om){$(om[k]).value=opt[k];$(om[k]).onchange=e=>{opt[k]=e.target.value;store.set("opt",opt);if(k==="sleep")armSleep();if(k==="focus"){if(opt.focus==="off")keepStop();else if(playing)keepStart()}}}
 let voices=[];
 const REG={GB:"United Kingdom",US:"United States",AU:"Australia",IN:"India",NG:"Nigeria",IE:"Ireland",ZA:"South Africa",CA:"Canada",NZ:"New Zealand",GH:"Ghana",KE:"Kenya",SG:"Singapore",PH:"Philippines",JM:"Jamaica"};
 function region(l){l=l.replace("_","-");const c=(l.split("-")[1]||"").toUpperCase();if(/^en/i.test(l))return "English – "+(REG[c]||c||"other");try{return new Intl.DisplayNames(["en-GB"],{type:"language"}).of(l)}catch(e){return l}}
@@ -552,7 +554,7 @@ function recPlay(at){
   REC.list=recBuild();const cur=flat[pos]||flat[0];REC.i=at!=null?at:Math.max(0,REC.list.findIndex(x=>x.pos>=pos));if(REC.list[REC.i]&&REC.list[REC.i].pos>pos&&REC.i>0)REC.i--;REC.rep=0;
   if(!REC.list.some(x=>x.key)){toast("Your audio Bible doesn't have "+NAMES[cur.b]+" "+cur.c);return}
   if(!VT.ok&&!recPlay.told&&flat.some((f,i)=>i&&flat[i-1].c===f.c)){recPlay.told=1;toast("Playing whole chapters. Download the verse finder in Playback settings to play single verses.")}
-  playing=true;armSleep();setPlayUI(true);$("#stage").classList.add("on");recGo();
+  playing=true;keepStart();armSleep();setPlayUI(true);$("#stage").classList.add("on");recGo();
 }
 async function recGo(){
   const tk=++REC.tok;if(!playing)return;
@@ -746,6 +748,7 @@ let liveU=[];// keep utterances referenced so the browser doesn't drop their end
 // Join short clauses into pieces of up to ~220 characters: fewer restarts of the phone's speech engine.
 function phoneChunks(t){const out=[];for(const c of chunks(t)){const last=out[out.length-1];if(last&&last.length+c.length<220)out[out.length-1]=last+" "+c;else out.push(c)}return out}
 function phoneSpeak(text,done){
+  KEEP.ttsAt=Date.now();
   if(!S){toast("This browser can't read aloud");stop();return}
   const my=++token;const list=phoneChunks(text);let i=0;
   const v=voices.find(x=>x.name===opt.voice);
@@ -798,15 +801,29 @@ function step(){
 async function lockOn(){try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
 function armSleep(){sleepAt=+opt.sleep&&playing?Date.now()+opt.sleep*60000:0}
 function noAudio(){toast("Reading aloud isn't permitted for "+APIV[ver].name+". Switch to the KJV or The Message to listen.")}
+// ---- Pause for phone calls and other apps ----
+// Android gives sound to one app at a time. A near-silent track plays while WordAbide reads, so when a call
+// comes in or another app starts playing, Android pauses it, and that tells WordAbide to pause too.
+const KEEP={el:null,ours:false,sys:false,at:0,ttsAt:0};
+function keepStart(){if(opt.focus==="off")return;try{if(!KEEP.el){const a=new Audio("data/keep.mp3");a.loop=true;
+  a.addEventListener("pause",()=>{if(KEEP.ours){KEEP.ours=false;return}if(!playing)return;
+    // the phone's own reading voice can briefly take the sound as it starts; that isn't an interruption
+    if(Date.now()-KEEP.ttsAt<900&&Date.now()-(KEEP.retry||0)>10000){KEEP.retry=Date.now();setTimeout(()=>{if(playing)a.play().catch(()=>{})},300);return}
+    KEEP.sys=true;KEEP.at=Date.now();stop();toast("Paused for a call or another sound. Tap Play to carry on.")});
+  a.addEventListener("play",()=>{if(KEEP.sys&&!playing&&Date.now()-KEEP.at<20*60e3){KEEP.sys=false;play()}});
+  KEEP.el=a}
+  KEEP.ours=false;if(KEEP.el.paused)KEEP.el.play().catch(()=>{})}catch(e){}}
+function keepStop(){if(KEEP.el&&!KEEP.el.paused){KEEP.ours=true;KEEP.el.pause()}}
 function play(){
+  KEEP.sys=false;
   if(opt.eng==="rec"){recPlay();return}
   if(audioRule()==="none"){noAudio();return}
   if(!flat.length){toast("Choose some verses first");return}
-  ensureCtx();AI.jobs.forEach(j=>{if(j.pri>2)j.pri=2});if(S)S.cancel();stopBuf();clearTimeout(timer);playing=true;armSleep();lockOn();
+  ensureCtx();AI.jobs.forEach(j=>{if(j.pri>2)j.pri=2});if(S)S.cancel();stopBuf();clearTimeout(timer);playing=true;keepStart();armSleep();lockOn();
   setPlayUI(true);$("#stage").classList.add("on");if(aiOn())step();else timer=setTimeout(step,80);
 }
 function stop(){
-  recHalt(true);playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();
+  recHalt(true);keepStop();playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();
   setPlayUI(false);$("#stage").classList.remove("on");try{wake&&wake.release()}catch(e){}wake=null;showNow();
 }
 function setPlayUI(on){$("#playLbl").textContent=on?"Pause":"Play";$("#playBtn").setAttribute("aria-label",on?"Pause":"Play");$("#playIco").innerHTML=on?'<path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z"/>':'<path d="M7 4.5v15L20 12z"/>'}
