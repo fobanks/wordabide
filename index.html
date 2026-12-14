@@ -57,7 +57,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
 </style>
 <div class="wrap">
 <header>
-  <h1>WordAbide <span style="font:600 14px Figtree,sans-serif;color:var(--mut);display:block;margin-top:4px">Scripture meditation · <button type="button" id="verBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted" aria-label="App version. Tap to check for updates"></button> · <button type="button" id="shareBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted">Share</button> · <button type="button" id="helpBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted">Help</button></span></h1>
+  <h1>WordAbide <span style="font:600 14px Figtree,sans-serif;color:var(--mut);display:block;margin-top:4px">Scripture meditation · <button type="button" id="verBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted" aria-label="App version. Tap to check for updates"></button> · <button type="button" id="shareBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted">Share</button> · <button type="button" id="helpBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted">Help</button> · <a href="manual.html" style="color:inherit;text-decoration:underline dotted">Manual</a></span></h1>
   <label class="muted" style="font-size:14px">Translation
     <select id="ver" aria-label="Translation">
       <option value="kjv">King James Version (KJV)</option>
@@ -193,7 +193,7 @@ footer{font-size:13px;padding:10px 0 40px}
 </section>
 
 <footer class="muted" id="copyright">
-  <p><a href="#" id="privLink">Privacy: how WordAbide handles your data</a></p>
+  <p><a href="manual.html">User manual</a> · <a href="#" id="privLink">Privacy: how WordAbide handles your data</a></p>
   <h2 style="font-size:18px">Copyright</h2>
   <p>Scripture quotations marked (KJV) are taken from the King James Version (Authorized Version), from eBible.org. Public domain outside the United Kingdom; in the UK, rights in the Authorized Version are vested in the Crown. Included here for personal devotional use.</p>
   <div id="licCopy"></div>
@@ -206,7 +206,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="2.2",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="2.3",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -1052,6 +1052,7 @@ function welcome(){
   <ol class="steps"><li><b>Install it.</b> ${isInstalled()?"Done: WordAbide is on your home screen.":`Put WordAbide on your home screen so it opens like an app and works offline. ${installEvt?'<br><button class="pri" id="wInst">Install WordAbide</button>':/iphone|ipad/i.test(navigator.userAgent)?"In Safari, tap the Share button, then <b>Add to Home Screen</b>.":"In Chrome, tap the ⋮ menu, then <b>Install app</b> or <b>Add to Home screen</b>."}`}</li>
   <li><b>Choose a voice.</b> Phone voices work straight away. Pick one and its speed in <b>Playback settings</b>.<br><button id="wOpt">Open Playback settings</button></li>
   <li><b>Get natural voices (recommended).</b> They sound far more human, and verses you've heard replay instantly, even offline. One-time download of about 115 MB; use Wi-Fi if you can.<br><button id="wAI">${AI.ready||AI.have?"Natural voices are ready":"Download natural voices"}</button></li></ol>
+  <p style="font-size:15px"><a href="manual.html">Read the full user manual</a></p>
   <p class="muted" style="font-size:14px">Everything you save stays on this phone. <a href="#" id="wPriv">How WordAbide handles your data</a></p>
   <div class="row"><button class="pri" data-close>Start</button></div>`);
   store.set("welcomed",true);

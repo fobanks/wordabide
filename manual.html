@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WordAbide user manual</title>
+<meta name="theme-color" content="#6e1d5a">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140d16);--ink:light-dark(#1d1520,#f1e9f3);--mut:light-dark(#6d6172,#b3a6b8);--acc:light-dark(#6e1d5a,#e7a6d4);--pan:light-dark(#f3ebf4,#22172a);--line:light-dark(#e2d6e5,#3a2b40)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px 18px 60px}
+h1{font:600 32px/1.1 Literata,Georgia,serif;color:var(--acc);margin:10px 0 4px}
+h2{font:600 24px/1.2 Literata,Georgia,serif;color:var(--acc);margin:36px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:20px 0 4px}
+.muted{color:var(--mut)}
+a{color:var(--acc)}
+nav.toc{background:var(--pan);border-radius:16px;padding:12px 18px;margin:18px 0}
+nav.toc ol{margin:0;padding-left:20px;columns:2;column-gap:28px}
+nav.toc li{break-inside:avoid;margin:2px 0}
+.tip{background:var(--pan);border-radius:12px;padding:10px 14px;margin:12px 0}
+.back{display:inline-block;margin-top:6px;font-weight:600}
+b.ui{font-weight:700;color:var(--acc)}
+ol li,ul li{margin:4px 0}
+@media(max-width:520px){nav.toc ol{columns:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="./">‹ Back to WordAbide</a>
+<h1>WordAbide user manual</h1>
+<p class="muted">For WordAbide version 2.3 and later · December 2026</p>
+<p>WordAbide is a place to read and listen to Scripture slowly: one verse or passage at a time, repeated as often as you like, so the words can sink in. This manual explains everything it can do.</p>
+
+<nav class="toc" aria-label="Contents"><ol>
+<li><a href="#start">Getting started</a></li>
+<li><a href="#read">Reading</a></li>
+<li><a href="#listen">Listening</a></li>
+<li><a href="#voices">Voices</a></li>
+<li><a href="#settings">Playback settings</a></li>
+<li><a href="#today">Today's verse and reminders</a></li>
+<li><a href="#explore">Explore: topics, prayers and stories</a></li>
+<li><a href="#search">Search</a></li>
+<li><a href="#saved">Saved: playlists, history, notes and more</a></li>
+<li><a href="#backup">Backup and restore</a></li>
+<li><a href="#translations">Translations</a></li>
+<li><a href="#fold">Large and folding screens</a></li>
+<li><a href="#share">Sharing WordAbide</a></li>
+<li><a href="#privacy">Privacy</a></li>
+<li><a href="#trouble">Troubleshooting</a></li>
+</ol></nav>
+
+<h2 id="start">1. Getting started</h2>
+<h3>Install it on your phone</h3>
+<p>WordAbide opens in your web browser at <b>fobanks.github.io/wordabide</b>. Install it so it has its own icon, opens full screen and works offline.</p>
+<ul>
+<li><b>Android (Chrome):</b> open the link, tap the <b>⋮</b> menu, then <b>Install app</b> or <b>Add to Home screen</b>.</li>
+<li><b>iPhone (Safari):</b> open the link, tap the Share button, then <b>Add to Home Screen</b>.</li>
+</ul>
+<h3>The welcome screen</h3>
+<p>The first time you open WordAbide, a welcome screen walks you through installing it, choosing a voice and downloading natural voices. Tap <b class="ui">Help</b> under the WordAbide name to see it again.</p>
+<h3>Updates and the version number</h3>
+<p>The version number is shown under the name, for example <b>Version 2.3</b>. WordAbide updates itself: each time you open it or come back to it, it checks for a newer version and reloads. If something is playing, it shows an <b class="ui">Update</b> button instead, so you aren't interrupted. Tap the version number to check straight away.</p>
+
+<h2 id="read">2. Reading</h2>
+<p>The <b class="ui">Read</b> tab shows a chapter at a time.</p>
+<ul>
+<li><b>Go to a passage:</b> type a reference such as <i>John 3:14-19</i> or <i>Psalm 23</i> in the box at the top and tap <b class="ui">Go</b>.</li>
+<li><b>Browse:</b> choose a book and chapter from the two menus, or use <b>‹</b> and <b>›</b> for the previous and next chapter.</li>
+<li><b>Choose verses:</b> tap a verse to choose it. Tap a second verse to choose everything between. A bar appears at the bottom with what you can do next: <b class="ui">Play</b>, <b class="ui">Add to playlist</b>, <b class="ui">Highlight</b>, <b class="ui">Bookmark</b>, <b class="ui">Note</b>, <b class="ui">Related verses</b> and <b class="ui">Clear</b>.</li>
+<li><b>Translation:</b> change it at the top of the screen. See <a href="#translations">Translations</a>.</li>
+</ul>
+
+<h2 id="listen">3. Listening</h2>
+<p>The panel at the top (on the left on a wide screen) is the player. It shows the verse being read, set large, with a gently pulsing dot while it speaks.</p>
+<ul>
+<li><b class="ui">Play</b> starts or pauses. <b class="ui">Previous</b> and <b class="ui">Next</b> move one verse (or one passage). <b class="ui">Stop</b> stops and goes back to the start.</li>
+<li><b>Repeat:</b> under the buttons, choose <b>each verse</b> (every verse is repeated before moving on) or <b>the whole passage</b> (the passage is read through, then repeated), and how many times: once up to 10 times, or <b>Until I move on</b>.</li>
+<li><b>Stories, prayers, topics, search results and playlists</b> are read straight through like a story, without repeating each verse.</li>
+<li><b>The reference is read out first</b>, for example “Luke 16, verses 8 to 10”. You can turn this off in Playback settings.</li>
+<li><b>Now playing list</b> shows everything in the current list; <b class="ui">Save as playlist</b> keeps it.</li>
+<li><b>With the screen off:</b> WordAbide keeps reading, and you can pause or skip from the lock screen and notification.</li>
+<li><b>Phone calls and other sounds:</b> if a call comes in or another app starts playing, WordAbide pauses and keeps your place. Tap Play to carry on. Change this under <b>When a call or other sound starts</b>.</li>
+<li><b class="ui">Write a reflection</b> under the player opens your journal. See <a href="#saved">Saved</a>.</li>
+</ul>
+
+<h2 id="voices">4. Voices</h2>
+<p>Choose the voice type in <b class="ui">Playback settings</b> › <b>Voice type</b>.</p>
+<h3>Phone voices</h3>
+<p>Made by your phone, so they work straight away with no download. Choose one under <b>Voice</b> and tap <b class="ui">Preview</b> to hear it. On Samsung phones, the best results come from setting the phone's text-to-speech engine to Google (Settings › General management › Text-to-speech).</p>
+<h3>Natural voices (recommended)</h3>
+<p>Much more human-sounding voices that run on your phone itself. Tap <b class="ui">Download natural voices</b> once (about 115 MB; use Wi-Fi). After that they work offline. Every KJV verse you hear is saved, so it replays instantly next time, even straight after opening the app. <b class="ui">Prepare all prayers and stories</b> gets those ready ahead of time.</p>
+<h3>Google HD voices</h3>
+<p>Google's most lifelike voices, for the KJV only. They need your own Google Cloud key, typed into the box that appears when you choose this voice type. The first 1 million characters each month are free, and each verse is saved after its first reading, so repeats cost nothing and work offline. Settings shows how many characters this phone has sent this month.</p>
+<div class="tip">Changing the voice or the reading speed makes fresh readings the first time, because each voice and speed is saved separately.</div>
+
+<h2 id="settings">5. Playback settings</h2>
+<p>Tap <b class="ui">Playback settings</b> in the player to open them.</p>
+<ul>
+<li><b>Pause between repeats:</b> silence between one repeat and the next, from none to 1 minute.</li>
+<li><b>When a call or other sound starts:</b> pause WordAbide, or keep playing.</li>
+<li><b>When the list ends:</b> start again, or stop.</li>
+<li><b>Reading speed:</b> slow, gentle, normal or brisk.</li>
+<li><b>Voice type</b>, <b>Voice</b>, <b>Voice pitch</b> and <b>Accents shown</b>: see <a href="#voices">Voices</a>. Pitch and accents apply to phone voices.</li>
+<li><b>Sleep timer:</b> stop after 10, 20 or 30 minutes, or 1 hour.</li>
+<li><b>Say the reference:</b> read the reference before a verse or passage, or not.</li>
+<li><b>Licensed translations (API.Bible):</b> add your own API.Bible key if you have one. You don't need one; see <a href="#translations">Translations</a>.</li>
+</ul>
+
+<h2 id="today">6. Today's verse and reminders</h2>
+<p>The card at the top of the Read tab shows a verse for each day of the year.</p>
+<ul>
+<li><b class="ui">Play today's verse</b> reads it with your repeat settings.</li>
+<li><b class="ui">Carry on</b> continues the passage you were last listening to.</li>
+<li><b class="ui">Daily reminder</b>: choose a time, then <b class="ui">Add to Google Calendar</b>. Google Calendar opens with a daily event filled in; tap <b>Save</b>. Your calendar then reminds you every day, even when WordAbide is closed, and tapping the reminder opens WordAbide on today's verse. Use <b class="ui">Other calendar app</b> for anything other than Google Calendar. To change the time or stop the reminders, edit or delete the “WordAbide” event in your calendar.</li>
+</ul>
+
+<h2 id="explore">7. Explore: topics, prayers and stories</h2>
+<p>The <b class="ui">Explore</b> tab has ready-made collections: prayers in the Bible (including Paul's prayers), Bible stories (such as the parables of Jesus) and hundreds of topics (from OpenBible.info) like peace, fear, healing or forgiveness. Type in the box to find one, then play it all or save it as a playlist.</p>
+
+<h2 id="search">8. Search</h2>
+<p>The <b class="ui">Search</b> tab has three ways to search.</p>
+<ul>
+<li><b>By meaning</b> (the default) finds verses about an idea, even when the Bible words it differently, for example “God is my source” or “peace when I'm anxious”. The first time, it needs a one-time download of about 68 MB; then it works offline. Related topics are shown as buttons above the verses.</li>
+<li><b>Closest wording</b> appears at the top of the results when you type a well-known phrase from memory, for example “God is my refuge and my strength” finds Psalm 46:1. It allows for words like my/our and you/thee, and for some modern wordings.</li>
+<li><b>All words</b> and <b>Exact phrase</b> look for the exact wording in the translation you're reading.</li>
+</ul>
+<p>Every result has <b class="ui">Play</b>, <b class="ui">Add to playlist</b>, <b class="ui">Related</b> and <b class="ui">Open chapter</b>, and you can play or save all the results at once.</p>
+
+<h2 id="saved">9. Saved: playlists, history, notes and more</h2>
+<p>The <b class="ui">Saved</b> tab keeps everything you collect. Choose a section at the top.</p>
+<h3>Playlists</h3>
+<p>Your own lists of passages. Add to one from any verse, result or the Now playing list. Open a playlist to play it, rename it, delete it, reorder passages with ↑ and ↓, or remove one.</p>
+<h3>History</h3>
+<p>Everything you've played, newest first and grouped by day, with <b class="ui">Play again</b> and <b class="ui">Open chapter</b>. <b class="ui">Remove</b> takes one item out. <b class="ui">Clear history</b> removes it all (your playlists, notes and journal are kept). Tick <b>Pause history</b> to stop recording new items.</p>
+<h3>Bookmarks</h3>
+<p>Choose a verse and tap <b class="ui">Bookmark</b>; a 🔖 appears beside it in the chapter. Tap Bookmark again to remove it.</p>
+<h3>Highlights</h3>
+<p>Choose a verse or passage and tap <b class="ui">Highlight</b>, then yellow, green, blue or pink. Choose <b>Remove</b> to clear it.</p>
+<h3>Notes</h3>
+<p>Choose a verse and tap <b class="ui">Note</b> to write your thoughts on it. In the chapter, tap <b>✎ note</b> beside the verse to read or edit it.</p>
+<h3>Journal</h3>
+<p>Tap <b class="ui">Write a reflection</b> (under the player, or in Saved › Journal) to write what stood out to you. It's dated and linked to the passage you were listening to, which you can change.</p>
+<p>Bookmarks, highlights and notes can all be played or saved as a playlist with one tap.</p>
+
+<h2 id="backup">10. Backup and restore</h2>
+<p>Everything in Saved lives only on your phone. To keep it safe, go to <b class="ui">Saved</b> › <b class="ui">Backup</b>.</p>
+<ul>
+<li><b class="ui">Save a backup</b> creates one file with your playlists, history, bookmarks, highlights, notes, journal and settings. Save it to Google Drive or email it to yourself.</li>
+<li><b class="ui">Restore from a backup</b> adds a backup to what's on the phone. Nothing is deleted; where both have the same item, the backup's version is kept. Use it on a new phone, or after clearing storage.</li>
+<li>Keys (API.Bible, Google) are never included, for safety. Saved voice readings aren't included either; they're made again as you listen.</li>
+</ul>
+
+<h2 id="translations">11. Translations</h2>
+<ul>
+<li><b>King James Version (KJV):</b> always available, offline, and can be read aloud by every voice.</li>
+<li><b>The Message (MSG):</b> can be read and listened to. By the publisher's rules its audio can't be saved, so it's spoken fresh each time.</li>
+<li><b>Amplified (AMP) and New King James (NKJV):</b> for reading only; the publishers don't allow them to be read aloud.</li>
+</ul>
+<p>The Message, Amplified and NKJV come from API.Bible. You don't need a key: WordAbide fetches them for you. If you have your own API.Bible key, you can add it in Playback settings. Chapters you open are kept on the phone for 30 days. Copyright details are at the bottom of the page.</p>
+
+<h2 id="fold">12. Large and folding screens</h2>
+<p>On an unfolded Galaxy Z Fold, a tablet or a laptop, the player sits on the left and the tabs on the right. Under the player you'll see your notes and bookmarks for the chapter you're reading.</p>
+
+<h2 id="share">13. Sharing WordAbide</h2>
+<p>Tap <b class="ui">Share</b> under the WordAbide name to send the link by WhatsApp, text or email. Your friends get their own copy: nothing you save is shared with them, and theirs isn't shared with you. They get The Message, Amplified and NKJV without a key of their own.</p>
+
+<h2 id="privacy">14. Privacy</h2>
+<p>Everything personal stays on your phone: playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys. WordAbide has no accounts, adverts or tracking. What goes online: the app and its fonts when they load; the chapter you open in The Message, Amplified or NKJV; the anonymous verse counts those publishers require; and, only if you use Google HD voices with your own key, the KJV verses being read. Natural voices and meaning search run on your phone. Tap <b>Privacy</b> at the bottom of the app for the full note.</p>
+
+<h2 id="trouble">15. Troubleshooting</h2>
+<h3>The app hasn't updated</h3>
+<p>Tap the version number under the name. If it still shows an older version, swipe WordAbide away from your recent apps and open it again while online.</p>
+<h3>No sound</h3>
+<ul>
+<li>Check the phone's media volume and that it isn't connected to a Bluetooth speaker you're not using.</li>
+<li>Check the translation: Amplified and NKJV can't be read aloud.</li>
+<li>If another app or a call took over the sound, tap Play.</li>
+<li>For phone voices on Samsung, set the text-to-speech engine to Google (see <a href="#voices">Voices</a>).</li>
+</ul>
+<h3>“Preparing the natural voice…” takes a while</h3>
+<p>That's the first reading of a verse being made on your phone. It's instant from then on. Use <b class="ui">Prepare all prayers and stories</b> to get those ready in advance.</p>
+<h3>Natural voices or meaning search won't download</h3>
+<p>They need a good connection and some free space (about 115 MB and 68 MB). Try again on Wi-Fi. Private or incognito browser windows may not allow downloads this large.</p>
+<h3>The Message, Amplified or NKJV won't load</h3>
+<p>These need the internet the first time a chapter is opened. If you've added your own API.Bible key and see a key error, remove your key in Playback settings to use WordAbide's access instead.</p>
+<h3>I lost my playlists or notes</h3>
+<p>If you saved a backup, restore it from Saved › Backup. Clearing the browser's or app's data removes everything stored on the phone, so save a backup from time to time.</p>
+
+<p class="muted" style="margin-top:40px">Scripture text: KJV from eBible.org; The Message, Amplified and NKJV through API.Bible. Topics from OpenBible.info. <a href="./">Back to WordAbide</a></p>
+</div>
+</body>
+</html>
