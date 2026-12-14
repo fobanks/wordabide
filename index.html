@@ -57,7 +57,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
 </style>
 <div class="wrap">
 <header>
-  <h1>WordAbide <span style="font:600 14px Figtree,sans-serif;color:var(--mut);display:block;margin-top:4px">Scripture meditation · <button type="button" id="verBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted" aria-label="App version. Tap to check for updates"></button></span></h1>
+  <h1>WordAbide <span style="font:600 14px Figtree,sans-serif;color:var(--mut);display:block;margin-top:4px">Scripture meditation · <button type="button" id="verBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted" aria-label="App version. Tap to check for updates"></button> · <button type="button" id="shareBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted">Share</button></span></h1>
   <label class="muted" style="font-size:14px">Translation
     <select id="ver" aria-label="Translation">
       <option value="kjv">King James Version (KJV)</option>
@@ -193,7 +193,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="1.9",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="2.0",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -209,13 +209,14 @@ const APIV={msg:{abbr:"MSG",name:"The Message",audio:"live",match:/^the message/
 const USFM="GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split(" ");
 const isApi=v=>!!APIV[v];
 const audioRule=()=>isApi(ver)?APIV[ver].audio:"full";
-const MONTH=30*864e5,APIROOT="https://rest.api.bible/v1";
+// PROXY: WordAbide's key keeper, which lets people without their own key read The Message, Amplified and NKJV.
+const MONTH=30*864e5,APIROOT="https://rest.api.bible/v1",PROXY="https://wordabide-bible.fobanks.workers.dev/v1";
 let apiKey=store.get("apikey",""),apiIds=store.get("apiIds",{}),apiCopy=store.get("apiCopy",{});
 function loadFums(){if(window.fums)return;window.fumsData=window.fumsData||[];window.fums=function(){window.fumsData.push(arguments)};const sc=document.createElement("script");sc.src="https://pkg.api.bible/fumsV3.min.js";sc.async=true;document.head.appendChild(sc)}
 function trackView(tok){try{if(tok){loadFums();window.fums("trackView",tok)}}catch(e){}}
 async function apiGet(path){
-  if(!apiKey)throw new Error("Add your API.Bible key in Playback settings first.");
-  let r;try{r=await fetch(APIROOT+path,{headers:{"api-key":apiKey}})}catch(e){throw new Error("Couldn't reach API.Bible. Check your connection.")}
+  if(!apiKey&&!PROXY)throw new Error("Add your API.Bible key in Playback settings first.");
+  let r;try{r=apiKey?await fetch(APIROOT+path,{headers:{"api-key":apiKey}}):await fetch(PROXY+path)}catch(e){throw new Error("Couldn't reach API.Bible. Check your connection.")}
   if(r.status===401||r.status===403)throw new Error("API.Bible didn't accept the key or this translation ("+r.status+").");
   if(r.status===429)throw new Error("API.Bible's monthly limit has been reached.");
   if(!r.ok)throw new Error("API.Bible error "+r.status+".");
@@ -409,7 +410,7 @@ async function idbClear(st){try{const d=await idb();await new Promise(r=>{const 
 if(!store.get("recGone",false)){(async()=>{try{await idbClear("aud");await idbClear("vt");const d=await idb();await new Promise(r=>{const t=d.transaction("f","readwrite"),os=t.objectStore("f");const c=os.openCursor();c.onsuccess=()=>{const cur=c.result;if(!cur)return;if(/^asr/.test(String(cur.key)))cur.delete();cur.continue()};t.oncomplete=r;t.onerror=r})}catch(e){}
   ["recMap","recApprox","recMiss","vtHave","vtOk"].forEach(k=>{try{localStorage.removeItem("abide."+k)}catch(e){}});store.set("recGone",true)})()}
 $("#aiGet").onclick=()=>{ensureCtx();loadAI()};
-function apiStatus(){$("#apiStat").textContent=apiKey?"Key saved on this device. "+Object.keys(APIV).map(k=>APIV[k].abbr+(apiIds[k]?" ✓":"")).join(" · "):"No key saved yet."}
+function apiStatus(){$("#apiStat").textContent=apiKey?"Key saved on this device. "+Object.keys(APIV).map(k=>APIV[k].abbr+(apiIds[k]?" ✓":"")).join(" · "):PROXY?"No key needed: The Message, Amplified and NKJV come through WordAbide. You can still add your own key.":"No key saved yet."}
 $("#apiSave").onclick=async()=>{const k=$("#apiKeyIn").value.trim();if(!k){toast("Paste your key first");return}
   apiKey=k;store.set("apikey",k);apiIds={};store.set("apiIds",{});$("#apiKeyIn").value="";$("#apiStat").textContent="Checking your key…";
   try{await apiBibleId("msg").catch(()=>{});await apiBibleId("amp").catch(()=>{});await apiBibleId("nkjv");apiStatus();toast("Key works. Choose a licensed translation at the top.")}
@@ -919,7 +920,7 @@ function tab(t){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAtt
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
 async function loadVersion(v){
   stop();
-  if(isApi(v)&&!apiKey){toast("Add your API.Bible key in Playback settings to use "+APIV[v].name);$("#ver").value=ver;$("#optBox").open=true;$("#apiKeyIn").focus();if(B)return;v="kjv"}
+  if(isApi(v)&&!apiKey&&!PROXY){toast("Add your API.Bible key in Playback settings to use "+APIV[v].name);$("#ver").value=ver;$("#optBox").open=true;$("#apiKeyIn").focus();if(B)return;v="kjv"}
   try{if(isApi(v)){const base=await getJSON("kjv","King James Version");B=base.map(bk=>bk.map(ch=>ch.map(()=>"")))}else B=await getJSON(v,{kjv:"King James Version"}[v]||"Bible")}
   catch(e){$("#verses").innerHTML=`<p>Couldn't load the text. Check your connection and reload.</p>`;return}
   ver=v;store.set("ver",v);$("#ver").value=v;document.body.classList.toggle("lic",isApi(v));$("#apiLine").style.display=isApi(v)?"":"none";
@@ -936,6 +937,9 @@ async function checkUpdate(manual){try{const r=await fetch("version.json?t="+Dat
   if(playing){if(!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:50;background:#6e1d5a;color:#fff;padding:12px 14px;border-radius:12px;display:flex;gap:10px;align-items:center;justify-content:space-between";d.innerHTML='<span>A new version of WordAbide is ready.</span><button type="button" style="background:#fff;color:#6e1d5a;border:0;border-radius:8px;padding:8px 12px">Update</button>';d.querySelector("button").onclick=()=>location.reload();document.body.appendChild(d)}}
   else location.reload()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});setTimeout(checkUpdate,3000);
+$("#shareBtn").onclick=async()=>{const url="https://fobanks.github.io/wordabide/",text="WordAbide: a Bible meditation app that reads Scripture aloud on repeat. Open the link, then tap Install or Add to Home screen.";
+  try{if(navigator.share){await navigator.share({title:"WordAbide",text,url});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(text+" "+url);toast("Link copied. Paste it into a message to share.")}catch(e){prompt("Copy this link to share WordAbide:",url)}};
 $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verBtn").textContent=`Version ${APP_VER}`;$("#verBtn").onclick=()=>{toast("Checking for updates…");checkUpdate(true)};
 renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
 tab(store.get("tab","read"));
