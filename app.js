@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="3.2",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="3.3",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -95,8 +95,15 @@ async function getJSON(name,label){
 }
 // refs: "b.c.v" or "b.c.v-b.c.v"
 const P=s=>s.split(".").map(Number);
+// Part of one verse: "b.c.v~first~last~ver", counting words in the translation it was chosen in.
+const PART_RE=/~(\d{1,3})~(\d{1,3})~([a-z]{2,6})$/;
+const baseRef=r=>String(r).replace(PART_RE,"");
+const partOf=r=>{const m=PART_RE.exec(r);return m?{a:+m[1],z:+m[2],v:m[3]}:null};
+const vWords=t=>String(t||"").trim().split(/\s+/).filter(Boolean);
+// The words of a part, or the whole verse when the part was chosen in another translation.
+function partText(t,part){if(!part||part.v!==ver||!t)return t;const w=vWords(t);const a=Math.max(1,Math.min(part.a,w.length)),z=Math.max(a,Math.min(part.z,w.length));return w.slice(a-1,z).join(" ")}
 function expand(ref){
-  const [a,b]=ref.split("-");const s=P(a),e=b?P(b):s;const out=[];
+  const [a,b]=baseRef(ref).split("-");const s=P(a),e=b?P(b):s;const out=[];
   let [bk,c,v]=s;
   for(let guard=0;guard<2000;guard++){
     if(B[bk]&&B[bk][c-1]&&B[bk][c-1][v-1]!=null)out.push([bk,c,v]);
@@ -106,11 +113,14 @@ function expand(ref){
   return out;
 }
 function label(ref){
+  const part=partOf(ref);ref=baseRef(ref);
   const [a,b]=ref.split("-");const s=P(a);let t=`${NAMES[s[0]]} ${s[1]}:${s[2]}`;
   if(b){const e=P(b);t+=e[0]!==s[0]?` – ${NAMES[e[0]]} ${e[1]}:${e[2]}`:e[1]!==s[1]?`–${e[1]}:${e[2]}`:`–${e[2]}`}
+  if(part){let w=[];try{if(part.v===ver)w=vWords(B[s[0]][s[1]-1][s[2]-1]).slice(part.a-1,part.z)}catch(e){}
+    t+=w.length?` · “${w.length>8?w.slice(0,4).join(" ")+" … "+w.slice(-3).join(" "):w.join(" ")}”`:` (part, ${part.v.toUpperCase()})`}
   return t;
 }
-const textOf=ref=>expand(ref).map(([b,c,v])=>B[b][c-1][v-1]).join(" ");
+const textOf=ref=>{const part=partOf(ref);return expand(ref).map(([b,c,v])=>partText(B[b][c-1][v-1],part)).join(" ")};
 function parseRef(q){
   q=q.trim().toLowerCase().replace(/\s+/g," ");
   const m=q.match(/^([1-3]?\s?[a-z][a-z .]*?)\s*(\d+)?(?::(\d+))?(?:\s*[-–]\s*(?:(\d+):)?(\d+))?$/);if(!m)return null;
@@ -306,7 +316,7 @@ function aiGen(text,pri=1){
 }
 function pump(){if(AI.busy||!AI.jobs.length||!AI.worker||!AI.ready)return;AI.jobs.sort((a,b)=>b.pri-a.pri);const j=AI.jobs.shift();AI.busy=j;const id=++AI.id;AI.pend[id]=j;AI.worker.postMessage({type:"gen",id,text:j.text,voice:j.voice,speed:j.speed})}
 // The exact words that will be spoken for each verse of a passage.
-function refTexts(ref,story){const ps=expand(ref);return ps.map(([b,c,v],i)=>{let t=B[b][c-1][v-1];if(opt.say==="1"){if(story)t=(i===0?spokenRef(ref)+" ":"")+t;else t=`${spokenBook(b)} ${c}, verse ${v}. `+t}return sayable(t)})}
+function refTexts(ref,story){const ps=expand(ref),part=partOf(ref);return ps.map(([b,c,v],i)=>{let t=partText(B[b][c-1][v-1],part);if(opt.say==="1"){if(story)t=(i===0?spokenRef(ref)+" ":"")+t;else t=`${spokenBook(b)} ${c}, verse ${v}. `+t}return sayable(t)})}
 function prepareRefs(refs,story,pri,statSel){
   if(!aiWarm()||audioRule()!=="full")return;
   if(useCloud()&&pri<2)return; // only fetch from Google what is actually being played
@@ -349,16 +359,16 @@ function spokenRef(ref){const ps=expand(ref);if(!ps.length)return "";const a=ps[
   if(a[0]!==z[0])return `${bk} ${a[1]}, verse ${a[2]}, to ${spokenBook(z[0])} ${z[1]}, verse ${z[2]}.`;
   if(a[1]!==z[1])return `${bk} ${a[1]}, verse ${a[2]}, to chapter ${z[1]}, verse ${z[2]}.`;
   return `${bk} ${a[1]}, verses ${a[2]} to ${z[2]}.`}
-function verseSpeech(f,withRef,byP){let t=B[f.b][f.c-1][f.v-1];if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
+function verseSpeech(f,withRef,byP){let t=partText(B[f.b][f.c-1][f.v-1],f.part);if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
 function textAt(i,r){const f=flat[i];if(!f)return "";const byP=eff("by")==="passage";return sayable(verseSpeech(f,byP?r===0&&f.first:r===0,byP))}
 const aiWarm=()=>(opt.eng==="ai"||opt.eng==="cloud"||BGV.on)&&(AI.ready||AI.have)||useCloud();
 function prefetchNext(){if(!aiWarm())return;const byP=eff("by")==="passage";if(!byP&&eff("rep")!=="1"&&flat[pos])aiChunks(textAt(pos,1)).forEach(c=>aiGen(c,2));for(let k=1;k<=Math.min(4,flat.length-1);k++){const i=(pos+k)%flat.length;if(flat[i])aiChunks(textAt(i,byP?rep:0)).forEach(c=>aiGen(c,2))}}
 // Prepare the opening words of a passage before Play is pressed.
-function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;const ps=expand(ref);if(!ps.length)return;const[b,c,v]=ps[0];let t=B[b][c-1][v-1];
+function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;const ps=expand(ref);if(!ps.length)return;const[b,c,v]=ps[0];let t=partText(B[b][c-1][v-1],partOf(ref));
   if(opt.say==="1")t=((story||opt.by==="passage")?spokenRef(ref):`${spokenBook(b)} ${c}, verse ${v}.`)+" "+t;aiChunks(sayable(t)).slice(0,3).forEach(aiGen)}
 // Shorter first pieces so the natural voice can start sooner.
 function aiChunks(text){if(useCloud())return[text];const out=[];chunks(text).forEach((c,i)=>{if(i<3&&c.length>90){const k=c.indexOf(", ",30);if(k>0&&k<c.length-20){out.push(c.slice(0,k+1));out.push(c.slice(k+2));return}}out.push(c)});return out}
-function mediaSession(f){try{if(NATIVE){NTITLE=`${NAMES[f.b]} ${f.c}:${f.v}`;WordAbideNative.playing(true,NTITLE,ver.toUpperCase()+" · WordAbide")}}catch(e){}try{if(!("mediaSession"in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:`${NAMES[f.b]} ${f.c}:${f.v}`,artist:"WordAbide",album:ver.toUpperCase()});
+function mediaSession(f){try{if(NATIVE){NTITLE=`${NAMES[f.b]} ${f.c}:${f.v}${f.part&&f.part.v===ver?" (part)":""}`;WordAbideNative.playing(true,NTITLE,ver.toUpperCase()+" · WordAbide")}}catch(e){}try{if(!("mediaSession"in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:`${NAMES[f.b]} ${f.c}:${f.v}`,artist:"WordAbide",album:ver.toUpperCase()});
   const ms=navigator.mediaSession;ms.setActionHandler("play",()=>play());ms.setActionHandler("pause",()=>stop());ms.setActionHandler("nexttrack",()=>$("#nextBtn").click());ms.setActionHandler("previoustrack",()=>$("#prevBtn").click())}catch(e){}}
 
 $("#oPitch").value=opt.pitch||"1";$("#oPitch").onchange=e=>{opt.pitch=e.target.value;store.set("opt",opt)};
@@ -377,19 +387,20 @@ $("#vPrev").onclick=()=>{
 };
 
 let queue=store.get("queue",[]),flat=[],pos=0,rep=0,playing=false,timer=null,watch=null,sleepAt=0,wake=null,token=0;
-function buildFlat(){flat=[];queue.forEach((r,qi)=>expand(r).forEach((x,j)=>flat.push({b:x[0],c:x[1],v:x[2],qi,first:j===0})))}
+function buildFlat(){flat=[];queue.forEach((r,qi)=>{const part=partOf(r);expand(r).forEach((x,j)=>flat.push({b:x[0],c:x[1],v:x[2],qi,first:j===0,part}))})}
 function renderQueue(){
   $("#qCount").textContent=queue.length;
   $("#qList").innerHTML=queue.map((r,i)=>`<li><span>${esc(label(r))}</span><button data-qd="${i}" aria-label="Remove">Remove</button></li>`).join("")||"<li class='muted'>Empty</li>";
 }
 $("#qList").onclick=e=>{const i=e.target.dataset.qd;if(i==null)return;queue.splice(+i,1);store.set("queue",queue);stop();buildFlat();renderQueue();showNow()};
-async function setQueue(refs,start=true,mode=null){if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
+async function setQueue(refs,start=true,mode=null){if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:mode&&typeof mode==="object"?mode:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
 function showNow(){
   const f=flat[pos];
   if(!f){$("#nowRefT").textContent="Nothing playing yet";return}
   if(playing)histNote(f);
-  $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v} · ${ver.toUpperCase()}`;
-  $("#nowText").textContent=B[f.b][f.c-1][f.v-1];
+  const pt=f.part&&f.part.v===ver;
+  $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v}${pt?" (part)":""} · ${ver.toUpperCase()}`;
+  $("#nowText").textContent=partText(B[f.b][f.c-1][f.v-1],f.part);
   const need=+eff("rep");
   $("#nowMeta").textContent=`Verse ${pos+1} of ${flat.length}`+(playing?` · ${eff("by")==="passage"?"passage":"verse"} reading ${rep+1}${need?` of ${need}`:""}`:"");
 }
@@ -454,7 +465,7 @@ function step(){
       if(need===0||rep<need){pauseFor(+opt.gap,step);return}
       rep=0;pos++;
     }
-    if(pos>=flat.length){if(opt.loop==="1")pos=0;else{stop();pos=0;showNow();return}}
+    if(pos>=flat.length){if((playMode&&playMode.loop!=null?playMode.loop:opt.loop)==="1")pos=0;else{stop();pos=0;showNow();return}}
     store.set("pos",pos);pauseFor(0.5,step);
   });
 }
@@ -752,10 +763,40 @@ function paintSel(){
   const a=selA&&Math.min(selA,selB||selA),z=selA&&Math.max(selA,selB||selA);
   document.querySelectorAll("#verses p[data-v]").forEach(p=>p.classList.toggle("sel",!!selA&&+p.dataset.v>=a&&+p.dataset.v<=z));
   $("#selBar").classList.toggle("show",!!selA);if(selA)$("#selLbl").textContent=label(selRef());
+  $("#selPart").style.display=selA&&(!selB||selB===selA)?"":"none";
 }
 $("#verses").onclick=e=>{const nb=e.target.closest("[data-note]");if(nb){e.stopPropagation();editNote(nb.dataset.note);return}const p=e.target.closest("p[data-v]");if(!p)return;const v=+p.dataset.v;
   if(!selA||selB)selA=v,selB=null;else if(v===selA)selA=null;else selB=v;paintSel();clearTimeout(warmSel.t);warmSel.t=setTimeout(warmSel,600)};
 $("#selPlay").onclick=()=>setQueue([selRef()]);
+$("#selPart").onclick=()=>partSheet(selRef());
+// Play part of a verse: tap the first and last word (or a suggested phrase), then play it on repeat.
+function partSheet(ref,pre){
+  const base=baseRef(ref);if(base.includes("-"))return;const[b,c,v]=P(base);const t=B[b]&&B[b][c-1]&&B[b][c-1][v-1];if(!t){toast("This verse isn't loaded yet");return}
+  if(audioRule()==="none"){noAudio();return}
+  const w=vWords(t);let a=pre&&pre.v===ver?pre.a:0,z=pre&&pre.v===ver?pre.z:0,picking=false;
+  // Suggested parts: the verse's own phrases, split at punctuation, with very short bits joined to the next.
+  const sug=[];let st=1;
+  w.forEach((x,i)=>{const n=i+1;if(/[,;:.?!)]["'”’)]*$/.test(x)||n===w.length){if(n-st+1<3&&n<w.length)return;sug.push([st,n]);st=n+1}});
+  if(sug.length>1&&sug[sug.length-1][1]-sug[sug.length-1][0]<2){const l=sug.pop();sug[sug.length-1][1]=l[1]}
+  const repNow=store.get("partRep","0");
+  sheet(`<h2>Play part of ${esc(label(base))}</h2><p class="muted" style="margin-top:0">Tap the first word, then the last word${sug.length>1?", or choose a phrase":""}.</p>
+  ${sug.length>1?`<div class="chips ptsug">${sug.map(([x,y])=>`<button data-pa="${x}" data-pz="${y}">${esc(w.slice(x-1,y).join(" "))}</button>`).join("")}</div>`:""}
+  <div class="ptw" id="ptW">${w.map((x,i)=>`<button type="button" data-w="${i+1}">${esc(x)}</button>`).join("")}</div>
+  <p id="ptSel" class="muted" style="min-height:1.4em"></p>
+  <div class="row"><label class="muted" style="display:grid;gap:4px;font-size:13px">Repeat<select id="ptRep">${[["1","Once"],["3","3 times"],["5","5 times"],["10","10 times"],["0","Until I stop"]].map(([k,n])=>`<option value="${k}"${k===repNow?" selected":""}>${n}</option>`).join("")}</select></label></div>
+  <div class="row"><button class="pri" id="ptPlay">Play</button><button id="ptAdd">Add to playlist</button><button id="ptAll">Whole verse</button><button data-close>Cancel</button></div>`);
+  const paint=()=>{$("#ptW").querySelectorAll("[data-w]").forEach(el=>{const i=+el.dataset.w;el.classList.toggle("on",!!a&&i>=a&&i<=z);el.classList.toggle("end",picking&&i===a)});
+    $("#ptSel").textContent=!a?"Nothing chosen yet.":picking?"Now tap the last word.":`${z-a+1} word${z>a?"s":""}: “${w.slice(a-1,z).join(" ")}”`;
+    $("#ptPlay").disabled=!a;$("#ptAdd").disabled=!a};
+  $("#ptW").onclick=e=>{const el=e.target.closest("[data-w]");if(!el)return;const i=+el.dataset.w;
+    if(!picking){a=z=i;picking=true}else{if(i<a){z=a;a=i}else z=i;picking=false}paint()};
+  $("#sheetIn").querySelectorAll("[data-pa]").forEach(el=>el.onclick=()=>{a=+el.dataset.pa;z=+el.dataset.pz;picking=false;paint()});
+  const pref=()=>a===1&&z===w.length?base:`${base}~${a}~${z}~${ver}`;
+  $("#ptRep").onchange=e=>store.set("partRep",e.target.value);
+  $("#ptPlay").onclick=()=>{if(!a)return;const r=pref(),rp=$("#ptRep").value;store.set("partRep",rp);closeSheet();setQueue([r],true,{by:"verse",rep:rp,loop:"0"})};
+  $("#ptAdd").onclick=()=>{if(!a)return;pickList([pref()])};
+  $("#ptAll").onclick=()=>{closeSheet();setQueue([base])};
+  paint()}
 $("#selAdd").onclick=()=>pickList([selRef()]);
 $("#selRel").onclick=()=>related(selRef());
 $("#selHL").onclick=()=>markHL(selRef());$("#selBM").onclick=()=>{markBM(selRef())};$("#selNote").onclick=()=>editNote(selRef());
@@ -775,7 +816,7 @@ const saveMarks=()=>store.set("marks",marks),saveJournal=()=>store.set("journal"
 const HLC={y:"Yellow",g:"Green",b:"Blue",p:"Pink"};
 const fmtDate=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
 const vkey=(b,c,v)=>`${b}.${c}.${v}`;
-const startOf=r=>r.split("-")[0];
+const startOf=r=>baseRef(r).split("-")[0];
 function chapRefs(o,b,c){return Object.keys(o).filter(r=>{const s=P(startOf(r));return s[0]===b&&s[1]===c})}
 function markHL(ref){sheet(`<h2>Highlight ${esc(label(ref))}</h2><div class="row">${Object.keys(HLC).map(k=>`<button class="hlb hl-${k}" data-hl="${k}">${HLC[k]}</button>`).join("")}<button data-hl="">Remove</button></div><div class="row"><button data-close>Cancel</button></div>`);
   $("#sheetIn").querySelectorAll("[data-hl]").forEach(b=>b.onclick=()=>{const k=b.dataset.hl;expand(ref).forEach(([bb,c,v])=>{if(k)marks.hl[vkey(bb,c,v)]=k;else delete marks.hl[vkey(bb,c,v)]});saveMarks();closeSheet();showChapter(cur[0],cur[1]);toast(k?"Highlighted":"Highlight removed")})}
@@ -1120,7 +1161,7 @@ window.addEventListener("online",()=>{if(SY.token)sySync()});
 
 /* ---------- data hygiene: everything restored from a backup, synced, or already stored is checked before use ---------- */
 const REF_RE=/^\d{1,2}\.\d{1,3}\.\d{1,3}(-\d{1,2}\.\d{1,3}\.\d{1,3})?$/;
-const okRef=r=>typeof r==="string"&&REF_RE.test(r)&&r.split("-").every(x=>{const[b,c,v]=P(x);return b<66&&c>0&&v>0});
+const okRef=r=>{if(typeof r!=="string")return false;const pt=partOf(r);r=baseRef(r);if(pt&&(r.includes("-")||pt.a<1||pt.z<pt.a))return false;return REF_RE.test(r)&&r.split("-").every(x=>{const[b,c,v]=P(x);return b<66&&c>0&&v>0})};
 const cStr=(s,n)=>typeof s==="string"?s.slice(0,n):"",cNum=t=>Number.isFinite(+t)?+t:0;
 const cObj=o=>o&&typeof o==="object"&&!Array.isArray(o)?o:{};
 function cleanData(){
