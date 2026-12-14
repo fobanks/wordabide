@@ -1,0 +1,188 @@
+package io.github.fobanks.wordabide;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * WordAbide for Android: shows the WordAbide website (so it updates itself exactly as before) and adds what a
+ * web page can't do on its own: phone voices that keep reading in the background, a playback notification,
+ * pausing for calls, and saving files.
+ */
+public class MainActivity extends Activity {
+    static final String HOME = "https://fobanks.github.io/wordabide/";
+    private static MainActivity inst;
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private WebView web;
+    private ValueCallback<Uri[]> fileCb;
+
+    /** Sends an event to the page: window.WordAbideNativeEvent(type, data). Safe to call from any thread. */
+    static void event(String type, String data) {
+        main.post(() -> {
+            MainActivity a = inst;
+            if (a == null || a.web == null) return;
+            a.web.evaluateJavascript("window.WordAbideNativeEvent&&window.WordAbideNativeEvent(" + JSONObject.quote(type) + "," + JSONObject.quote(data) + ")", null);
+        });
+    }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        inst = this;
+        Speech.init(this);
+        web = new WebView(this);
+        web.setBackgroundColor(0xFFFFFFFF);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setSupportMultipleWindows(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setAllowFileAccess(false);
+        s.setUserAgentString(s.getUserAgentString() + " WordAbideApp/1.0");
+        // Keep the page running at full priority even when the app isn't on screen, so reading carries on.
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        web.addJavascriptInterface(new Bridge(), "WordAbideNative");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if ("fobanks.github.io".equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/wordabide")
+                        && !u.getPath().endsWith(".apk")) return false;
+                openOutside(u);
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                try { startActivityForResult(p.createIntent(), 7); } catch (Exception e) { fileCb = null; return false; }
+                return true;
+            }
+        });
+        if (b != null) web.restoreState(b);
+        else web.loadUrl(startUrl(getIntent()));
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+    }
+
+    private String startUrl(Intent i) {
+        Uri d = i != null ? i.getData() : null;
+        if (d != null && "fobanks.github.io".equals(d.getHost()) && d.getPath() != null && d.getPath().startsWith("/wordabide")) return d.toString();
+        return HOME;
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        Uri d = i.getData();
+        if (d != null) web.loadUrl(startUrl(i));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
+
+    // Deliberately no web.onPause(): the page must keep running in the background to move from verse to verse.
+
+    @Override public void onBackPressed() {
+        if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        if (req == 7 && fileCb != null) { fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data)); fileCb = null; }
+        else super.onActivityResult(req, res, data);
+    }
+
+    @Override protected void onDestroy() {
+        Speech.stop();
+        PlayService.hide(this);
+        if (inst == this) inst = null;
+        if (web != null) { web.destroy(); web = null; }
+        super.onDestroy();
+    }
+
+    private void openOutside(Uri u) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
+    }
+
+    /** What the page can ask the app to do, as window.WordAbideNative. */
+    final class Bridge {
+        @JavascriptInterface public boolean available() { return true; }
+        @JavascriptInterface public String version() { return "1.0"; }
+        @JavascriptInterface public boolean voicesReady() { return Speech.isReady(); }
+        @JavascriptInterface public String voices() { return Speech.voicesJson(); }
+        @JavascriptInterface public void speak(String id, String text, String rate, String pitch, String voice) {
+            float r = 1f, p = 1f;
+            try { r = Float.parseFloat(rate); } catch (Exception ignored) { }
+            try { p = Float.parseFloat(pitch); } catch (Exception ignored) { }
+            Speech.speak(id, text, r, p, voice);
+        }
+        @JavascriptInterface public void stopSpeech() { Speech.stop(); }
+        /** Shows or removes the playback notification; while shown, the app keeps running in the background. */
+        @JavascriptInterface public void playing(boolean on, String title, String sub) {
+            main.post(() -> PlayService.show(MainActivity.this, title, sub, on));
+        }
+        /** Removes the notification altogether (the Stop button). */
+        @JavascriptInterface public void idle() { main.post(() -> PlayService.hide(MainActivity.this)); }
+        /** A timer that isn't slowed down in the background, for the pauses between verses. */
+        @JavascriptInterface public void later(String id, int ms) { main.postDelayed(() -> event("later", id), Math.max(0, ms)); }
+        @JavascriptInterface public void share(String text) {
+            main.post(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(i, "Share WordAbide"));
+            });
+        }
+        /** Saves a file to Downloads and returns its address, or "" if it couldn't be saved. */
+        @JavascriptInterface public String saveFile(String name, String mime, String content) {
+            try {
+                byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    v.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (u == null) return "";
+                    try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(bytes); }
+                    return u.toString();
+                } else {
+                    File f = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name);
+                    try (FileOutputStream o = new FileOutputStream(f)) { o.write(bytes); }
+                    return Uri.fromFile(f).toString();
+                }
+            } catch (Exception e) { return ""; }
+        }
+        @JavascriptInterface public void openFile(String uri, String mime) {
+            main.post(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), mime)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception ignored) { }
+            });
+        }
+        @JavascriptInterface public void openUrl(String url) { main.post(() -> openOutside(Uri.parse(url))); }
+    }
+}

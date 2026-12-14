@@ -206,7 +206,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="2.6",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="2.7",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -332,7 +332,30 @@ function parseRef(q){
 }
 
 /* ---------- player ---------- */
-const S=window.speechSynthesis;
+// ---- Android app: when WordAbide runs inside its Android app, the phone's own speech engine is used through
+// window.WordAbideNative. It keeps reading with the screen off or another app open, which a web page can't.
+const NATIVE=(()=>{try{return !!(window.WordAbideNative&&window.WordAbideNative.available())}catch(e){return false}})();
+const NCB={};let NID=0;
+class NUtter{constructor(t){this.text=t;this.rate=1;this.pitch=1;this.lang="en-GB";this.voice=null}}
+const NS={live:{},cur:null,_v:null,onvoiceschanged:null,
+  get speaking(){return !!this.cur},get pending(){return false},
+  getVoices(){if(!this._v||!this._v.length){try{this._v=JSON.parse(WordAbideNative.voices()).map(v=>{const m=String(v.name).match(/-x-([a-z0-9]+)-(local|network)$/i);return{name:v.name,lang:v.lang,localService:!v.network,label:m?"Voice "+m[1].toUpperCase():/language$/i.test(v.name)?"Standard voice":v.name}})}catch(e){this._v=[]}}return this._v},
+  speak(u){const id="u"+(++NID);this.live[id]=u;this.cur=id;try{WordAbideNative.speak(id,u.text,String(u.rate),String(u.pitch),u.voice?u.voice.name:"")}catch(e){delete this.live[id];this.cur=null;setTimeout(()=>u.onerror&&u.onerror({error:"synthesis-failed"}),0)}},
+  cancel(){this.cur=null;this.live={};try{WordAbideNative.stopSpeech()}catch(e){}}};
+const Utter=NATIVE?NUtter:window.SpeechSynthesisUtterance;
+function nativeLater(cb,ms){const id="t"+(++NID);NCB[id]=cb;WordAbideNative.later(id,Math.round(ms));return id}
+window.WordAbideNativeEvent=(type,data)=>{try{
+  if(type==="later"){const f=NCB[data];delete NCB[data];if(f)f();return}
+  if(type.startsWith("tts-")){const u=NS.live[data];if(!u)return;
+    if(type==="tts-start"){u.onstart&&u.onstart();return}
+    delete NS.live[data];if(NS.cur===data)NS.cur=null;
+    if(type==="tts-end")u.onend&&u.onend({});else u.onerror&&u.onerror({error:type==="tts-stop"?"interrupted":"synthesis-failed"});return}
+  if(type==="voices-ready"){NS._v=null;if(typeof loadVoices==="function")loadVoices();return}
+  if(type==="focus"){if(playing&&opt.focus!=="off"){stop();toast("Paused for a call or another sound. Tap Play to carry on.")}return}
+  if(type==="ctrl"){if(data==="pause"){if(playing)stop()}else if(data==="play"){if(!playing)play()}else if(data==="next")$("#nextBtn").click();else if(data==="prev")$("#prevBtn").click();return}
+}catch(e){console.warn(e)}};
+let NTITLE="WordAbide";
+const S=NATIVE?NS:window.speechSynthesis;
 const opt=store.get("opt",{rep:"3",gap:"5",loop:"1",rate:"0.85",sleep:"0",say:"1",voice:""});
 const AIV=[["bf_emma","Emma · British, female"],["bf_isabella","Isabella · British, female"],["bm_george","George · British, male"],["bm_fable","Fable · British, male"],["af_heart","Heart · American, female"],["af_bella","Bella · American, female"],["am_michael","Michael · American, male"],["am_fenrir","Fenrir · American, male"]];
 opt.focus=opt.focus||"pause";
@@ -347,12 +370,12 @@ function loadVoices(){
   const groups={};voices.forEach(v=>(groups[region(v.lang)]=groups[region(v.lang)]||[]).push(v));
   const order=Object.keys(groups).sort((a,b)=>(b.includes("United Kingdom")-a.includes("United Kingdom"))||(b.includes("Nigeria")-a.includes("Nigeria"))||a.localeCompare(b));
   if(opt.eng==="ai"){renderAIVoices();return}if(opt.eng==="cloud"){renderCloudVoices();return}
-  const nice=v=>v.name.replace(/^(Google|Microsoft|Samsung)\s*/i,"").replace(/\s*\(.*\)$/,"")+(v.localService?"":" · online");
+  const nice=v=>v.label?v.label+(v.localService?"":" · online"):v.name.replace(/^(Google|Microsoft|Samsung)\s*/i,"").replace(/\s*\(.*\)$/,"")+(v.localService?"":" · online");
   $("#oVoice").innerHTML="<option value=''>Phone default</option>"+order.map(g=>`<optgroup label="${esc(g)}">${groups[g].map(v=>`<option value="${esc(v.name)}">${esc(nice(v))}</option>`).join("")}</optgroup>`).join("");
   if(opt.voice&&voices.some(v=>v.name===opt.voice))$("#oVoice").value=opt.voice;
   $("#vNote").textContent=(voices.length?`${voices.length} voice${voices.length>1?"s":""} found on this phone. `:"No voices reported yet. ")+"On Samsung phones, set Settings → General management → Text-to-speech → Preferred engine to Google, because Samsung's own voices aren't available to apps like this. Then tap the gear beside it → Install voice data to add accents. Voices marked online need a connection. Android stops phone voices when you leave the app; if natural voices are downloaded, one carries on in the background.";
 }
-if(S){loadVoices();S.onvoiceschanged=loadVoices;let tries=0;const iv=setInterval(()=>{loadVoices();if(++tries>10||voices.length)clearInterval(iv)},500)}
+if(S){loadVoices();if(!NATIVE)S.onvoiceschanged=loadVoices;let tries=0;const iv=setInterval(()=>{loadVoices();if(++tries>10||voices.length)clearInterval(iv)},500)}
 $("#oVoice").onchange=e=>{if(opt.eng==="ai")opt.aiv=e.target.value;else if(opt.eng==="cloud")opt.gv=e.target.value;else opt.voice=e.target.value;store.set("opt",opt)};
 /* ---------- natural voices (Kokoro, runs on the phone) ---------- */
 opt.eng=opt.eng==="rec"?"cloud":(opt.eng||"phone");opt.by=opt.by||"verse";
@@ -522,6 +545,7 @@ async function aiSpeak(text,done){
 function pauseFor(sec,cb){
   const my=token;
   if(sec>0&&aiOn()&&ctx.state==="running")playBuf(silence(sec),my).then(()=>{if(my===token&&playing)cb()});
+  else if(NATIVE){timer=null;nativeLater(()=>{if(my===token&&playing)cb()},sec*1000)}
   else timer=setTimeout(cb,sec*1000);
 }
 const spokenBook=b=>NAMES[b].replace(/^Psalms$/,"Psalm").replace(/^1 /,"First ").replace(/^2 /,"Second ").replace(/^3 /,"Third ");
@@ -540,7 +564,7 @@ function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;cons
   if(opt.say==="1")t=((story||opt.by==="passage")?spokenRef(ref):`${spokenBook(b)} ${c}, verse ${v}.`)+" "+t;aiChunks(sayable(t)).slice(0,3).forEach(aiGen)}
 // Shorter first pieces so the natural voice can start sooner.
 function aiChunks(text){if(useCloud())return[text];const out=[];chunks(text).forEach((c,i)=>{if(i<3&&c.length>90){const k=c.indexOf(", ",30);if(k>0&&k<c.length-20){out.push(c.slice(0,k+1));out.push(c.slice(k+2));return}}out.push(c)});return out}
-function mediaSession(f){try{if(!("mediaSession"in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:`${NAMES[f.b]} ${f.c}:${f.v}`,artist:"WordAbide",album:ver.toUpperCase()});
+function mediaSession(f){try{if(NATIVE){NTITLE=`${NAMES[f.b]} ${f.c}:${f.v}`;WordAbideNative.playing(true,NTITLE,ver.toUpperCase()+" · WordAbide")}}catch(e){}try{if(!("mediaSession"in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:`${NAMES[f.b]} ${f.c}:${f.v}`,artist:"WordAbide",album:ver.toUpperCase()});
   const ms=navigator.mediaSession;ms.setActionHandler("play",()=>play());ms.setActionHandler("pause",()=>stop());ms.setActionHandler("nexttrack",()=>$("#nextBtn").click());ms.setActionHandler("previoustrack",()=>$("#prevBtn").click())}catch(e){}}
 
 $("#oPitch").value=opt.pitch||"1";$("#oPitch").onchange=e=>{opt.pitch=e.target.value;store.set("opt",opt)};
@@ -554,7 +578,7 @@ $("#vPrev").onclick=()=>{
     const my=++token;const t=sayable(B&&B[18]&&B[18][22]?B[18][22][0]:"The Lord is my shepherd; I shall not want.");
     $("#vPrev").textContent="Preparing…";Promise.all(aiChunks(t).map(x=>aiGen(x,3))).then(async bs=>{$("#vPrev").textContent="Preview";for(const b of bs)await playBuf(b,my)}).catch(()=>{$("#vPrev").textContent="Preview";toast("Couldn't preview that voice")});return}
   const t=sayable(B&&B[18]&&B[18][22]?B[18][22][0]:"The Lord is my shepherd; I shall not want.");
-  const u=new SpeechSynthesisUtterance(t);u.rate=+opt.rate;u.pitch=+(opt.pitch||1);u.lang="en-GB";
+  const u=new Utter(t);u.rate=+opt.rate;u.pitch=+(opt.pitch||1);u.lang="en-GB";
   const v=voices.find(x=>x.name===opt.voice);if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}S.speak(u);
 };
 
@@ -597,7 +621,7 @@ function phoneSpeak(text,done){
     if(i>=list.length){liveU=[];done();return}
     // Left the app part-way through a long verse: the natural voice reads the rest.
     if(i>0&&BGV.on&&aiOn()){const rest=list.slice(i).join(" ");liveU=[];aiSpeak(rest,done);return}
-    const piece=list[i++];PV.at=Date.now();PV.len=piece.length;PV.my=my;PV.i=i;PV.ended=false;const u=new SpeechSynthesisUtterance(piece);liveU.push(u);
+    const piece=list[i++];PV.at=Date.now();PV.len=piece.length;PV.my=my;PV.i=i;PV.ended=false;const u=new Utter(piece);liveU.push(u);
     u.rate=+opt.rate;u.pitch=+(opt.pitch||1);u.lang="en-GB";if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}
     let fin=false;const end=()=>{if(fin||my!==token)return;fin=true;PV.ended=true;clearTimeout(watch);next()};
     u.onend=end;u.onerror=e=>{if(e.error!=="interrupted"&&e.error!=="canceled")end()};
@@ -647,7 +671,7 @@ function noAudio(){toast("Reading aloud isn't permitted for "+APIV[ver].name+". 
 // Android gives sound to one app at a time. A near-silent track plays while WordAbide reads, so when a call
 // comes in or another app starts playing, Android pauses it, and that tells WordAbide to pause too.
 const KEEP={el:null,ours:false,sys:false,at:0,ttsAt:0};
-function keepStart(){if(opt.focus==="off")return;try{if(!KEEP.el){const a=new Audio("data/keep.mp3");a.loop=true;
+function keepStart(){if(opt.focus==="off"||NATIVE)return;try{if(!KEEP.el){const a=new Audio("data/keep.mp3");a.loop=true;
   a.addEventListener("pause",()=>{if(KEEP.ours){KEEP.ours=false;return}if(!playing)return;
     // the phone's own reading voice can briefly take the sound as it starts; that isn't an interruption
     if(Date.now()-KEEP.ttsAt<900&&Date.now()-(KEEP.retry||0)>10000){KEEP.retry=Date.now();setTimeout(()=>{if(playing)a.play().catch(()=>{})},300);return}
@@ -666,12 +690,12 @@ function play(){
   setPlayUI(true);$("#stage").classList.add("on");if(aiOn())step();else timer=setTimeout(step,80);
 }
 function stop(){
-  keepStop();playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();
+  keepStop();if(NATIVE&&playing)try{WordAbideNative.playing(false,NTITLE,"")}catch(e){}playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();
   setPlayUI(false);$("#stage").classList.remove("on");try{wake&&wake.release()}catch(e){}wake=null;showNow();
 }
 function setPlayUI(on){$("#playLbl").textContent=on?"Pause":"Play";$("#playBtn").setAttribute("aria-label",on?"Pause":"Play");$("#playIco").innerHTML=on?'<path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z"/>':'<path d="M7 4.5v15L20 12z"/>'}
 $("#playBtn").onclick=()=>playing?stop():play();
-$("#stopBtn").onclick=()=>{stop();pos=0;rep=0;showNow()};
+$("#stopBtn").onclick=()=>{stop();if(NATIVE)try{WordAbideNative.idle()}catch(e){}pos=0;rep=0;showNow()};
 $("#nextBtn").onclick=()=>{if(!flat.length)return;pos=(pos+1)%flat.length;rep=0;playing?play():showNow()};
 $("#prevBtn").onclick=()=>{if(!flat.length)return;pos=(pos-1+flat.length)%flat.length;rep=0;playing?play():showNow()};
 document.addEventListener("visibilitychange",()=>{if(playing&&document.visibilityState==="visible")lockOn()});
@@ -1019,6 +1043,7 @@ function hlGroups(){const ks=Object.keys(marks.hl).map(k=>P(k)).sort((x,y)=>x[0]
 function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,history:hist,settings:keep,translation:ver,where:cur};
   const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"}),name=`WordAbide backup ${new Date().toISOString().slice(0,10)}.json`;
   const done=()=>{store.set("lastBackup",Date.now());if(savedView==="backup")renderLists()};
+  if(NATIVE){let u="";try{u=WordAbideNative.saveFile(name,"application/json",JSON.stringify(data,null,1))}catch(e){}if(u){done();toast("Backup saved to your Downloads folder")}else toast("Couldn't save the backup");return}
   const file=new File([blob],name,{type:"application/json"});
   if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).then(()=>{done();toast("Backup saved")}).catch(e=>{if(e&&e.name!=="AbortError")dl()});return}
   dl();function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);done();toast("Backup saved to your Downloads")}}
@@ -1047,16 +1072,18 @@ function reminderSheet(){const t=store.get("remTime","07:00");
   sheet(`<h2>Daily reminder</h2><p>Choose a time and WordAbide will add a daily reminder to your Google Calendar. Tapping the reminder opens WordAbide on today's verse.</p><div class="row"><label class="muted" style="display:grid;gap:4px;font-size:13px">Time<input type="time" id="remT" value="${esc(t)}"></label></div><div class="row"><button class="pri" id="remG">Add to Google Calendar</button><button id="remI">Other calendar app</button><button data-close>Cancel</button></div><p class="muted" style="font-size:13px">Your calendar app then sends the reminder, even when WordAbide is closed. To change or stop it, edit the “WordAbide” event in your calendar.</p>`);
   const parts=()=>{const v=$("#remT").value||"07:00";store.set("remTime",v);const[h,m]=v.split(":").map(Number);const d=new Date();d.setHours(h,m,0,0);if(d<new Date())d.setDate(d.getDate()+1);const e=new Date(d.getTime()+10*6e4);const f=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,"0")}${String(x.getDate()).padStart(2,"0")}T${String(x.getHours()).padStart(2,"0")}${String(x.getMinutes()).padStart(2,"0")}00`;return{s:f(d),e:f(e)}};
   const url="https://fobanks.github.io/wordabide/?today",title="WordAbide: today's verse",det=`Time to meditate on today's verse. Open WordAbide: ${url}`;
-  $("#remG").onclick=()=>{const p=parts(),tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/London";window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(det)}&dates=${p.s}/${p.e}&ctz=${encodeURIComponent(tz)}&recur=${encodeURIComponent("RRULE:FREQ=DAILY")}`,"_blank");closeSheet()};
+  $("#remG").onclick=()=>{const p=parts(),tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/London";(NATIVE?u=>WordAbideNative.openUrl(u):u=>window.open(u,"_blank"))(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(det)}&dates=${p.s}/${p.e}&ctz=${encodeURIComponent(tz)}&recur=${encodeURIComponent("RRULE:FREQ=DAILY")}`);closeSheet()};
   $("#remI").onclick=()=>{const p=parts(),ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//WordAbide//EN","BEGIN:VEVENT",`UID:wordabide-daily-${Date.now()}@fobanks.github.io`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,"").slice(0,15)}Z`,`DTSTART:${p.s}`,`DTEND:${p.e}`,"RRULE:FREQ=DAILY",`SUMMARY:${title}`,`DESCRIPTION:${det}`,`URL:${url}`,"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Today's verse","TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+    if(NATIVE){let u="";try{u=WordAbideNative.saveFile("WordAbide daily reminder.ics","text/calendar",ics)}catch(e){}if(u){WordAbideNative.openFile(u,"text/calendar");closeSheet()}else toast("Couldn't create the reminder file");return}
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download="WordAbide daily reminder.ics";document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),2000);closeSheet();toast("Open the downloaded file to add it to your calendar")}}
 
 /* ---------- welcome and privacy ---------- */
 let installEvt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
-const isInstalled=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isInstalled=()=>NATIVE||matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 function welcome(){
   sheet(`<h2>Welcome to WordAbide</h2><p>A quiet place to read and listen to Scripture, one verse at a time, on repeat. Three quick steps:</p>
   <ol class="steps"><li><b>Install it.</b> ${isInstalled()?"Done: WordAbide is on your home screen.":`Put WordAbide on your home screen so it opens like an app and works offline. ${installEvt?'<br><button class="pri" id="wInst">Install WordAbide</button>':/iphone|ipad/i.test(navigator.userAgent)?"In Safari, tap the Share button, then <b>Add to Home Screen</b>.":"In Chrome, tap the ⋮ menu, then <b>Install app</b> or <b>Add to Home screen</b>."}`}</li>
+  ${!NATIVE&&/android/i.test(navigator.userAgent)?'<li><b>Optional: get the Android app.</b> With it, phone voices keep reading when you leave the app or turn the screen off. <a href="app/">Get the Android app</a></li>':""}
   <li><b>Choose a voice.</b> Phone voices work straight away. Pick one and its speed in <b>Playback settings</b>.<br><button id="wOpt">Open Playback settings</button></li>
   <li><b>Get natural voices (recommended).</b> They sound far more human, and verses you've heard replay instantly, even offline. One-time download of about 115 MB; use Wi-Fi if you can.<br><button id="wAI">${AI.ready||AI.have?"Natural voices are ready":"Download natural voices"}</button></li></ol>
   <p style="font-size:15px"><a href="manual.html">Read the full user manual</a></p>
@@ -1103,7 +1130,7 @@ async function checkUpdate(manual){try{const r=await fetch("version.json?t="+Dat
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"){
-    if(!playing||opt.eng!=="phone")return;
+    if(!playing||opt.eng!=="phone"||NATIVE)return;
     if(AI.have||AI.ready){BGV.on=true;ensureCtx();try{prefetchNext()}catch(e){}
       // Let the phone voice finish what it's saying, so the two voices never overlap; the next verse uses the natural voice.
       // Only if Android has frozen the phone voice part-way does the natural voice restart that verse.
@@ -1115,10 +1142,11 @@ document.addEventListener("visibilitychange",()=>{
     else BGV.missed=true;
   }else{
     if(BGV.on){BGV.on=false;if(!BGV.told){BGV.told=true;store.set("bgvTold",true);toast("A natural voice read while you were away, because Android stops phone voices outside the app. The phone voice is back now.")}}
-    else if(BGV.missed){BGV.missed=false;sheet(`<h2>Phone voices stop outside the app</h2><p>Android stops phone voices when you switch to another app or turn the screen off. To keep listening in the background, download the natural voices (about 115 MB, one time). Then, whenever you leave the app, a natural voice carries on where the phone voice stopped.</p><div class="row"><button class="pri" id="bgGet">Download natural voices</button><button data-close>Not now</button></div>`);$("#bgGet").onclick=()=>{closeSheet();ensureCtx();loadAI();$("#optBox").open=true;toast("Downloading natural voices. You can keep using the app.")}}
+    else if(BGV.missed){BGV.missed=false;sheet(`<h2>Phone voices stop outside the app</h2><p>Android stops phone voices when you switch to another app or turn the screen off. To keep listening in the background, download the natural voices (about 115 MB, one time). Then, whenever you leave the app, a natural voice carries on where the phone voice stopped.</p><p>Or install the <a href="app/">WordAbide Android app</a>, which keeps phone voices reading in the background.</p><div class="row"><button class="pri" id="bgGet">Download natural voices</button><button data-close>Not now</button></div>`);$("#bgGet").onclick=()=>{closeSheet();ensureCtx();loadAI();$("#optBox").open=true;toast("Downloading natural voices. You can keep using the app.")}}
   }
 });setTimeout(checkUpdate,3000);
 $("#shareBtn").onclick=async()=>{const url="https://fobanks.github.io/wordabide/",text="WordAbide: a Bible meditation app that reads Scripture aloud on repeat. Open the link, then tap Install or Add to Home screen.";
+  if(NATIVE){try{WordAbideNative.share(text+" "+url)}catch(e){}return}
   try{if(navigator.share){await navigator.share({title:"WordAbide",text,url});return}}catch(e){if(e&&e.name==="AbortError")return}
   try{await navigator.clipboard.writeText(text+" "+url);toast("Link copied. Paste it into a message to share.")}catch(e){prompt("Copy this link to share WordAbide:",url)}};
 $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verBtn").textContent=`Version ${APP_VER}`;$("#verBtn").onclick=()=>{toast("Checking for updates…");checkUpdate(true)};
