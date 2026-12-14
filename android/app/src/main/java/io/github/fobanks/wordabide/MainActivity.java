@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -47,6 +48,7 @@ public class MainActivity extends Activity {
         return p != null && (p.equals("/wordabide") || p.startsWith("/wordabide/")) && !p.endsWith(".apk");
     }
     private ValueCallback<Uri[]> fileCb;
+    private PermissionRequest micReq;
 
     /** Sends an event to the page: window.WordAbideNativeEvent(type, data). Safe to call from any thread. */
     static void event(String type, String data) {
@@ -72,7 +74,7 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " WordAbideApp/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " WordAbideApp/1.2");
         // Keep the page running at full priority even when the app isn't on screen, so reading carries on.
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.addJavascriptInterface(new Bridge(), "WordAbideNative");
@@ -87,6 +89,17 @@ public class MainActivity extends Activity {
             @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { trusted = ours(Uri.parse(url)); super.doUpdateVisitedHistory(v, url, reload); }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            /** The microphone, for recording verses in your own voice: only for WordAbide's own page, and only sound. */
+            @Override public void onPermissionRequest(PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean onlyAudio = r.getResources().length > 0;
+                    for (String x : r.getResources()) if (!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x)) onlyAudio = false;
+                    Uri o = r.getOrigin();
+                    if (!onlyAudio || !trusted || o == null || !"https".equals(o.getScheme()) || !"fobanks.github.io".equals(o.getHost())) { r.deny(); return; }
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    else { if (micReq != null) micReq.deny(); micReq = r; requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2); }
+                });
+            }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
@@ -120,6 +133,14 @@ public class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
     }
 
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code == 2 && micReq != null) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) micReq.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else micReq.deny();
+            micReq = null;
+        } else super.onRequestPermissionsResult(code, perms, res);
+    }
+
     @Override protected void onActivityResult(int req, int res, Intent data) {
         if (req == 7 && fileCb != null) { fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data)); fileCb = null; }
         else super.onActivityResult(req, res, data);
@@ -142,7 +163,7 @@ public class MainActivity extends Activity {
     /** What the page can ask the app to do, as window.WordAbideNative. */
     final class Bridge {
         @JavascriptInterface public boolean available() { return true; }
-        @JavascriptInterface public String version() { return "1.1"; }
+        @JavascriptInterface public String version() { return "1.2"; }
         @JavascriptInterface public boolean voicesReady() { return Speech.isReady(); }
         @JavascriptInterface public String voices() { return Speech.voicesJson(); }
         @JavascriptInterface public void speak(String id, String text, String rate, String pitch, String voice) {

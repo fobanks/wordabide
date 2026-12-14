@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="3.3",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="3.4",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -259,7 +259,7 @@ $("#apiDel").onclick=()=>{apiKey="";apiIds={};store.set("apikey","");store.set("
 $("#bgAll").onclick=()=>{const refs=[];COLL.forEach(g=>g.items.forEach(([,r])=>{const x=parseRef(r);if(x)refs.push(x)}));try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   prepareRefs(refs,true,0,"#bgStat");$("#bgAll").style.display="none";toast("Preparing in the background while WordAbide is open")};
 let IDBP=null;
-function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",5);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch","aud","vt"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>{d.close();IDBP=null};d.onclose=()=>{IDBP=null};res(d)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}});IDBP.catch(()=>{IDBP=null});return IDBP}
+function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",6);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch","aud","vt","mv"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>{d.close();IDBP=null};d.onclose=()=>{IDBP=null};res(d)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}});IDBP.catch(()=>{IDBP=null});return IDBP}
 async function idbGet(k,st="f"){try{const d=await idb();return await new Promise(r=>{const q=d.transaction(st).objectStore(st).get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})}catch(e){return undefined}}
 async function idbPut(k,v,st="f"){try{const d=await idb();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).put(v,k);t.oncomplete=r;t.onerror=r;t.onabort=r})}catch(e){}}
 function b64(s){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
@@ -399,7 +399,7 @@ function showNow(){
   if(!f){$("#nowRefT").textContent="Nothing playing yet";return}
   if(playing)histNote(f);
   const pt=f.part&&f.part.v===ver;
-  $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v}${pt?" (part)":""} · ${ver.toUpperCase()}`;
+  $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v}${pt?" (part)":""} · ${ver.toUpperCase()}${mvFor(f)?" · your voice":""}`;
   $("#nowText").textContent=partText(B[f.b][f.c-1][f.v-1],f.part);
   const need=+eff("rep");
   $("#nowMeta").textContent=`Verse ${pos+1} of ${flat.length}`+(playing?` · ${eff("by")==="passage"?"passage":"verse"} reading ${rep+1}${need?` of ${need}`:""}`:"");
@@ -452,7 +452,7 @@ function step(){
   showNow();
   const byP=eff("by")==="passage";
   const t=verseSpeech(f,byP?rep===0&&f.first:rep===0,byP);mediaSession(f);
-  speak(t,()=>{
+  sayOrPlay(f,t,()=>{
     if(!playing)return;const need=+eff("rep");
     if(byP){
       const nx=pos+1,end=nx>=flat.length||flat[nx].qi!==f.qi;
@@ -509,7 +509,7 @@ document.addEventListener("visibilitychange",()=>{if(playing&&document.visibilit
 let lists=store.get("lists",[]);
 const saveLists=()=>store.set("lists",lists);
 function sheet(html){$("#sheetIn").innerHTML=html;$("#sheet").classList.add("show")}
-const closeSheet=()=>$("#sheet").classList.remove("show");
+const closeSheet=()=>{$("#sheet").classList.remove("show");mvRelease()};
 $("#sheet").onclick=e=>{if(e.target.id==="sheet"||e.target.dataset.close!=null)closeSheet()};
 function pickList(refs){
   sheet(`<h2>Add to playlist</h2><p class="muted">${esc(refs.length===1?label(refs[0]):refs.length+" passages")}</p>
@@ -752,7 +752,7 @@ function showChapter(b,c,focusV){
   $("#bookSel").value=b;fillCh(b);$("#chSel").value=c;
   if(isApi(ver)&&!B[b][c-1].loaded){$("#verses").innerHTML=loadingHTML;const v=ver;ensureChapters([[b,c]]).then(()=>{if(ver===v&&cur[0]===b&&cur[1]===c)showChapter(b,c,focusV)}).catch(e=>apiErr(e,$("#verses")));return}
   wsUI();const bmS=new Set(chapRefs(marks.bm,b,c).map(r=>P(startOf(r))[2])),ntS={};chapRefs(marks.nt,b,c).forEach(r=>{ntS[P(startOf(r))[2]]=r});
-  $("#verses").innerHTML=B[b][c-1].map((t,i)=>{const v=i+1,hl=marks.hl[vkey(b,c,v)];return t?`<p data-v="${v}"${hl?` class="hl-${hl}"`:""}><sup>${v}</sup>${stVerseHTML(b,c,v,t)}${bmS.has(v)?'<span class="mk" title="Bookmarked" aria-label="Bookmarked"> 🔖</span>':""}${ntS[v]?`<button type="button" class="ntb" data-note="${ntS[v]}" aria-label="Read your note">✎ note</button>`:""}</p>`:""}).join("")+citeHTML();
+  $("#verses").innerHTML=B[b][c-1].map((t,i)=>{const v=i+1,hl=marks.hl[vkey(b,c,v)];return t?`<p data-v="${v}"${hl?` class="hl-${hl}"`:""}><sup>${v}</sup>${stVerseHTML(b,c,v,t)}${bmS.has(v)?'<span class="mk" title="Bookmarked" aria-label="Bookmarked"> 🔖</span>':""}${MV.keys.has(mvKey(vkey(b,c,v)))?'<span class="mk" title="Your recording" aria-label="Your recording"> 🎙</span>':""}${ntS[v]?`<button type="button" class="ntb" data-note="${ntS[v]}" aria-label="Read your note">✎ note</button>`:""}</p>`:""}).join("")+citeHTML();
   renderChapNotes();
   selA=selB=null;paintSel();
   if(focusV){selA=focusV;paintSel();const p=$(`#verses [data-v="${focusV}"]`);p&&p.scrollIntoView({block:"center"})}
@@ -763,12 +763,13 @@ function paintSel(){
   const a=selA&&Math.min(selA,selB||selA),z=selA&&Math.max(selA,selB||selA);
   document.querySelectorAll("#verses p[data-v]").forEach(p=>p.classList.toggle("sel",!!selA&&+p.dataset.v>=a&&+p.dataset.v<=z));
   $("#selBar").classList.toggle("show",!!selA);if(selA)$("#selLbl").textContent=label(selRef());
-  $("#selPart").style.display=selA&&(!selB||selB===selA)?"":"none";
+  $("#selPart").style.display=$("#selRec").style.display=selA&&(!selB||selB===selA)?"":"none";
 }
 $("#verses").onclick=e=>{const nb=e.target.closest("[data-note]");if(nb){e.stopPropagation();editNote(nb.dataset.note);return}const p=e.target.closest("p[data-v]");if(!p)return;const v=+p.dataset.v;
   if(!selA||selB)selA=v,selB=null;else if(v===selA)selA=null;else selB=v;paintSel();clearTimeout(warmSel.t);warmSel.t=setTimeout(warmSel,600)};
 $("#selPlay").onclick=()=>setQueue([selRef()]);
 $("#selPart").onclick=()=>partSheet(selRef());
+$("#selRec").onclick=()=>mvSheet(selRef());
 // Play part of a verse: tap the first and last word (or a suggested phrase), then play it on repeat.
 function partSheet(ref,pre){
   const base=baseRef(ref);if(base.includes("-"))return;const[b,c,v]=P(base);const t=B[b]&&B[b][c-1]&&B[b][c-1][v-1];if(!t){toast("This verse isn't loaded yet");return}
@@ -784,10 +785,10 @@ function partSheet(ref,pre){
   <div class="ptw" id="ptW">${w.map((x,i)=>`<button type="button" data-w="${i+1}">${esc(x)}</button>`).join("")}</div>
   <p id="ptSel" class="muted" style="min-height:1.4em"></p>
   <div class="row"><label class="muted" style="display:grid;gap:4px;font-size:13px">Repeat<select id="ptRep">${[["1","Once"],["3","3 times"],["5","5 times"],["10","10 times"],["0","Until I stop"]].map(([k,n])=>`<option value="${k}"${k===repNow?" selected":""}>${n}</option>`).join("")}</select></label></div>
-  <div class="row"><button class="pri" id="ptPlay">Play</button><button id="ptAdd">Add to playlist</button><button id="ptAll">Whole verse</button><button data-close>Cancel</button></div>`);
+  <div class="row"><button class="pri" id="ptPlay">Play</button><button id="ptAdd">Add to playlist</button><button id="ptAll">Whole verse</button><button id="ptRec">Record in my voice</button><button data-close>Cancel</button></div>`);
   const paint=()=>{$("#ptW").querySelectorAll("[data-w]").forEach(el=>{const i=+el.dataset.w;el.classList.toggle("on",!!a&&i>=a&&i<=z);el.classList.toggle("end",picking&&i===a)});
     $("#ptSel").textContent=!a?"Nothing chosen yet.":picking?"Now tap the last word.":`${z-a+1} word${z>a?"s":""}: “${w.slice(a-1,z).join(" ")}”`;
-    $("#ptPlay").disabled=!a;$("#ptAdd").disabled=!a};
+    $("#ptPlay").disabled=!a;$("#ptAdd").disabled=!a;$("#ptRec").disabled=!a};
   $("#ptW").onclick=e=>{const el=e.target.closest("[data-w]");if(!el)return;const i=+el.dataset.w;
     if(!picking){a=z=i;picking=true}else{if(i<a){z=a;a=i}else z=i;picking=false}paint()};
   $("#sheetIn").querySelectorAll("[data-pa]").forEach(el=>el.onclick=()=>{a=+el.dataset.pa;z=+el.dataset.pz;picking=false;paint()});
@@ -796,6 +797,7 @@ function partSheet(ref,pre){
   $("#ptPlay").onclick=()=>{if(!a)return;const r=pref(),rp=$("#ptRep").value;store.set("partRep",rp);closeSheet();setQueue([r],true,{by:"verse",rep:rp,loop:"0"})};
   $("#ptAdd").onclick=()=>{if(!a)return;pickList([pref()])};
   $("#ptAll").onclick=()=>{closeSheet();setQueue([base])};
+  $("#ptRec").onclick=()=>{if(!a){toast("Choose the words first");return}mvSheet(pref())};
   paint()}
 $("#selAdd").onclick=()=>pickList([selRef()]);
 $("#selRel").onclick=()=>related(selRef());
@@ -855,7 +857,7 @@ function renderHistory(el){const off=store.get("histOff",false);
   hist.forEach((x,i)=>{const dl=dayLabel(x.t);if(dl!==day){html+=(day?"</ul>":"")+`<h3 style="margin:14px 0 2px;font-size:15px;color:var(--mut)">${esc(dl)}</h3><ul class="res">`;day=dl}
     const tx=textOf(x.ref);html+=`<li><div class="r">${esc(label(x.ref))} · ${esc(new Date(x.t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}))}</div><div class="t scrip">${esc(tx.length>180?tx.slice(0,180)+"…":tx)}</div><div class="acts"><button data-a="play" data-r="${x.ref}">Play again</button><button data-a="read" data-r="${x.ref}">Open chapter</button><button data-hx="${i}" aria-label="Remove from history">Remove</button></div></li>`});
   el.innerHTML=html+"</ul>";wire()}
-const SAVED=[["lists","Playlists"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["backup","Backup"],["acct","Account"]];
+const SAVED=[["lists","Playlists"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["mv","My voice"],["backup","Backup"],["acct","Account"]];
 function renderLists(){
   $("#savedNav").innerHTML=SAVED.map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}</button>`).join("");
   $("#savedNav").querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{savedView=b.dataset.sv;store.set("savedView",savedView);openList=-1;renderLists()});
@@ -863,9 +865,10 @@ function renderLists(){
   const el=$("#lBody");
   if(savedView==="hist")return renderHistory(el);
   if(savedView==="acct")return syRender(el);
+  if(savedView==="mv")return mvRender(el);
   if(savedView==="backup"){
     const n=`${lists.length} playlist${lists.length===1?"":"s"}, ${Object.keys(marks.bm).length} bookmark${Object.keys(marks.bm).length===1?"":"s"}, ${hlGroups().length} highlight${hlGroups().length===1?"":"s"}, ${Object.keys(marks.nt).length} note${Object.keys(marks.nt).length===1?"":"s"}, your history and ${journal.length} journal entr${journal.length===1?"y":"ies"}`;
-    el.innerHTML=`<h2>Backup and restore</h2><p>Save a backup file of your ${n}, plus your settings. Keep it somewhere safe, such as Google Drive or email it to yourself. You can restore it on a new phone, or if this one's storage is cleared.</p><p class="muted" style="font-size:14px">Your API.Bible and Google keys are not included, for safety. Saved voice readings aren't included either; they're made again as you listen.</p><div class="row"><button class="pri" id="bkSave">Save a backup</button><button id="bkLoad">Restore from a backup</button></div><input type="file" id="bkIn" accept=".json,application/json" hidden><p class="muted" style="font-size:14px">${store.get("lastBackup",0)?"Last backup: "+fmtDate(store.get("lastBackup",0)):"No backup saved on this phone yet."}</p>`;
+    el.innerHTML=`<h2>Backup and restore</h2><p>Save a backup file of your ${n}, plus your settings. Keep it somewhere safe, such as Google Drive or email it to yourself. You can restore it on a new phone, or if this one's storage is cleared.</p><p class="muted" style="font-size:14px">Your API.Bible and Google keys are not included, for safety. Your own recordings (My voice) are included. Computer voice readings aren't; they're made again as you listen.</p><div class="row"><button class="pri" id="bkSave">Save a backup</button><button id="bkLoad">Restore from a backup</button></div><input type="file" id="bkIn" accept=".json,application/json" hidden><p class="muted" style="font-size:14px">${store.get("lastBackup",0)?"Last backup: "+fmtDate(store.get("lastBackup",0)):"No backup saved on this phone yet."}</p>`;
     $("#bkSave").onclick=backupSave;$("#bkLoad").onclick=()=>$("#bkIn").click();$("#bkIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)backupLoad(f)};return}
   if(savedView==="journal"){
     el.innerHTML=`<h2>Journal</h2><div class="row"><button class="pri" id="jNew">Write a reflection</button></div>`+(journal.length?`<ul class="res">${journal.map(j=>`<li><div class="r">${esc(fmtDate(j.t))}${j.about?" · "+esc(j.about):""}</div><div style="white-space:pre-wrap;margin:4px 0 6px">${esc(j.x)}</div><div class="acts"><button data-je="${j.id}">Edit</button></div></li>`).join("")}</ul>`:`<div class="empty muted">Your reflections will appear here. After you meditate on a passage, write what stood out to you.</div>`);
@@ -886,7 +889,7 @@ function hlGroups(){const ks=Object.keys(marks.hl).map(k=>P(k)).sort((x,y)=>x[0]
   return out.map(g=>({k:g.k,ref:g.s.join(".")+(g.e[2]!==g.s[2]?"-"+g.e.join("."):"")}))}
 
 /* ---------- backup and restore ---------- */
-function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,history:hist,settings:keep,translation:ver,where:cur};
+async function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,history:hist,settings:keep,translation:ver,where:cur,recordings:await mvExport()};
   const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"}),name=`WordAbide backup ${new Date().toISOString().slice(0,10)}.json`;
   const done=()=>{store.set("lastBackup",Date.now());if(savedView==="backup")renderLists()};
   if(NATIVE){let u="";try{u=WordAbideNative.saveFile(name,"application/json",JSON.stringify(data,null,1))}catch(e){}if(u){done();toast("Backup saved to your Downloads folder")}else toast("Couldn't save the backup");return}
@@ -895,9 +898,9 @@ function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbid
   dl();function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);done();toast("Backup saved to your Downloads")}}
 async function backupLoad(f){let d;try{d=JSON.parse(await f.text())}catch(e){toast("That file isn't a WordAbide backup");return}
   if(!d||d.app!=="WordAbide"){toast("That file isn't a WordAbide backup");return}
-  const nl=(d.lists||[]).length,nj=(d.journal||[]).length;
-  sheet(`<h2>Restore this backup?</h2><p>Saved ${esc(d.saved?fmtDate(Date.parse(d.saved)):"")}: ${nl} playlist${nl===1?"":"s"} and ${nj} journal entr${nj===1?"y":"ies"}, plus bookmarks, highlights, notes and settings.</p><p class="muted" style="font-size:14px">It's added to what's already on this phone. Nothing here is deleted; where both have the same item, the backup's version is kept.</p><div class="row"><button class="pri" id="rsOk">Restore</button><button data-close>Cancel</button></div>`);
-  $("#rsOk").onclick=()=>{
+  const nl=(d.lists||[]).length,nj=(d.journal||[]).length,nr=Array.isArray(d.recordings)?d.recordings.length:0;
+  sheet(`<h2>Restore this backup?</h2><p>Saved ${esc(d.saved?fmtDate(Date.parse(d.saved)):"")}: ${nl} playlist${nl===1?"":"s"} and ${nj} journal entr${nj===1?"y":"ies"}${nr?`, ${nr} recording${nr===1?"":"s"} in your voice`:""}, plus bookmarks, highlights, notes and settings.</p><p class="muted" style="font-size:14px">It's added to what's already on this phone. Nothing here is deleted; where both have the same item, the backup's version is kept.</p><div class="row"><button class="pri" id="rsOk">Restore</button><button data-close>Cancel</button></div>`);
+  $("#rsOk").onclick=async()=>{if(Array.isArray(d.recordings))await mvImport(d.recordings);
     for(const l of d.lists||[]){if(!l||!Array.isArray(l.refs))continue;const ex=lists.find(x=>x.name===l.name);if(ex)l.refs.forEach(r=>{if(!ex.refs.includes(r))ex.refs.push(r)});else lists.push({name:String(l.name||"Playlist"),refs:l.refs.slice()})}
     const m=d.marks||{};Object.assign(marks.hl,m.hl||{});Object.assign(marks.bm,m.bm||{});Object.assign(marks.nt,m.nt||{});
     const ids=new Set(journal.map(j=>j.id));const hk=new Set(hist.map(x=>x.ref+"|"+x.t));for(const x of d.history||[])if(x&&x.ref&&!hk.has(x.ref+"|"+x.t))hist.push(x);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);store.set("hist",hist);for(const j of d.journal||[])if(j&&j.id&&!ids.has(j.id))journal.push(j);journal.sort((a,b)=>b.t-a.t);
@@ -1159,6 +1162,79 @@ document.addEventListener("visibilitychange",()=>{if(SY.token)sySync()});
 setInterval(()=>{if(SY.token&&document.visibilityState==="visible")sySync()},120000);
 window.addEventListener("online",()=>{if(SY.token)sySync()});
 
+/* ---------- My voice: your own recordings play instead of a computer voice ---------- */
+// Recordings stay on this phone (IndexedDB store "mv"), keyed "translation|reference". They are KJV only,
+// because the licensed translations may not be kept as audio.
+const MV={keys:new Set(),cache:new Map(),rec:null,stream:null,parts:[],timer:null,t0:0,blob:null,dur:0,audio:null};
+const mvKey=r=>ver+"|"+r;
+const mvOn=()=>opt.mv!=="off";
+async function mvLoad(){try{const d=await idb();await new Promise(res=>{const q=d.transaction("mv").objectStore("mv").getAllKeys();q.onsuccess=()=>{MV.keys=new Set(q.result);res()};q.onerror=res})}catch(e){}}
+async function mvDel(k){try{const d=await idb();await new Promise(r=>{const t=d.transaction("mv","readwrite");t.objectStore("mv").delete(k);t.oncomplete=r;t.onerror=r})}catch(e){}MV.keys.delete(k);MV.cache.delete(k)}
+async function mvAll(){try{const d=await idb();return await new Promise(res=>{const out=[];const q=d.transaction("mv").objectStore("mv").openCursor();q.onsuccess=()=>{const c=q.result;if(c){out.push([c.key,c.value]);c.continue()}else res(out)};q.onerror=()=>res(out)})}catch(e){return[]}}
+// The recording to use for this verse: an exact part first, then the whole verse.
+function mvFor(f){if(!f||!mvOn()||audioRule()!=="full"||!MV.keys.size)return null;const qr=queue[f.qi];
+  if(qr&&partOf(qr)&&MV.keys.has(mvKey(qr)))return mvKey(qr);const k=mvKey(vkey(f.b,f.c,f.v));return MV.keys.has(k)?k:null}
+function sayOrPlay(f,t,done){const k=mvFor(f);if(k)mvPlay(k,t,done);else speak(t,done)}
+async function mvBuf(k){if(MV.cache.has(k))return MV.cache.get(k);const r=await idbGet(k,"mv");if(!r||!r.blob)throw new Error("recording missing");ensureCtx();
+  const buf=await ctx.decodeAudioData(await r.blob.arrayBuffer());MV.cache.set(k,buf);if(MV.cache.size>40)MV.cache.delete(MV.cache.keys().next().value);return buf}
+async function mvPlay(k,t,done){const my=++token;KEEP.ttsAt=Date.now();
+  try{ensureCtx();const buf=await mvBuf(k);if(my!==token)return;if(ctx.state!=="running")try{await ctx.resume()}catch(e){}
+    await playBuf(buf,my);if(my===token)done()}
+  catch(e){if(my!==token)return;console.warn(e);speak(t,done)}}
+function mvRelease(){try{if(MV.rec&&MV.rec.state!=="inactive"){MV.rec.onstop=null;MV.rec.stop()}}catch(e){}clearInterval(MV.timer);
+  try{MV.stream&&MV.stream.getTracks().forEach(x=>x.stop())}catch(e){}MV.stream=null;MV.rec=null;try{MV.audio&&MV.audio.pause()}catch(e){}}
+function nativeVer(){try{return WordAbideNative.version()}catch(e){return "1.0"}}
+function mvSheet(ref){
+  if(audioRule()!=="full"){toast("Recordings are for the KJV. Switch the translation to KJV to record.");return}
+  if(NATIVE&&nativeVer()<"1.2"){sheet(`<h2>Update the Android app</h2><p>Recording your voice needs WordAbide for Android version 1.2. Download it and tap Install; it replaces this version and keeps everything on your phone.</p><div class="row"><button class="pri" id="apkGo2">Download update</button><button data-close>Later</button></div>`);$("#apkGo2").onclick=()=>{WordAbideNative.openUrl("https://fobanks.github.io/wordabide/app/WordAbide.apk");closeSheet()};return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast("This browser can't record sound");return}
+  if(playing)stop();
+  const k=mvKey(ref),had=MV.keys.has(k),isPart=!!partOf(ref);MV.blob=null;
+  sheet(`<h2>Record ${esc(label(ref))}</h2><p class="muted" style="margin-top:0">Read this aloud in a quiet place, holding the phone near you. Your recording then plays instead of the computer voice whenever this ${isPart?"part":"verse"} is played.</p>
+  <p class="scrip" style="font-size:20px;line-height:1.55;margin:12px 0">${esc(textOf(ref))}</p>
+  <p id="mvStat" class="muted" style="min-height:1.4em">${had?"You've already recorded this. Record again to replace it.":"Tap Record, read, then tap Stop."}</p>
+  <div class="row"><button class="pri" id="mvRec">● Record</button><button id="mvListen"${had?"":" disabled"}>▶ Listen</button><button id="mvSave" disabled>Save</button>${had?'<button id="mvDelB">Delete</button>':""}<button data-close>Close</button></div>`);
+  const stat=m=>{const el=$("#mvStat");if(el)el.textContent=m};
+  $("#mvRec").onclick=async()=>{
+    if(MV.rec&&MV.rec.state==="recording"){MV.rec.stop();return}
+    try{MV.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+    catch(e){stat(e&&e.name==="NotAllowedError"?"WordAbide isn't allowed to use the microphone. Allow it in your phone's settings for "+(NATIVE?"the WordAbide app":"Chrome")+", then try again.":"Couldn't start the microphone.");return}
+    const mime=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"].find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}})||"";
+    MV.parts=[];MV.rec=new MediaRecorder(MV.stream,mime?{mimeType:mime,audioBitsPerSecond:48000}:{});
+    MV.rec.ondataavailable=e=>{if(e.data&&e.data.size)MV.parts.push(e.data)};
+    MV.rec.onstop=()=>{clearInterval(MV.timer);MV.dur=(Date.now()-MV.t0)/1000;try{MV.stream.getTracks().forEach(x=>x.stop())}catch(e){}MV.stream=null;
+      MV.blob=new Blob(MV.parts,{type:(MV.rec&&MV.rec.mimeType)||mime||"audio/webm"});MV.rec=null;
+      const b=$("#mvRec");if(!b)return;b.textContent="● Record again";$("#mvListen").disabled=false;$("#mvSave").disabled=MV.dur<0.8;
+      stat(MV.dur<0.8?"That was too short. Try again.":`Recorded ${MV.dur.toFixed(1)} seconds. Listen, then Save.`)};
+    MV.t0=Date.now();MV.rec.start(250);$("#mvRec").textContent="■ Stop";$("#mvListen").disabled=true;$("#mvSave").disabled=true;
+    MV.timer=setInterval(()=>{const s=(Date.now()-MV.t0)/1000;stat(`Recording… ${Math.floor(s)} s`);if(s>=180){MV.rec&&MV.rec.stop()}},250)};
+  $("#mvListen").onclick=async()=>{try{MV.audio&&MV.audio.pause()}catch(e){}let src=MV.blob;if(!src){const r=await idbGet(k,"mv");src=r&&r.blob}if(!src)return;
+    MV.audio=new Audio(URL.createObjectURL(src));MV.audio.onended=()=>URL.revokeObjectURL(MV.audio.src);MV.audio.play().catch(()=>stat("Couldn't play it back."))};
+  $("#mvSave").onclick=async()=>{if(!MV.blob)return;await idbPut(k,{ref,ver,mime:MV.blob.type,dur:Math.round(MV.dur*10)/10,t:Date.now(),blob:MV.blob},"mv");MV.keys.add(k);MV.cache.delete(k);
+    closeSheet();toast("Saved. It plays in your voice from now on.");showChapter(cur[0],cur[1]);if(savedView==="mv"&&!$("#p-lists").hidden)renderLists();buildFlat();showNow()};
+  if(had)$("#mvDelB").onclick=async()=>{await mvDel(k);closeSheet();toast("Recording deleted");showChapter(cur[0],cur[1]);if(savedView==="mv")renderLists();showNow()};
+}
+async function mvRender(el){
+  const all=(await mvAll()).filter(([k,v])=>v&&v.ref).sort((x,y)=>(y[1].t||0)-(x[1].t||0));
+  el.innerHTML=`<h2>My voice</h2><p>Record yourself reading verses, or parts of verses, and WordAbide plays your own voice instead of a computer voice, with the same repeat settings. In Read, tap a verse and choose <b>Record</b>, or record a part from <b>Play part</b>.</p>
+  <label class="row" style="align-items:center;gap:10px"><input type="checkbox" id="mvUse"${mvOn()?" checked":""} style="width:22px;height:22px"> Use my recordings when they're available</label>
+  <p class="muted" style="font-size:14px">Recordings stay on this phone. They aren't synced to your account, but they are included in a backup file. They're for the KJV only.</p>`+
+  (all.length?`<ul class="res">${all.map(([k,v])=>`<li><div class="r">${esc(label(v.ref))} · ${esc(String(v.ver||"").toUpperCase())} · ${esc((+v.dur||0).toFixed(1))} s</div><div class="acts"><button data-mvp="${esc(k)}">▶ Listen</button><button data-mvq="${esc(v.ref)}">Play on repeat</button><button data-mvr="${esc(v.ref)}">Record again</button><button data-mvd="${esc(k)}">Delete</button></div></li>`).join("")}</ul>`:`<div class="empty muted">No recordings yet.</div>`);
+  $("#mvUse").onchange=e=>{opt.mv=e.target.checked?"on":"off";store.set("opt",opt);showChapter(cur[0],cur[1])};
+  el.querySelectorAll("[data-mvp]").forEach(b=>b.onclick=async()=>{const r=await idbGet(b.dataset.mvp,"mv");if(!r||!r.blob)return;try{MV.audio&&MV.audio.pause()}catch(e){}MV.audio=new Audio(URL.createObjectURL(r.blob));MV.audio.play().catch(()=>{})});
+  el.querySelectorAll("[data-mvq]").forEach(b=>b.onclick=()=>setQueue([b.dataset.mvq],true,{by:"verse",rep:"0",loop:"0"}));
+  el.querySelectorAll("[data-mvr]").forEach(b=>b.onclick=()=>mvSheet(b.dataset.mvr));
+  el.querySelectorAll("[data-mvd]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this recording?"))return;await mvDel(b.dataset.mvd);renderLists();showChapter(cur[0],cur[1])});
+}
+const toB64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=rej;r.readAsDataURL(blob)});
+async function mvExport(){const out=[];for(const[k,v]of await mvAll()){if(!v||!v.blob)continue;try{out.push({k,ref:v.ref,ver:v.ver,mime:v.mime||v.blob.type,dur:v.dur,t:v.t,data:await toB64(v.blob)})}catch(e){}}return out}
+async function mvImport(list){let n=0;if(!Array.isArray(list))return 0;
+  for(const x of list){if(!x||typeof x!=="object")continue;const ver2=String(x.ver||"");if(!/^[a-z]{2,6}$/.test(ver2)||!okRef(x.ref)||x.k!==ver2+"|"+x.ref)continue;
+    const mime=typeof x.mime==="string"&&/^audio\/[a-z0-9.+-]+(;[ a-z0-9=.,+-]*)?$/i.test(x.mime)&&x.mime.length<80?x.mime:"audio/webm";
+    if(typeof x.data!=="string"||x.data.length>8e6||!/^[A-Za-z0-9+/=]+$/.test(x.data))continue;
+    try{const bin=atob(x.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      await idbPut(x.k,{ref:x.ref,ver:ver2,mime,dur:Math.max(0,Math.min(600,+x.dur||0)),t:+x.t||Date.now(),blob:new Blob([u],{type:mime})},"mv");MV.keys.add(x.k);n++}catch(e){}}
+  return n}
 /* ---------- data hygiene: everything restored from a backup, synced, or already stored is checked before use ---------- */
 const REF_RE=/^\d{1,2}\.\d{1,3}\.\d{1,3}(-\d{1,2}\.\d{1,3}\.\d{1,3})?$/;
 const okRef=r=>{if(typeof r!=="string")return false;const pt=partOf(r);r=baseRef(r);if(pt&&(r.includes("-")||pt.a<1||pt.z<pt.a))return false;return REF_RE.test(r)&&r.split("-").every(x=>{const[b,c,v]=P(x);return b<66&&c>0&&v>0})};
@@ -1225,7 +1301,8 @@ $("#shareBtn").onclick=async()=>{const url="https://fobanks.github.io/wordabide/
 $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verBtn").textContent=`Version ${APP_VER}`+(NATIVE?" · Android app":"");$("#verBtn").onclick=()=>{toast("Checking for updates…");checkUpdate(true)};
 renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
 $("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
-if(NATIVE){let nv="1.0";try{nv=WordAbideNative.version()}catch(e){}if(nv==="1.0"&&!store.get("apkNote11",false))setTimeout(()=>{store.set("apkNote11",true);sheet(`<h2>Android app update</h2><p>A security update for the WordAbide Android app (version 1.1) is ready. Download it and tap Install; it replaces this version and keeps everything on your phone.</p><div class="row"><button class="pri" id="apkGo">Download update</button><button data-close>Later</button></div>`);$("#apkGo").onclick=()=>{WordAbideNative.openUrl("https://fobanks.github.io/wordabide/app/WordAbide.apk");closeSheet()}},4000)}
+mvLoad().then(()=>{if(MV.keys.size&&B){showChapter(cur[0],cur[1]);showNow()}});
+if(NATIVE){let nv="1.0";try{nv=WordAbideNative.version()}catch(e){}if(nv<"1.2"&&!store.get("apkNote12",false))setTimeout(()=>{store.set("apkNote12",true);sheet(`<h2>Android app update</h2><p>WordAbide for Android version 1.2 is ready, with security fixes and recording in your own voice. Download it and tap Install; it replaces this version and keeps everything on your phone.</p><div class="row"><button class="pri" id="apkGo">Download update</button><button data-close>Later</button></div>`);$("#apkGo").onclick=()=>{WordAbideNative.openUrl("https://fobanks.github.io/wordabide/app/WordAbide.apk");closeSheet()}},4000)}
 {const before=JSON.stringify([lists,marks,journal,hist,queue,ST.recent]);cleanData();if(JSON.stringify([lists,marks,journal,hist,queue,ST.recent])!==before){set0Store("lists",lists);set0Store("marks",marks);set0Store("journal",journal);set0Store("hist",hist);set0Store("queue",queue);set0Store("stRecent",ST.recent)}}
 tab(/[?&]today/.test(location.search)?"read":store.get("tab","read"));
 loadVersion(ver).then(async()=>{renderToday();if(SY.token)setTimeout(sySync,1500);wsUI();if(ST.on&&ver==="kjv")stLoad().then(()=>showChapter(cur[0],cur[1])).catch(()=>{});if(!store.get("welcomed",false))welcome();if(/[?&]today/.test(location.search)){history.replaceState(null,"",location.pathname);$("#today").scrollIntoView({block:"start"})}try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
