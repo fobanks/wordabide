@@ -193,7 +193,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="1.8",APP_DATE="13 Dec 2026";let APPREG=null;
+const APP_VER="1.9",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -348,7 +348,7 @@ const eff=k=>playMode?playMode[k]:opt[k];
 function showMode(){$("#oBy").value=eff("by");$("#oRep").value=eff("rep")}
 showMode();
 for(const k of["by","rep"])$(k==="by"?"#oBy":"#oRep").onchange=e=>{if(playMode){opt.by=playMode.by;opt.rep=playMode.rep;playMode=null}opt[k]=e.target.value;store.set("opt",opt);showMode();showNow()};opt.aiv=opt.aiv||"bf_emma";$("#oEng").value=opt.eng;
-const AI={ready:false,loading:null,worker:null,cache:new Map(),jobs:[],pend:{},busy:null,id:0};
+const AI={have:false,ready:false,loading:null,worker:null,cache:new Map(),jobs:[],pend:{},busy:null,id:0};
 const BASE=location.href.replace(/[#?].*$/,"").replace(/[^/]*$/,"");
 const MODEL_CHARS=92361116,WASM_SIZE=21596019,VOICES_CHARS=5570694;
 let ctx=null,src=null;
@@ -417,7 +417,8 @@ $("#apiSave").onclick=async()=>{const k=$("#apiKeyIn").value.trim();if(!k){toast
 $("#apiDel").onclick=()=>{apiKey="";apiIds={};store.set("apikey","");store.set("apiIds",{});apiStatus();if(isApi(ver))loadVersion("kjv");toast("Key removed from this device")};
 $("#bgAll").onclick=()=>{const refs=[];COLL.forEach(g=>g.items.forEach(([,r])=>{const x=parseRef(r);if(x)refs.push(x)}));try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   prepareRefs(refs,true,0,"#bgStat");$("#bgAll").style.display="none";toast("Preparing in the background while WordAbide is open")};
-function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",5);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch","aud","vt"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+let IDBP=null;
+function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",5);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch","aud","vt"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>{d.close();IDBP=null};d.onclose=()=>{IDBP=null};res(d)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}});IDBP.catch(()=>{IDBP=null});return IDBP}
 async function idbGet(k,st="f"){try{const d=await idb();return await new Promise(r=>{const q=d.transaction(st).objectStore(st).get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})}catch(e){return undefined}}
 async function idbPut(k,v,st="f"){try{const d=await idb();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).put(v,k);t.oncomplete=r;t.onerror=r;t.onabort=r})}catch(e){}}
 function b64(s){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
@@ -451,8 +452,8 @@ function loadAI(){
       w.onerror=e=>rej(new Error(e.message||"worker failed"));
       Promise.all([model.arrayBuffer(),wasm.arrayBuffer()]).then(([mb,wb])=>w.postMessage({type:"init",base:BASE,model:mb,wasm:wb,voices:vo,voice:opt.aiv,eng},[mb,wb]));
     });
-    AI.ready=true;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}aiStatus("Natural voices ready. They now work offline on this phone.");engUI();
-  })().catch(e=>{AI.loading=null;aiStatus("Couldn't load natural voices ("+(e&&e.message||e)+"). Phone voices will be used for now.");$("#aiGet").style.display="";$("#aiGet").textContent="Try again"});
+    AI.ready=true;AI.have=true;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}aiStatus("Natural voices ready. They now work offline on this phone.");engUI();pump();
+  })().catch(e=>{AI.loading=null;AI.have=false;AI.jobs.splice(0).forEach(j=>j.rej(new Error("natural voices failed to start")));aiStatus("Couldn't load natural voices ("+(e&&e.message||e)+"). Phone voices will be used for now.");$("#aiGet").style.display="";$("#aiGet").textContent="Try again"});
   return AI.loading;
 }
 // Jobs needed right now (pri 2) go ahead of verses being prepared in advance (pri 1).
@@ -472,7 +473,7 @@ function aiGen(text,pri=1){
   (job.save?idbGet(key,"a"):Promise.resolve()).then(a=>{if(a&&a.pcm){try{job.res(toBuf(a));return}catch(e){}}AI.jobs.push(job);pump()});
   return p;
 }
-function pump(){if(AI.busy||!AI.jobs.length||!AI.worker)return;AI.jobs.sort((a,b)=>b.pri-a.pri);const j=AI.jobs.shift();AI.busy=j;const id=++AI.id;AI.pend[id]=j;AI.worker.postMessage({type:"gen",id,text:j.text,voice:j.voice,speed:j.speed})}
+function pump(){if(AI.busy||!AI.jobs.length||!AI.worker||!AI.ready)return;AI.jobs.sort((a,b)=>b.pri-a.pri);const j=AI.jobs.shift();AI.busy=j;const id=++AI.id;AI.pend[id]=j;AI.worker.postMessage({type:"gen",id,text:j.text,voice:j.voice,speed:j.speed})}
 // The exact words that will be spoken for each verse of a passage.
 function refTexts(ref,story){const ps=expand(ref);return ps.map(([b,c,v],i)=>{let t=B[b][c-1][v-1];if(opt.say==="1"){if(story)t=(i===0?spokenRef(ref)+" ":"")+t;else t=`${spokenBook(b)} ${c}, verse ${v}. `+t}return sayable(t)})}
 function prepareRefs(refs,story,pri,statSel){
@@ -488,7 +489,7 @@ const silences={};
 function silence(sec){ensureCtx();return silences[sec]||(silences[sec]=ctx.createBuffer(1,Math.max(1,Math.round(24000*sec)),24000))}
 function playBuf(buf,my){return new Promise(res=>{if(my!==token||!ctx)return res();const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.onended=()=>{if(src===s)src=null;res()};src=s;s.start()})}
 function stopBuf(){if(src){try{src.onended=null;src.stop()}catch(e){}src=null}}
-const aiOn=()=>((opt.eng==="ai"||opt.eng==="cloud")&&AI.ready||useCloud())&&ctx;
+const aiOn=()=>((opt.eng==="ai"||opt.eng==="cloud")&&(AI.ready||AI.have)||useCloud())&&ctx;
 async function aiSpeak(text,done){
   const my=++token;const list=aiChunks(text);
   try{
@@ -516,8 +517,8 @@ function spokenRef(ref){const ps=expand(ref);if(!ps.length)return "";const a=ps[
   return `${bk} ${a[1]}, verses ${a[2]} to ${z[2]}.`}
 function verseSpeech(f,withRef,byP){let t=B[f.b][f.c-1][f.v-1];if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
 function textAt(i,r){const f=flat[i];if(!f)return "";const byP=eff("by")==="passage";return sayable(verseSpeech(f,byP?r===0&&f.first:r===0,byP))}
-const aiWarm=()=>(opt.eng==="ai"||opt.eng==="cloud")&&AI.ready||useCloud();
-function prefetchNext(){if(!aiWarm())return;const byP=eff("by")==="passage";for(let k=1;k<=(byP?3:1);k++){const i=(pos+k)%flat.length;if(flat[i])aiChunks(textAt(i,byP?rep:0)).forEach(c=>aiGen(c,2))}}
+const aiWarm=()=>(opt.eng==="ai"||opt.eng==="cloud")&&(AI.ready||AI.have)||useCloud();
+function prefetchNext(){if(!aiWarm())return;const byP=eff("by")==="passage";if(!byP&&eff("rep")!=="1"&&flat[pos])aiChunks(textAt(pos,1)).forEach(c=>aiGen(c,2));for(let k=1;k<=Math.min(4,flat.length-1);k++){const i=(pos+k)%flat.length;if(flat[i])aiChunks(textAt(i,byP?rep:0)).forEach(c=>aiGen(c,2))}}
 // Prepare the opening words of a passage before Play is pressed.
 function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;const ps=expand(ref);if(!ps.length)return;const[b,c,v]=ps[0];let t=B[b][c-1][v-1];
   if(opt.say==="1")t=((story||opt.by==="passage")?spokenRef(ref):`${spokenBook(b)} ${c}, verse ${v}.`)+" "+t;aiChunks(sayable(t)).slice(0,3).forEach(aiGen)}
@@ -936,7 +937,7 @@ async function checkUpdate(manual){try{const r=await fetch("version.json?t="+Dat
   else location.reload()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});setTimeout(checkUpdate,3000);
 $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verBtn").textContent=`Version ${APP_VER}`;$("#verBtn").onclick=()=>{toast("Checking for updates…");checkUpdate(true)};
-renderCopyright();apiStatus();engUI();if(opt.eng==="ai")idbGet("kokoro-q8").then(m=>{if(m)loadAI()});
+renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
 tab(store.get("tab","read"));
 loadVersion(ver).then(async()=>{try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
 renderTopicHome("");
