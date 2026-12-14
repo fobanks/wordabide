@@ -206,7 +206,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="2.4",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="2.5",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -586,6 +586,7 @@ function chunks(t){
 let liveU=[];// keep utterances referenced so the browser doesn't drop their end event
 // Join short clauses into pieces of up to ~220 characters: fewer restarts of the phone's speech engine.
 function phoneChunks(t){const out=[];for(const c of chunks(t)){const last=out[out.length-1];if(last&&last.length+c.length<220)out[out.length-1]=last+" "+c;else out.push(c)}return out}
+const PV={at:0,len:0,my:0,i:0};
 function phoneSpeak(text,done){
   KEEP.ttsAt=Date.now();
   if(!S){toast("This browser can't read aloud");stop();return}
@@ -594,7 +595,9 @@ function phoneSpeak(text,done){
   const next=()=>{
     if(my!==token)return;
     if(i>=list.length){liveU=[];done();return}
-    const piece=list[i++];const u=new SpeechSynthesisUtterance(piece);liveU.push(u);
+    // Left the app part-way through a long verse: the natural voice reads the rest.
+    if(i>0&&BGV.on&&aiOn()){const rest=list.slice(i).join(" ");liveU=[];aiSpeak(rest,done);return}
+    const piece=list[i++];PV.at=Date.now();PV.len=piece.length;PV.my=my;PV.i=i;const u=new SpeechSynthesisUtterance(piece);liveU.push(u);
     u.rate=+opt.rate;u.pitch=+(opt.pitch||1);u.lang="en-GB";if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}
     let fin=false;const end=()=>{if(fin||my!==token)return;fin=true;clearTimeout(watch);next()};
     u.onend=end;u.onerror=e=>{if(e.error!=="interrupted"&&e.error!=="canceled")end()};
@@ -1101,7 +1104,11 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"){
     if(!playing||opt.eng!=="phone")return;
-    if(AI.have||AI.ready){BGV.on=true;ensureCtx();token++;if(S)S.cancel();clearTimeout(timer);clearTimeout(watch);step()}
+    if(AI.have||AI.ready){BGV.on=true;ensureCtx();try{prefetchNext()}catch(e){}
+      // Let the phone voice finish what it's saying, so the two voices never overlap; the next verse uses the natural voice.
+      // Only if Android has frozen the phone voice part-way does the natural voice restart that verse.
+      if(S&&(S.speaking||S.pending)){const my=PV.my,ii=PV.i,left=PV.len/(12*+opt.rate)*1000+2500-(Date.now()-PV.at);
+        setTimeout(function chk(){if(!playing||!BGV.on||token!==my||PV.i!==ii)return;if(S.speaking||S.pending){token++;S.cancel();clearTimeout(timer);clearTimeout(watch);step()}},Math.max(1500,left))}}
     else BGV.missed=true;
   }else{
     if(BGV.on){BGV.on=false;if(!BGV.told){BGV.told=true;store.set("bgvTold",true);toast("A natural voice read while you were away, because Android stops phone voices outside the app. The phone voice is back now.")}}
