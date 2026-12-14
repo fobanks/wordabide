@@ -206,7 +206,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="2.1",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="2.2",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -567,6 +567,7 @@ async function setQueue(refs,start=true,mode=null){if(isApi(ver)){if(start&&audi
 function showNow(){
   const f=flat[pos];
   if(!f){$("#nowRefT").textContent="Nothing playing yet";return}
+  if(playing)histNote(f);
   $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v} · ${ver.toUpperCase()}`;
   $("#nowText").textContent=B[f.b][f.c-1][f.v-1];
   const need=+eff("rep");
@@ -960,14 +961,33 @@ function renderChapNotes(){const el=$("#chapNotes");if(!el)return;const[b,c]=cur
   el.querySelectorAll("[data-en]").forEach(x=>x.onclick=()=>editNote(x.dataset.en))}
 
 /* ---------- Saved tab: playlists, bookmarks, highlights, notes, journal, backup ---------- */
-const SAVED=[["lists","Playlists"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["backup","Backup"]];
+// ---- History: what has been played, kept on this phone ----
+let hist=store.get("hist",[]);
+function histNote(f){if(store.get("histOff",false))return;const ref=queue[f.qi];if(!ref)return;const t=Date.now(),last=hist[0];
+  if(last&&last.ref===ref&&t-last.t<6*36e5){last.t=t}else{hist.unshift({ref,t,v:ver});if(hist.length>500)hist.length=500}
+  store.set("hist",hist);if(savedView==="hist"&&!$("#p-lists").hidden&&(!last||last.ref!==ref))renderLists()}
+function dayLabel(t){const d=new Date(t),n=new Date(),k=x=>x.toDateString();if(k(d)===k(n))return"Today";const y=new Date(n);y.setDate(n.getDate()-1);if(k(d)===k(y))return"Yesterday";return d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:d.getFullYear()===n.getFullYear()?undefined:"numeric"})}
+function renderHistory(el){const off=store.get("histOff",false);
+  const top=`<h2>History</h2><div class="row"><button id="hClear"${hist.length?"":" disabled"}>Clear history</button><label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="hOff" style="min-height:0;width:20px;height:20px"${off?" checked":""}> Pause history</label></div>`;
+  const wire=()=>{$("#hOff").onchange=e=>{store.set("histOff",e.target.checked);toast(e.target.checked?"History paused: nothing new will be added":"History is on again")};
+    if(hist.length)$("#hClear").onclick=()=>{sheet(`<h2>Clear your history?</h2><p>This removes the list of everything you've played on this phone. Your playlists, bookmarks, notes and journal are kept.</p><div class="row"><button class="pri" id="hcOk">Clear history</button><button data-close>Cancel</button></div>`);$("#hcOk").onclick=()=>{hist=[];store.set("hist",hist);closeSheet();renderLists();toast("History cleared")}};
+    el.querySelectorAll("[data-hx]").forEach(b=>b.onclick=()=>{hist.splice(+b.dataset.hx,1);store.set("hist",hist);renderLists()})};
+  if(!hist.length){el.innerHTML=top+`<div class="empty muted">${off?"History is paused.":"Passages you play will appear here, newest first."}</div>`;wire();return}
+  const refs=[...new Set(hist.map(x=>x.ref))];
+  if(isApi(ver)&&!loadedRefs(refs)){el.innerHTML=loadingHTML;ensureRefs(refs).then(renderLists).catch(e=>apiErr(e,el));return}
+  let html=top,day="";
+  hist.forEach((x,i)=>{const dl=dayLabel(x.t);if(dl!==day){html+=(day?"</ul>":"")+`<h3 style="margin:14px 0 2px;font-size:15px;color:var(--mut)">${esc(dl)}</h3><ul class="res">`;day=dl}
+    const tx=textOf(x.ref);html+=`<li><div class="r">${esc(label(x.ref))} · ${esc(new Date(x.t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}))}</div><div class="t scrip">${esc(tx.length>180?tx.slice(0,180)+"…":tx)}</div><div class="acts"><button data-a="play" data-r="${x.ref}">Play again</button><button data-a="read" data-r="${x.ref}">Open chapter</button><button data-hx="${i}" aria-label="Remove from history">Remove</button></div></li>`});
+  el.innerHTML=html+"</ul>";wire()}
+const SAVED=[["lists","Playlists"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["backup","Backup"]];
 function renderLists(){
   $("#savedNav").innerHTML=SAVED.map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}</button>`).join("");
   $("#savedNav").querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{savedView=b.dataset.sv;store.set("savedView",savedView);openList=-1;renderLists()});
   if(savedView==="lists")return renderPlaylists();
   const el=$("#lBody");
+  if(savedView==="hist")return renderHistory(el);
   if(savedView==="backup"){
-    const n=`${lists.length} playlist${lists.length===1?"":"s"}, ${Object.keys(marks.bm).length} bookmark${Object.keys(marks.bm).length===1?"":"s"}, ${hlGroups().length} highlight${hlGroups().length===1?"":"s"}, ${Object.keys(marks.nt).length} note${Object.keys(marks.nt).length===1?"":"s"} and ${journal.length} journal entr${journal.length===1?"y":"ies"}`;
+    const n=`${lists.length} playlist${lists.length===1?"":"s"}, ${Object.keys(marks.bm).length} bookmark${Object.keys(marks.bm).length===1?"":"s"}, ${hlGroups().length} highlight${hlGroups().length===1?"":"s"}, ${Object.keys(marks.nt).length} note${Object.keys(marks.nt).length===1?"":"s"}, your history and ${journal.length} journal entr${journal.length===1?"y":"ies"}`;
     el.innerHTML=`<h2>Backup and restore</h2><p>Save a backup file of your ${n}, plus your settings. Keep it somewhere safe, such as Google Drive or email it to yourself. You can restore it on a new phone, or if this one's storage is cleared.</p><p class="muted" style="font-size:14px">Your API.Bible and Google keys are not included, for safety. Saved voice readings aren't included either; they're made again as you listen.</p><div class="row"><button class="pri" id="bkSave">Save a backup</button><button id="bkLoad">Restore from a backup</button></div><input type="file" id="bkIn" accept=".json,application/json" hidden><p class="muted" style="font-size:14px">${store.get("lastBackup",0)?"Last backup: "+fmtDate(store.get("lastBackup",0)):"No backup saved on this phone yet."}</p>`;
     $("#bkSave").onclick=backupSave;$("#bkLoad").onclick=()=>$("#bkIn").click();$("#bkIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)backupLoad(f)};return}
   if(savedView==="journal"){
@@ -989,7 +1009,7 @@ function hlGroups(){const ks=Object.keys(marks.hl).map(k=>P(k)).sort((x,y)=>x[0]
   return out.map(g=>({k:g.k,ref:g.s.join(".")+(g.e[2]!==g.s[2]?"-"+g.e.join("."):"")}))}
 
 /* ---------- backup and restore ---------- */
-function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,settings:keep,translation:ver,where:cur};
+function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,history:hist,settings:keep,translation:ver,where:cur};
   const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"}),name=`WordAbide backup ${new Date().toISOString().slice(0,10)}.json`;
   const done=()=>{store.set("lastBackup",Date.now());if(savedView==="backup")renderLists()};
   const file=new File([blob],name,{type:"application/json"});
@@ -1002,7 +1022,7 @@ async function backupLoad(f){let d;try{d=JSON.parse(await f.text())}catch(e){toa
   $("#rsOk").onclick=()=>{
     for(const l of d.lists||[]){if(!l||!Array.isArray(l.refs))continue;const ex=lists.find(x=>x.name===l.name);if(ex)l.refs.forEach(r=>{if(!ex.refs.includes(r))ex.refs.push(r)});else lists.push({name:String(l.name||"Playlist"),refs:l.refs.slice()})}
     const m=d.marks||{};Object.assign(marks.hl,m.hl||{});Object.assign(marks.bm,m.bm||{});Object.assign(marks.nt,m.nt||{});
-    const ids=new Set(journal.map(j=>j.id));for(const j of d.journal||[])if(j&&j.id&&!ids.has(j.id))journal.push(j);journal.sort((a,b)=>b.t-a.t);
+    const ids=new Set(journal.map(j=>j.id));const hk=new Set(hist.map(x=>x.ref+"|"+x.t));for(const x of d.history||[])if(x&&x.ref&&!hk.has(x.ref+"|"+x.t))hist.push(x);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);store.set("hist",hist);for(const j of d.journal||[])if(j&&j.id&&!ids.has(j.id))journal.push(j);journal.sort((a,b)=>b.t-a.t);
     if(d.settings&&typeof d.settings==="object"){for(const k of Object.keys(opt))if(d.settings[k]!=null)opt[k]=d.settings[k];store.set("opt",opt)}
     saveLists();saveMarks();saveJournal();closeSheet();toast("Backup restored");setTimeout(()=>location.reload(),900)}}
 
@@ -1041,7 +1061,7 @@ function welcome(){
   $("#wPriv").onclick=e=>{e.preventDefault();privacy()};
 }
 function privacy(){sheet(`<h2>Your privacy</h2>
-  <h3>Stays on your phone</h3><p>Your playlists, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys you add. There are no accounts, adverts or tracking by WordAbide, and none of this is sent anywhere unless you save a backup and share it yourself.</p>
+  <h3>Stays on your phone</h3><p>Your playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys you add. There are no accounts, adverts or tracking by WordAbide, and none of this is sent anywhere unless you save a backup and share it yourself.</p>
   <h3>Goes online</h3><ul>
   <li><b>The app itself</b> loads from GitHub Pages, and its fonts from Google Fonts.</li>
   <li><b>The Message, Amplified and NKJV</b> are fetched from API.Bible, through WordAbide's own small server on Cloudflare when you haven't added a key. Only the chapter being opened is sent. Cloudflare keeps basic request records (such as time and internet address) for a short while, which only WordAbide's owner can see.</li>
