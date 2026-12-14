@@ -112,7 +112,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
 
 <style>
 nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-nav.tabs .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-top:6px;padding-bottom:6px}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding-top:6px;padding-bottom:6px}
 nav.tabs button{border:0;background:none;font-weight:600;color:var(--mut)}
 nav.tabs button[aria-selected=true]{color:var(--acc);background:var(--pan)}
 .pane{padding:14px 0 30px}
@@ -140,6 +140,10 @@ mark{background:var(--hi);color:inherit}
 .steps{padding-left:20px}.steps li{margin:0 0 12px}.steps button{margin-top:6px}
 #sheetIn h3{font-size:16px;margin:14px 0 4px}
 .wideOnly{display:none}
+.sw{border-bottom:1px dotted var(--mut);cursor:pointer}.sw:active{background:var(--hi)}
+.orig{font:500 30px/1.3 "Times New Roman","Noto Serif",serif;margin:2px 0}.stK{font-weight:700;color:var(--acc);font-size:14px}
+.stE p{margin:8px 0}.sk{min-height:28px;padding:0 8px;font:600 14px Figtree,sans-serif;border-radius:999px;background:var(--pan);border-color:transparent;color:var(--acc)}
+#wsBtn[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
 h2{font:600 24px/1.1 Literata,Georgia,serif;margin:4px 0 10px}
 .empty{padding:20px;background:var(--pan);border-radius:16px}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
@@ -165,16 +169,22 @@ footer{font-size:13px;padding:10px 0 40px}
   <button role="tab" data-t="topics" aria-selected="false">Explore</button>
   <button role="tab" data-t="search" aria-selected="false">Search</button>
   <button role="tab" data-t="lists" aria-selected="false">Saved</button>
+  <button role="tab" data-t="study" aria-selected="false">Study</button>
 </div></nav>
 
 <div class="wrap">
 <section class="pane" id="p-read">
   <div id="today"></div>
   <form class="row" id="goForm"><input id="goIn" placeholder="Go to a passage, e.g. John 3:14-19 or Psalm 23" aria-label="Passage"><button class="pri">Go</button></form>
-  <div class="row"><select id="bookSel" aria-label="Book"></select><select id="chSel" aria-label="Chapter"></select><button id="chPrev" aria-label="Previous chapter">‹</button><button id="chNext" aria-label="Next chapter">›</button></div>
-  <p class="muted" style="font-size:14px;margin:0 0 8px">Tap a verse to choose it. Tap a second verse to choose everything between.</p>
+  <div class="row"><select id="bookSel" aria-label="Book"></select><select id="chSel" aria-label="Chapter"></select><button id="chPrev" aria-label="Previous chapter">‹</button><button id="chNext" aria-label="Next chapter">›</button><button id="wsBtn" aria-pressed="false">Word study</button></div>
+  <p class="muted" id="readHint" style="font-size:14px;margin:0 0 8px">Tap a verse to choose it. Tap a second verse to choose everything between.</p>
   <div id="verses" class="verses scrip"><p class="muted">Loading…</p></div>
-  <div class="bar" id="selBar"><span id="selLbl" style="font-weight:700;align-self:center"></span><button class="pri" id="selPlay">Play</button><button id="selAdd">Add to playlist</button><button id="selHL">Highlight</button><button id="selBM">Bookmark</button><button id="selNote">Note</button><button id="selRel">Related verses</button><button id="selClear">Clear</button></div>
+  <div class="bar" id="selBar"><span id="selLbl" style="font-weight:700;align-self:center"></span><button class="pri" id="selPlay">Play</button><button id="selAdd">Add to playlist</button><button id="selHL">Highlight</button><button id="selBM">Bookmark</button><button id="selNote">Note</button><button id="selStudy">Study</button><button id="selRel">Related verses</button><button id="selClear">Clear</button></div>
+</section>
+
+<section class="pane" id="p-study" hidden>
+  <form class="row" id="stForm"><input id="stIn" placeholder="A word or Strong's number, e.g. grace or G26" aria-label="Word or Strong's number" autocapitalize="off"><button class="pri">Look up</button></form>
+  <div id="stBody"></div>
 </section>
 
 <section class="pane" id="p-topics" hidden>
@@ -206,7 +216,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="2.9",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="3.0",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -946,8 +956,8 @@ function showChapter(b,c,focusV){
   if(!B[b]||!B[b][c-1])return;cur=[b,c];store.set("where",cur);
   $("#bookSel").value=b;fillCh(b);$("#chSel").value=c;
   if(isApi(ver)&&!B[b][c-1].loaded){$("#verses").innerHTML=loadingHTML;const v=ver;ensureChapters([[b,c]]).then(()=>{if(ver===v&&cur[0]===b&&cur[1]===c)showChapter(b,c,focusV)}).catch(e=>apiErr(e,$("#verses")));return}
-  const bmS=new Set(chapRefs(marks.bm,b,c).map(r=>P(startOf(r))[2])),ntS={};chapRefs(marks.nt,b,c).forEach(r=>{ntS[P(startOf(r))[2]]=r});
-  $("#verses").innerHTML=B[b][c-1].map((t,i)=>{const v=i+1,hl=marks.hl[vkey(b,c,v)];return t?`<p data-v="${v}"${hl?` class="hl-${hl}"`:""}><sup>${v}</sup>${esc(t)}${bmS.has(v)?'<span class="mk" title="Bookmarked" aria-label="Bookmarked"> 🔖</span>':""}${ntS[v]?`<button type="button" class="ntb" data-note="${ntS[v]}" aria-label="Read your note">✎ note</button>`:""}</p>`:""}).join("")+citeHTML();
+  wsUI();const bmS=new Set(chapRefs(marks.bm,b,c).map(r=>P(startOf(r))[2])),ntS={};chapRefs(marks.nt,b,c).forEach(r=>{ntS[P(startOf(r))[2]]=r});
+  $("#verses").innerHTML=B[b][c-1].map((t,i)=>{const v=i+1,hl=marks.hl[vkey(b,c,v)];return t?`<p data-v="${v}"${hl?` class="hl-${hl}"`:""}><sup>${v}</sup>${stVerseHTML(b,c,v,t)}${bmS.has(v)?'<span class="mk" title="Bookmarked" aria-label="Bookmarked"> 🔖</span>':""}${ntS[v]?`<button type="button" class="ntb" data-note="${ntS[v]}" aria-label="Read your note">✎ note</button>`:""}</p>`:""}).join("")+citeHTML();
   renderChapNotes();
   selA=selB=null;paintSel();
   if(focusV){selA=focusV;paintSel();const p=$(`#verses [data-v="${focusV}"]`);p&&p.scrollIntoView({block:"center"})}
@@ -991,7 +1001,7 @@ function editNote(ref){const n=marks.nt[ref];
   setTimeout(()=>$("#ntX").focus(),50);
   $("#ntOk").onclick=()=>{const x=$("#ntX").value.trim();if(x)marks.nt[ref]={x,t:Date.now()};else delete marks.nt[ref];saveMarks();closeSheet();showChapter(cur[0],cur[1]);renderChapNotes();toast(x?"Note saved":"Note removed")};
   if(n)$("#ntDel").onclick=()=>{delete marks.nt[ref];saveMarks();closeSheet();showChapter(cur[0],cur[1]);renderChapNotes();toast("Note deleted")}}
-function editJournal(id){const e=journal.find(j=>j.id===id),cr=flat[pos]?label(queue[flat[pos].qi]||vkey(flat[pos].b,flat[pos].c,flat[pos].v)):"";
+function editJournal(id,preset){const e=journal.find(j=>j.id===id),cr=preset?preset:flat[pos]?label(queue[flat[pos].qi]||vkey(flat[pos].b,flat[pos].c,flat[pos].v)):"";
   sheet(`<h2>${e?"Edit reflection":"Write a reflection"}</h2><label class="muted" style="display:grid;gap:4px;font-size:13px">About (optional)<input id="jRef" value="${esc(e?e.about||"":cr)}" placeholder="e.g. Psalm 23"></label><textarea id="jX" rows="8" style="width:100%;margin-top:10px;font:16px/1.5 Figtree,sans-serif;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)" placeholder="What did God speak to you today?">${esc(e?e.x:"")}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="jOk">Save</button>${e?'<button id="jDel">Delete</button>':""}<button data-close>Cancel</button></div>`);
   setTimeout(()=>$("#jX").focus(),50);
   $("#jOk").onclick=()=>{const x=$("#jX").value.trim();if(!x){toast("Write something first");return}const about=$("#jRef").value.trim();if(e){e.x=x;e.about=about;e.e=Date.now()}else journal.unshift({id:"j"+Date.now().toString(36),t:Date.now(),about,x});saveJournal();closeSheet();toast("Saved in your journal");if(savedView==="journal")renderLists()};
@@ -1116,8 +1126,69 @@ function privacy(){sheet(`<h2>Your privacy</h2>
   <li><b>Google HD voices</b> (only if you add your own Google key) send the KJV verses being read to Google.</li></ul>
   <p class="muted" style="font-size:14px">Questions? Ask whoever shared WordAbide with you.</p><div class="row"><button class="pri" data-close>Close</button></div>`)}
 
+/* ---------- Bible study: Strong's concordance (KJV with Strong's numbers, eBible.org; Strong's dictionaries, Open Scriptures) ---------- */
+const ST={kjvs:null,dict:null,idx:null,eng:null,loading:null,on:store.get("wordStudy",false),recent:store.get("stRecent",[]),view:null};
+function stLoad(){if(ST.dict&&ST.kjvs)return Promise.resolve();if(ST.loading)return ST.loading;
+  ST.loading=Promise.all([getJSON("kjvs"),getJSON("strongs")]).then(([a,d])=>{ST.kjvs=a;ST.dict=d});ST.loading.catch(()=>{ST.loading=null});return ST.loading}
+const stKey=(b,n)=>(b<39?"H":"G")+n;
+const TAG=/([^\s{}]+)\{(\d+)\}/g;
+// Every place each Strong's number is used, and which English words translate it.
+function stIndex(){if(ST.idx)return;const idx={},forms={},eng={};
+  ST.kjvs.forEach((bk,b)=>bk.forEach((ch,c)=>ch.forEach((t,v)=>{let m;TAG.lastIndex=0;const seen=new Set();
+    while((m=TAG.exec(t))){const k=stKey(b,m[2]),w=m[1].toLowerCase().replace(/[^a-z’'-]/g,"").replace(/[’']s$/,"");
+      if(!seen.has(k)){seen.add(k);(idx[k]=idx[k]||[]).push(`${b}.${c+1}.${v+1}`)}
+      if(w){const f=forms[k]=forms[k]||{};f[w]=(f[w]||0)+1;const g=eng[w]=eng[w]||{};g[k]=(g[k]||0)+1}}})));
+  ST.idx=idx;ST.forms=forms;ST.eng=eng}
+function stTop(k,n=6){const f=ST.forms[k]||{};return Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,n)}
+const stLinks=s=>esc(s).replace(/\b([GH])0*(\d+)\b/g,(m,l,n)=>ST.dict[l+n]?`<button type="button" class="sk" data-sk="${l+n}">${l+n}</button>`:m);
+function stEntryHTML(k){const e=ST.dict[k];if(!e)return`<p>No entry for ${esc(k)}.</p>`;const[lem,tr,pr,def,kd,der]=e;stIndex();const n=(ST.idx[k]||[]).length;
+  return`<div class="stE"><div class="stK">${esc(k)} · ${k[0]==="H"?"Hebrew":"Greek"}</div><div class="orig" lang="${k[0]==="H"?"he":"el"}" dir="auto">${esc(lem)}</div><div class="muted">${esc(tr)}${pr?" · say it: "+esc(pr):""}</div>
+  ${def?`<p><b>Meaning:</b> ${stLinks(def)}</p>`:""}${kd?`<p><b>The KJV translates it:</b> ${esc(kd)}</p>`:""}${der?`<p class="muted" style="font-size:15px"><b>Origin:</b> ${stLinks(der)}</p>`:""}
+  <p><b>Used in ${n} verse${n===1?"":"s"}</b>${n?", most often as "+stTop(k).map(([w,c])=>`“${esc(w)}” (${c})`).join(", "):""}.</p></div>`}
+function stRemember(k){ST.recent=[k,...ST.recent.filter(x=>x!==k)].slice(0,12);store.set("stRecent",ST.recent)}
+async function stCard(k){sheet(`<p class="muted">Loading Strong's…</p>`);try{await stLoad()}catch(e){sheet(`<p>Couldn't load the Strong's data. Check the connection and try again.</p><div class="row"><button data-close>Close</button></div>`);return}
+  stRemember(k);sheet(stEntryHTML(k)+`<div class="row"><button class="pri" id="stAll">Show every verse</button><button id="stNote">Write a study note</button><button data-close>Close</button></div>`);
+  $("#stAll").onclick=()=>{closeSheet();tab("study");stShow(k)};$("#stNote").onclick=()=>stNote(k)}
+function stNote(k){const e=ST.dict[k]||[];closeSheet();editJournal(null,`Word study: ${k} ${e[0]||""} (${e[1]||""})`)}
+// Mark the words that translate this Strong's number in a KJV verse.
+function stMark(ref,k){const[b,c,v]=P(ref),t=ST.kjvs[b][c-1][v-1],n=k.slice(1);let out="",last=0,m;TAG.lastIndex=0;
+  while((m=TAG.exec(t))){out+=esc(t.slice(last,m.index));out+=stKey(b,m[2])===k&&m[2]===n?`<mark>${esc(m[1])}</mark>`:esc(m[1]);last=m.index+m[0].length}
+  return out+esc(t.slice(last))}
+async function stShow(k,more){const el=$("#stBody");el.innerHTML=`<p class="muted">Loading Strong's…</p>`;try{await stLoad()}catch(e){el.innerHTML=`<div class="empty muted">Couldn't load the Strong's data. Check the connection and try again.</div>`;return}
+  stIndex();if(!ST.dict[k]){el.innerHTML=`<div class="empty muted">There's no Strong's entry ${esc(k)}. Hebrew numbers run H1 to H8674 and Greek G1 to G5624.</div>`;return}
+  stRemember(k);ST.view=k;$("#stIn").value=k;const refs=ST.idx[k]||[],lim=more||60;
+  el.innerHTML=stEntryHTML(k)+`<div class="row"><button class="pri" id="stPlay">Play all ${refs.length}</button><button id="stSave">Save as playlist</button><button id="stNote2">Write a study note</button></div><p class="muted" style="font-size:14px">Verses are shown in the KJV, with the word that translates ${esc(k)} highlighted.</p><ul class="res">${refs.slice(0,lim).map(r=>`<li><div class="r">${esc(label(r))}</div><div class="t scrip">${stMark(r,k)}</div><div class="acts"><button data-a="play" data-r="${r}">Play</button><button data-a="add" data-r="${r}">Add to playlist</button><button data-a="read" data-r="${r}">Open chapter</button></div></li>`).join("")}</ul>`+(refs.length>lim?`<div class="row"><button id="stMore">Show more (${refs.length-lim} left)</button></div>`:"");
+  $("#stPlay").onclick=()=>setQueue(refs,true,"story");$("#stSave").onclick=()=>pickList(refs);$("#stNote2").onclick=()=>stNote(k);
+  const mb=$("#stMore");if(mb)mb.onclick=()=>stShow(k,lim+100);window.scrollTo({top:$("#p-study").offsetTop-60})}
+async function stSearch(q){q=q.trim();const el=$("#stBody");if(!q){stHome();return}
+  const num=q.replace(/\s+/g,"").match(/^([GgHh])0*(\d{1,4})$/);if(num){stShow(num[1].toUpperCase()+num[2]);return}
+  el.innerHTML=`<p class="muted">Loading Strong's…</p>`;try{await stLoad()}catch(e){el.innerHTML=`<div class="empty muted">Couldn't load the Strong's data. Check the connection and try again.</div>`;return}
+  stIndex();const w=q.toLowerCase().split(/\s+/)[0].replace(/[^a-z’'-]/g,"");const cands=[w,w.replace(/s$/,""),w.replace(/es$/,""),w.replace(/eth$/,""),w.replace(/ed$/,""),w.replace(/ing$/,""),w+"s"];
+  const tot={};for(const x of new Set(cands))for(const[k,c]of Object.entries(ST.eng[x]||{}))tot[k]=(tot[k]||0)+c;
+  const L=Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,30);
+  if(!L.length){el.innerHTML=`<div class="empty muted">The KJV doesn't use “${esc(w)}”. Try another word, such as an older form (e.g. “charity” for love), or a Strong's number like G26.</div>`;return}
+  el.innerHTML=`<h2>“${esc(w)}” in the original languages</h2><p class="muted" style="font-size:14px">The KJV's “${esc(w)}” translates these Hebrew and Greek words. Tap one to study it and see every verse that uses it.</p><ul class="res">${L.map(([k,c])=>{const e=ST.dict[k]||["","","","","",""];return`<li><div class="r">${esc(k)} · <span class="orig" style="font-size:20px" dir="auto">${esc(e[0])}</span> · ${esc(e[1])}</div><div class="t">${esc((e[3]||e[4]||"").slice(0,160))}</div><div class="acts"><button data-sv2="${k}">Study ${esc(k)} · “${esc(w)}” ${c}×</button></div></li>`}).join("")}</ul>`;
+  el.querySelectorAll("[data-sv2]").forEach(b=>b.onclick=()=>stShow(b.dataset.sv2))}
+function stHome(){ST.view=null;const ex=["grace","love","faith","peace","mercy","hope","G26","H2617","H7965"];
+  $("#stBody").innerHTML=`<h2>Bible study with Strong's</h2><p>Look up any word to see the Hebrew or Greek behind it in the KJV, what it means, and <b>every verse</b> where the same original word is used.</p><ul><li>Type an English word, such as <i>grace</i>, or a Strong's number, such as <i>G26</i>.</li><li>In the <b>Read</b> tab, turn on <b>Word study</b>, then tap any word in a KJV chapter.</li><li>Or choose a verse and tap <b>Study</b> to see every word in it.</li></ul><div class="chips">${ex.map(x=>`<button data-stq="${x}">${x}</button>`).join("")}</div>`+(ST.recent.length?`<h2>Recently studied</h2><div class="chips">${ST.recent.map(k=>`<button data-stq="${k}">${k}</button>`).join("")}</div>`:"")+`<p class="muted" style="font-size:13px;margin-top:18px">Strong's numbers: King James Version with Strong's numbers, public domain (eBible.org). Dictionaries: James Strong, Exhaustive Concordance (1890), digital edition by Open Scriptures (CC BY-SA).</p>`;
+  $("#stBody").querySelectorAll("[data-stq]").forEach(b=>b.onclick=()=>{$("#stIn").value=b.dataset.stq;stSearch(b.dataset.stq)})}
+// Every word of one verse, with its Strong's number.
+async function stVerse(ref){sheet(`<p class="muted">Loading Strong's…</p>`);try{await stLoad()}catch(e){sheet(`<p>Couldn't load the Strong's data.</p><div class="row"><button data-close>Close</button></div>`);return}
+  const[b,c,v]=P(ref.split("-")[0]),t=ST.kjvs[b][c-1][v-1];const items=[];let m;TAG.lastIndex=0;while((m=TAG.exec(t)))items.push([m[1].replace(/^[^A-Za-z]+/,""),stKey(b,m[2])]);
+  sheet(`<h2>Word study: ${esc(label(`${b}.${c}.${v}`))}</h2><p class="scrip" style="font-size:18px">${esc(t.replace(/\{\d+\}/g,""))}</p><ul class="res">${items.map(([w,k])=>{const e=ST.dict[k]||[];return`<li><div class="r">${esc(w)} → ${esc(k)} · <span class="orig" style="font-size:19px" dir="auto">${esc(e[0]||"")}</span> ${esc(e[1]||"")}</div><div class="t" style="font-size:15px">${esc((e[3]||"").slice(0,120))}</div><div class="acts"><button data-sk="${k}">Study ${esc(k)}</button></div></li>`}).join("")}</ul><div class="row"><button data-close>Close</button></div>`)}
+// Word study in the Read tab: KJV words become tappable.
+function stVerseHTML(b,c,v,t){if(!(ST.on&&ver==="kjv"&&ST.kjvs))return esc(t);const s=ST.kjvs[b]&&ST.kjvs[b][c-1]&&ST.kjvs[b][c-1][v-1];if(!s)return esc(t);
+  let out="",last=0,m;TAG.lastIndex=0;while((m=TAG.exec(s))){out+=esc(s.slice(last,m.index));const pre=m[1].match(/^[^A-Za-z]*/)[0];out+=esc(pre)+`<span class="sw" data-sk="${stKey(b,m[2])}">${esc(m[1].slice(pre.length))}</span>`;last=m.index+m[0].length}
+  return out+esc(s.slice(last))}
+function wsUI(){const b=$("#wsBtn");if(!b)return;b.setAttribute("aria-pressed",ST.on);b.textContent=ST.on?"Word study: on":"Word study";$("#readHint").textContent=ST.on&&ver==="kjv"?"Tap a word to study it in the Hebrew or Greek. Tap a verse number to choose the verse.":"Tap a verse to choose it. Tap a second verse to choose everything between."}
+$("#wsBtn").onclick=async()=>{if(!ST.on&&ver!=="kjv"){toast("Word study uses the KJV. Switch the translation to KJV first.");return}
+  ST.on=!ST.on;store.set("wordStudy",ST.on);if(ST.on&&!ST.kjvs){toast("Loading Strong's (about 2.5 MB, once)…");try{await stLoad()}catch(e){ST.on=false;store.set("wordStudy",false);toast("Couldn't load Strong's. Check the connection.")}}wsUI();showChapter(cur[0],cur[1])};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-sk]");if(!b)return;e.preventDefault();e.stopPropagation();stCard(b.dataset.sk)},true);
+$("#stForm").onsubmit=e=>{e.preventDefault();stSearch($("#stIn").value)};
+$("#selStudy").onclick=()=>{if(ver!=="kjv"){toast("Word study uses the KJV. Switch the translation to KJV first.");return}stVerse(selRef())};
+
 /* ---------- tabs & boot ---------- */
-function tab(t){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));["read","topics","search","lists"].forEach(x=>$("#p-"+x).hidden=x!==t);store.set("tab",t)}
+function tab(t){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));["read","topics","search","lists","study"].forEach(x=>$("#p-"+x).hidden=x!==t);store.set("tab",t);if(t==="study"&&!$("#stBody").innerHTML)stHome()}
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
 async function loadVersion(v){
   stop();
@@ -1163,7 +1234,7 @@ $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verB
 renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
 $("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
 tab(/[?&]today/.test(location.search)?"read":store.get("tab","read"));
-loadVersion(ver).then(async()=>{renderToday();if(!store.get("welcomed",false))welcome();if(/[?&]today/.test(location.search)){history.replaceState(null,"",location.pathname);$("#today").scrollIntoView({block:"start"})}try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
+loadVersion(ver).then(async()=>{renderToday();wsUI();if(ST.on&&ver==="kjv")stLoad().then(()=>showChapter(cur[0],cur[1])).catch(()=>{});if(!store.get("welcomed",false))welcome();if(/[?&]today/.test(location.search)){history.replaceState(null,"",location.pathname);$("#today").scrollIntoView({block:"start"})}try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
 renderTopicHome("");
 }
 </script>
