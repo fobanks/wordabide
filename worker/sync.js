@@ -4,7 +4,7 @@
 // into an "auth" value (PBKDF2) and keeps the separate encryption key to itself; everything uploaded is
 // encrypted on the phone first. The server stores a hash of the auth value and an encrypted blob.
 const SITE = "https://fobanks.github.io";
-const MAX_BLOB = 3 * 1024 * 1024;
+const MAX_BLOB = 1900000; // D1 holds at most 2,000,000 bytes in one row
 const SESSION_DAYS = 180;
 const LOCK_AFTER = 10, LOCK_MIN = 15;
 
@@ -15,6 +15,7 @@ const SCHEMA = [
      created INTEGER NOT NULL, updated INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id)`,
+  `CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp INTEGER NOT NULL)`,
 ];
 
 const enc = new TextEncoder();
@@ -32,6 +33,17 @@ const okName = (n) => typeof n === "string" && /^[a-z0-9._@+-]{3,64}$/.test(n);
 const okHex = (s, len) => typeof s === "string" && /^[0-9a-f]+$/.test(s) && (!len || s.length === len);
 const okB64 = (s, max) => typeof s === "string" && s.length <= max && /^[A-Za-z0-9+/=]+$/.test(s);
 
+// Counts requests per network address (stored only as a hash) and says when a limit is passed.
+async function over(db, ip, what, max, windowMs) {
+  const now = Date.now(), bucket = Math.floor(now / windowMs);
+  const r = await db.prepare("INSERT INTO hits (k, n, exp) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n")
+    .bind(what + ":" + ip + ":" + bucket, (bucket + 2) * windowMs).first();
+  if (Math.random() < 0.02) {
+    await db.prepare("DELETE FROM hits WHERE exp < ?").bind(now).run();
+    await db.prepare("DELETE FROM sessions WHERE expires < ?").bind(now).run();
+  }
+  return r.n > max;
+}
 let ready = false;
 async function setup(db) {
   if (ready) return;
@@ -76,6 +88,11 @@ export default {
     const db = env.DB;
     await setup(db);
     const path = new URL(req.url).pathname;
+    const ip = (await sha("wa-ip:" + (req.headers.get("CF-Connecting-IP") || ""))).slice(0, 32);
+    const slow = (m) => out({ error: m || "Too many requests. Please wait a few minutes and try again." }, 429);
+    if (await over(db, ip, "all", 600, 600000)) return slow();
+    if (path === "/signup" && await over(db, ip, "signup", 5, 3600000)) return slow("Too many new accounts from this network. Try again in an hour.");
+    if (["/login", "/recover", "/password", "/newcode", "/delete"].includes(path) && await over(db, ip, "pw", 30, 900000)) return slow("Too many sign-in attempts from this network. Try again in 15 minutes.");
     const name = typeof b.name === "string" ? b.name.trim().toLowerCase() : "";
     const now = Date.now();
 
@@ -88,7 +105,7 @@ export default {
         const r = await db.prepare("INSERT INTO users (name, salt, auth_hash, rec_hash, wrap_pwd, wrap_rec, kdf, created, updated) VALUES (?,?,?,?,?,?,?,?,?)")
           .bind(name, salt, await sha(salt + b.auth), await sha(salt + b.rec), b.wrapPwd, b.wrapRec, b.kdf, now, now).run();
         return out({ token: await newSession(db, r.meta.last_row_id), ver: 0 });
-      } catch (e) { return out({ error: "That username is taken" }, 409); }
+      } catch (e) { if (/UNIQUE/i.test(String(e && e.message))) return out({ error: "That username is taken" }, 409); throw e; }
     }
 
     if (path === "/login" || path === "/recover") {

@@ -20,6 +20,15 @@ export default {
     const u = new URL(req.url);
     if (!ALLOWED.test(u.pathname)) return new Response("Not found", { status: 404, headers: cors });
     if (!env.API_BIBLE_KEY) return new Response("Key not set", { status: 500, headers: cors });
+    // Fair-use limit per network address, so nobody can use up the API.Bible allowance (needs the D1 binding DB).
+    if (env.DB) {
+      const now = Date.now(), bucket = Math.floor(now / 600000);
+      const ip = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("wa-ip:" + (req.headers.get("CF-Connecting-IP") || ""))))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+      if (!globalThis.waHits) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp INTEGER NOT NULL)").run(); globalThis.waHits = true; }
+      const r = await env.DB.prepare("INSERT INTO hits (k, n, exp) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n")
+        .bind("bible:" + ip + ":" + bucket, (bucket + 2) * 600000).first();
+      if (r.n > 400) return new Response(JSON.stringify({ message: "Too many requests. Please wait a few minutes." }), { status: 429, headers: { ...cors, "Content-Type": "application/json" } });
+    }
     const r = await fetch("https://rest.api.bible" + u.pathname + u.search, {
       headers: { "api-key": env.API_BIBLE_KEY },
     });

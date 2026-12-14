@@ -1,0 +1,1192 @@
+if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
+{
+const APP_VER="3.2",APP_DATE="14 Dec 2026";let APPREG=null;
+const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
+const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
+const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{const v=localStorage.getItem("abide."+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("abide."+k,JSON.stringify(v))}catch(e){}}};
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),2200)};
+const cache={};let B=null,TOP=null,XR=null;
+/* ---------- licensed translations via API.Bible ---------- */
+const APIV={msg:{abbr:"MSG",name:"The Message",audio:"live",match:/^the message/i,cite:"The Message, Copyright © 2018 by Eugene H. Peterson. Used by permission of NavPress. All rights reserved. Represented by Tyndale House Publishers.",url:"https://www.tyndale.com"},
+  amp:{abbr:"AMP",name:"Amplified Bible",audio:"none",match:/^amplified bible$/i,cite:"Amplified® Bible, Copyright © 2015, The Lockman Foundation. All rights reserved.",url:"https://www.lockman.org"},
+  nkjv:{abbr:"NKJV",name:"New King James Version",audio:"none",match:/^new king james/i,cite:"New King James Version®, Copyright © 1982, Thomas Nelson. All rights reserved.",url:"https://www.harpercollins.com"}};
+const USFM="GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split(" ");
+const isApi=v=>!!APIV[v];
+const audioRule=()=>isApi(ver)?APIV[ver].audio:"full";
+// PROXY: WordAbide's key keeper, which lets people without their own key read The Message, Amplified and NKJV.
+const MONTH=30*864e5,APIROOT="https://rest.api.bible/v1",PROXY="https://wordabide-bible.fobanks.workers.dev/v1";
+let apiKey=store.get("apikey",""),apiIds=store.get("apiIds",{}),apiCopy=store.get("apiCopy",{});
+function loadFums(){if(window.fums)return;window.fumsData=window.fumsData||[];window.fums=function(){window.fumsData.push(arguments)};const sc=document.createElement("script");sc.src="https://pkg.api.bible/fumsV3.min.js";sc.async=true;document.head.appendChild(sc)}
+function trackView(tok){try{if(tok){loadFums();window.fums("trackView",tok)}}catch(e){}}
+async function apiGet(path){
+  if(!apiKey&&!PROXY)throw new Error("Add your API.Bible key in Playback settings first.");
+  let r;try{r=apiKey?await fetch(APIROOT+path,{headers:{"api-key":apiKey}}):await fetch(PROXY+path)}catch(e){throw new Error("Couldn't reach API.Bible. Check your connection.")}
+  if(r.status===401||r.status===403)throw new Error("API.Bible didn't accept the key or this translation ("+r.status+").");
+  if(r.status===429)throw new Error("API.Bible's monthly limit has been reached.");
+  if(!r.ok)throw new Error("API.Bible error "+r.status+".");
+  return r.json();
+}
+async function apiBibleId(v){
+  if(apiIds[v])return apiIds[v];
+  const j=await apiGet("/bibles");const list=j.data||[];
+  for(const k in APIV){const a=APIV[k].abbr;const m=list.find(b=>(b.abbreviation||"").toUpperCase()===a)||list.find(b=>(b.abbreviationLocal||"").toUpperCase()===a)||list.find(b=>APIV[k].match.test(b.name||""));if(m)apiIds[k]=m.id}
+  store.set("apiIds",apiIds);
+  if(!apiIds[v])throw new Error(APIV[v].name+" isn't enabled on your API.Bible app.");
+  return apiIds[v];
+}
+async function apiCopyright(v){
+  if(apiCopy[v]&&Date.now()-apiCopy[v].t<MONTH)return;
+  try{const id=await apiBibleId(v);const j=await apiGet("/bibles/"+id);const c=String(j.data&&j.data.copyright||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();apiCopy[v]={t:Date.now(),c};store.set("apiCopy",apiCopy);renderCopyright()}catch(e){}
+}
+function renderCopyright(){
+  $("#licCopy").innerHTML=Object.keys(APIV).map(k=>{const a=APIV[k];const extra=apiCopy[k]&&apiCopy[k].c&&apiCopy[k].c!==a.cite?`<br><span>${esc(apiCopy[k].c)}</span>`:"";return `<p id="c-${k}">Scripture quotations marked (${a.abbr}) are taken from ${/^The /.test(a.name)?"":"the "}${esc(a.name)}. ${esc(a.cite)} The ${a.abbr} text may not be quoted in any publication made available to the public by a Creative Commons license and may not be translated into any other language. <a href="${a.url}" target="_blank" rel="noopener">${a.url.replace("https://","")}</a>${extra}</p>`}).join("");
+}
+function parseJsonContent(content){
+  const out=[];let found=false;
+  const walk=(n,vid)=>{if(Array.isArray(n)){n.forEach(x=>walk(x,vid));return}
+    if(!n||typeof n!=="object")return;
+    const id=(n.attrs&&n.attrs.verseId)||vid;
+    if(typeof n.text==="string"&&id){const v=parseInt(String(id).split(".")[2],10);if(v){found=true;out[v-1]=(out[v-1]||"")+n.text}}
+    if(n.items)walk(n.items,id)};
+  walk(content,null);return found?out:null;
+}
+function parseText(t){const out=[];const re=/\[(\d+)(?:-\d+)?\]/g;let m,last=0,idx=0;while((m=re.exec(t))){if(last)out[last-1]=t.slice(idx,m.index);last=+m[1];idx=re.lastIndex}if(last)out[last-1]=t.slice(idx);return out}
+const chapMem={};
+function apiChapter(v,b,c){
+  const key=`${v}|${b}|${c}`;if(chapMem[key])return chapMem[key];
+  return chapMem[key]=(async()=>{
+    let rec=await idbGet(key,"ch");
+    if(!rec||Date.now()-rec.t>MONTH){
+      const id=await apiBibleId(v);const q="include-notes=false&include-titles=false&include-chapter-numbers=false";
+      const j=await apiGet(`/bibles/${id}/chapters/${USFM[b]}.${c}?content-type=json&include-verse-numbers=false&${q}`);
+      let vs=parseJsonContent(j.data&&j.data.content),tok=j.meta&&j.meta.fumsToken;
+      if(!vs){const k=await apiGet(`/bibles/${id}/chapters/${USFM[b]}.${c}?content-type=text&include-verse-numbers=true&${q}`);vs=parseText(String(k.data&&k.data.content||""));tok=(k.meta&&k.meta.fumsToken)||tok}
+      rec={t:Date.now(),vs:Array.from(vs,x=>String(x||"").replace(/¶/g,"").replace(/\s+/g," ").trim()),tok};idbPut(key,rec,"ch");
+    }
+    trackView(rec.tok);return rec.vs;
+  })().catch(e=>{delete chapMem[key];throw e});
+}
+async function ensureChapters(list){
+  if(!isApi(ver))return;const v=ver;
+  const need=[...new Set(list.map(([b,c])=>b+"."+c))].map(x=>x.split(".").map(Number)).filter(([b,c])=>B[b]&&B[b][c-1]&&!B[b][c-1].loaded);
+  let i=0;const run=async()=>{while(i<need.length){const[b,c]=need[i++];const vs=await apiChapter(v,b,c);if(ver!==v)return;const arr=B[b][c-1];const n=Math.max(arr.length,vs.length);for(let k=0;k<n;k++)arr[k]=vs[k]||"";arr.loaded=true}};
+  await Promise.all([run(),run(),run(),run()]);
+}
+const refChapters=refs=>{const ch=[];refs.forEach(r=>expand(r).forEach(([b,c])=>ch.push([b,c])));return ch};
+const ensureRefs=refs=>ensureChapters(refChapters(refs));
+const loadedRefs=refs=>!isApi(ver)||refChapters(refs).every(([b,c])=>B[b][c-1].loaded);
+const loadingHTML='<p class="muted">Loading from API.Bible…</p>';
+function apiErr(e,el){const m=e&&e.message||String(e);if(el)el.innerHTML=`<div class="empty">${esc(m)}</div>`;else toast(m)}
+function citeHTML(){if(!isApi(ver))return "";const a=APIV[ver];return `<p class="cite">${a.abbr} · ${esc(a.cite)} <a href="#copyright">Full copyright</a> · Text via <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a></p>`}
+document.addEventListener("copy",e=>{if(isApi(ver)){const sel=String(window.getSelection&&window.getSelection()||"");if(sel.trim()){e.preventDefault();toast("Copying is turned off for licensed translations")}}});
+document.addEventListener("contextmenu",e=>{if(isApi(ver)&&e.target.closest("#verses,.res .t,#nowText"))e.preventDefault()});
+let ver=store.get("ver","kjv");if(ver==="bsb"||ver==="webbe")ver="kjv";$("#ver").value=ver;
+
+async function getJSON(name,label){
+  if(cache[name])return cache[name];
+  const r=await fetch("data/"+name+".json");if(!r.ok)throw new Error(r.status);
+  const rd=r.body.getReader();let got=0,parts=[];
+  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(label)$("#verses").innerHTML=`<p class="muted">Loading ${esc(label)}… ${(got/1048576).toFixed(1)} MB</p>`}
+  const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  return cache[name]=JSON.parse(txt);
+}
+// refs: "b.c.v" or "b.c.v-b.c.v"
+const P=s=>s.split(".").map(Number);
+function expand(ref){
+  const [a,b]=ref.split("-");const s=P(a),e=b?P(b):s;const out=[];
+  let [bk,c,v]=s;
+  for(let guard=0;guard<2000;guard++){
+    if(B[bk]&&B[bk][c-1]&&B[bk][c-1][v-1]!=null)out.push([bk,c,v]);
+    if(bk===e[0]&&c===e[1]&&v===e[2])break;
+    v++;if(!B[bk]||!B[bk][c-1]||v>B[bk][c-1].length){v=1;c++;if(!B[bk]||c>B[bk].length){c=1;bk++;if(bk>65)break}}
+  }
+  return out;
+}
+function label(ref){
+  const [a,b]=ref.split("-");const s=P(a);let t=`${NAMES[s[0]]} ${s[1]}:${s[2]}`;
+  if(b){const e=P(b);t+=e[0]!==s[0]?` – ${NAMES[e[0]]} ${e[1]}:${e[2]}`:e[1]!==s[1]?`–${e[1]}:${e[2]}`:`–${e[2]}`}
+  return t;
+}
+const textOf=ref=>expand(ref).map(([b,c,v])=>B[b][c-1][v-1]).join(" ");
+function parseRef(q){
+  q=q.trim().toLowerCase().replace(/\s+/g," ");
+  const m=q.match(/^([1-3]?\s?[a-z][a-z .]*?)\s*(\d+)?(?::(\d+))?(?:\s*[-–]\s*(?:(\d+):)?(\d+))?$/);if(!m)return null;
+  let nm=m[1].replace(/\.$/,"").replace(/^([1-3])(\S)/,"$1 $2").trim();
+  let bi=ALIAS[nm];
+  if(bi==null)bi=NAMES.findIndex(n=>n.toLowerCase()===nm);
+  if(bi<0)bi=NAMES.findIndex(n=>n.toLowerCase().startsWith(nm));
+  if(bi<0||!B[bi])return null;
+  const c=+(m[2]||1);if(!B[bi][c-1])return null;
+  if(!m[3])return `${bi}.${c}.1-${bi}.${c}.${B[bi][c-1].length}`;
+  const v=+m[3];const ec=m[4]?+m[4]:c;const ev=m[5]?+m[5]:v;
+  return v===ev&&ec===c?`${bi}.${c}.${v}`:`${bi}.${c}.${v}-${bi}.${ec}.${ev}`;
+}
+
+/* ---------- player ---------- */
+// ---- Android app: when WordAbide runs inside its Android app, the phone's own speech engine is used through
+// window.WordAbideNative. It keeps reading with the screen off or another app open, which a web page can't.
+const NATIVE=(()=>{try{return !!(window.WordAbideNative&&window.WordAbideNative.available())}catch(e){return false}})();
+const NCB={};let NID=0;
+class NUtter{constructor(t){this.text=t;this.rate=1;this.pitch=1;this.lang="en-GB";this.voice=null}}
+const NS={live:{},cur:null,_v:null,onvoiceschanged:null,
+  get speaking(){return !!this.cur},get pending(){return false},
+  getVoices(){if(!this._v||!this._v.length){try{this._v=JSON.parse(WordAbideNative.voices()).map(v=>{const m=String(v.name).match(/-x-([a-z0-9]+)-(local|network)$/i);return{name:v.name,lang:v.lang,localService:!v.network,label:m?"Voice "+m[1].toUpperCase():/language$/i.test(v.name)?"Standard voice":v.name}})}catch(e){this._v=[]}}return this._v},
+  speak(u){const id="u"+(++NID);this.live[id]=u;this.cur=id;try{WordAbideNative.speak(id,u.text,String(u.rate),String(u.pitch),u.voice?u.voice.name:"")}catch(e){delete this.live[id];this.cur=null;setTimeout(()=>u.onerror&&u.onerror({error:"synthesis-failed"}),0)}},
+  cancel(){this.cur=null;this.live={};try{WordAbideNative.stopSpeech()}catch(e){}}};
+const Utter=NATIVE?NUtter:window.SpeechSynthesisUtterance;
+function nativeLater(cb,ms){const id="t"+(++NID);NCB[id]=cb;WordAbideNative.later(id,Math.round(ms));return id}
+window.WordAbideNativeEvent=(type,data)=>{try{
+  if(type==="later"){const f=NCB[data];delete NCB[data];if(f)f();return}
+  if(type.startsWith("tts-")){const u=NS.live[data];if(!u)return;
+    if(type==="tts-start"){u.onstart&&u.onstart();return}
+    delete NS.live[data];if(NS.cur===data)NS.cur=null;
+    if(type==="tts-end")u.onend&&u.onend({});else u.onerror&&u.onerror({error:type==="tts-stop"?"interrupted":"synthesis-failed"});return}
+  if(type==="voices-ready"){NS._v=null;if(typeof loadVoices==="function")loadVoices();return}
+  if(type==="focus"){if(playing&&opt.focus!=="off"){stop();toast("Paused for a call or another sound. Tap Play to carry on.")}return}
+  if(type==="ctrl"){if(data==="pause"){if(playing)stop()}else if(data==="play"){if(!playing)play()}else if(data==="next")$("#nextBtn").click();else if(data==="prev")$("#prevBtn").click();return}
+}catch(e){console.warn(e)}};
+let NTITLE="WordAbide";
+const S=NATIVE?NS:window.speechSynthesis;
+const opt=store.get("opt",{rep:"3",gap:"5",loop:"1",rate:"0.85",sleep:"0",say:"1",voice:""});
+const AIV=[["bf_emma","Emma · British, female"],["bf_isabella","Isabella · British, female"],["bm_george","George · British, male"],["bm_fable","Fable · British, male"],["af_heart","Heart · American, female"],["af_bella","Bella · American, female"],["am_michael","Michael · American, male"],["am_fenrir","Fenrir · American, male"]];
+opt.focus=opt.focus||"pause";
+const om={focus:"#oFocus",gap:"#oGap",loop:"#oLoop",rate:"#oRate",sleep:"#oSleep",say:"#oSay"};
+for(const k in om){$(om[k]).value=opt[k];$(om[k]).onchange=e=>{opt[k]=e.target.value;store.set("opt",opt);if(k==="sleep")armSleep();if(k==="focus"){if(opt.focus==="off")keepStop();else if(playing)keepStart()}}}
+let voices=[];
+const REG={GB:"United Kingdom",US:"United States",AU:"Australia",IN:"India",NG:"Nigeria",IE:"Ireland",ZA:"South Africa",CA:"Canada",NZ:"New Zealand",GH:"Ghana",KE:"Kenya",SG:"Singapore",PH:"Philippines",JM:"Jamaica"};
+function region(l){l=l.replace("_","-");const c=(l.split("-")[1]||"").toUpperCase();if(/^en/i.test(l))return "English – "+(REG[c]||c||"other");try{return new Intl.DisplayNames(["en-GB"],{type:"language"}).of(l)}catch(e){return l}}
+function loadVoices(){
+  if(!S)return;const all=S.getVoices();
+  voices=all.filter(v=>opt.langs==="all"||/^en/i.test(v.lang));
+  const groups={};voices.forEach(v=>(groups[region(v.lang)]=groups[region(v.lang)]||[]).push(v));
+  const order=Object.keys(groups).sort((a,b)=>(b.includes("United Kingdom")-a.includes("United Kingdom"))||(b.includes("Nigeria")-a.includes("Nigeria"))||a.localeCompare(b));
+  if(opt.eng==="ai"){renderAIVoices();return}if(opt.eng==="cloud"){renderCloudVoices();return}
+  const nice=v=>v.label?v.label+(v.localService?"":" · online"):v.name.replace(/^(Google|Microsoft|Samsung)\s*/i,"").replace(/\s*\(.*\)$/,"")+(v.localService?"":" · online");
+  $("#oVoice").innerHTML="<option value=''>Phone default</option>"+order.map(g=>`<optgroup label="${esc(g)}">${groups[g].map(v=>`<option value="${esc(v.name)}">${esc(nice(v))}</option>`).join("")}</optgroup>`).join("");
+  if(opt.voice&&voices.some(v=>v.name===opt.voice))$("#oVoice").value=opt.voice;
+  $("#vNote").textContent=(voices.length?`${voices.length} voice${voices.length>1?"s":""} found on this phone. `:"No voices reported yet. ")+"On Samsung phones, set Settings → General management → Text-to-speech → Preferred engine to Google, because Samsung's own voices aren't available to apps like this. Then tap the gear beside it → Install voice data to add accents. Voices marked online need a connection. Android stops phone voices when you leave the app; if natural voices are downloaded, one carries on in the background.";
+}
+if(S){loadVoices();if(!NATIVE)S.onvoiceschanged=loadVoices;let tries=0;const iv=setInterval(()=>{loadVoices();if(++tries>10||voices.length)clearInterval(iv)},500)}
+$("#oVoice").onchange=e=>{if(opt.eng==="ai")opt.aiv=e.target.value;else if(opt.eng==="cloud")opt.gv=e.target.value;else opt.voice=e.target.value;store.set("opt",opt)};
+/* ---------- natural voices (Kokoro, runs on the phone) ---------- */
+opt.eng=opt.eng==="rec"?"cloud":(opt.eng||"phone");opt.by=opt.by||"verse";
+// Prayers and stories play straight through once; everything else follows the Repeat line.
+let playMode=null,collView=false;
+const eff=k=>playMode?playMode[k]:opt[k];
+function showMode(){$("#oBy").value=eff("by");$("#oRep").value=eff("rep")}
+showMode();
+for(const k of["by","rep"])$(k==="by"?"#oBy":"#oRep").onchange=e=>{if(playMode){opt.by=playMode.by;opt.rep=playMode.rep;playMode=null}opt[k]=e.target.value;store.set("opt",opt);showMode();showNow()};opt.aiv=opt.aiv||"bf_emma";$("#oEng").value=opt.eng;
+const AI={have:false,ready:false,loading:null,worker:null,cache:new Map(),jobs:[],pend:{},busy:null,id:0};
+const BASE=location.href.replace(/[#?].*$/,"").replace(/[^/]*$/,"");
+const MODEL_CHARS=92361116,WASM_SIZE=21596019,VOICES_CHARS=5570694;
+let ctx=null,src=null;
+function ensureCtx(){try{if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state!=="running")ctx.resume()}catch(e){}}
+function renderAIVoices(){
+  $("#oVoice").innerHTML=AIV.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join("");$("#oVoice").value=opt.aiv;
+  $("#vNote").textContent="Natural voices are generated on your phone, so they work offline once downloaded. Emma and Heart sound the most natural. The first reading of each verse can take a few seconds; repeats play instantly.";
+}
+function engUI(){
+  const ai=opt.eng==="ai",cl=opt.eng==="cloud";
+  $("#gBox").style.display=cl?"":"none";$("#aiBox").style.display=ai?"":"none";$("#lblPitch").style.display=ai||cl?"none":"";$("#lblLangs").style.display=ai||cl?"none":"";
+  if(cl){renderCloudVoices();gStatus()}
+  else if(ai){renderAIVoices();if(AI.ready)aiStatus("Natural voices ready.");else if(!AI.loading)aiStatus("Natural voices need a one-time download of about 115 MB. Use Wi-Fi if you can.")}else loadVoices();
+  $("#aiGet").style.display=ai&&!AI.ready&&!AI.loading?"":"none";$("#bgBox").style.display=ai&&AI.ready?"":"none";
+}
+function aiStatus(m){$("#aiStat").textContent=m}
+$("#oEng").onchange=e=>{opt.eng=e.target.value;store.set("opt",opt);stop();engUI()};
+// ---- Google HD voices (Chirp 3 HD). KJV only: each verse is fetched once, then kept on this phone. ----
+const CL={key:store.get("gkey",""),voices:null,jobs:[],active:0,use:store.get("gUse",{m:"",n:0}),warnAt:0};
+opt.gv=opt.gv||"en-GB-Chirp3-HD-Charon";
+const useCloud=()=>opt.eng==="cloud"&&!!CL.key&&ver==="kjv";
+const gMonth=()=>new Date().toISOString().slice(0,7);
+function gCount(n){const m=gMonth();if(CL.use.m!==m)CL.use={m,n:0};CL.use.n+=n;store.set("gUse",CL.use);gStatus()}
+function gStatus(){const el=$("#gStat");if(!el)return;$("#gDel").style.display=CL.key?"":"none";$("#gKey").placeholder=CL.key?"Key saved (paste a new one to replace it)":"Paste your Google Cloud API key";
+  const n=CL.use.m===gMonth()?CL.use.n:0;
+  el.textContent=CL.key?`Key saved on this phone only. Sent to Google this month from this phone: ${n.toLocaleString("en-GB")} characters (the first 1,000,000 a month are free).`+(ver!=="kjv"?` You're reading the ${ver.toUpperCase()}, which can't be sent to Google, so the ${AI.ready?"natural":"phone"} voice reads it instead.`:""):"Add your Google Cloud API key to use these voices."}
+function gLabel(v){const nm=v.name.split("-").pop(),loc=v.name.startsWith("en-GB")?"British":v.name.startsWith("en-US")?"American":v.name.slice(0,5),g=(v.ssmlGender||"").toLowerCase();return`${nm} · ${loc}${g&&g!=="ssml_voice_gender_unspecified"?", "+g:""}`}
+async function gVoices(key){const out=[];for(const lc of["en-GB","en-US"]){const r=await fetch(`https://texttospeech.googleapis.com/v1/voices?languageCode=${lc}&key=${encodeURIComponent(key)}`);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error&&j.error.message||("error "+r.status));(j.voices||[]).filter(v=>/Chirp3-HD/.test(v.name)&&v.name.startsWith(lc)).forEach(v=>out.push(v))}
+  return out.sort((a,b)=>a.name.localeCompare(b.name))}
+async function renderCloudVoices(){const sel=$("#oVoice");
+  const fill=()=>{const L=CL.voices||[{name:opt.gv}];sel.innerHTML=L.map(v=>`<option value="${esc(v.name)}">${esc(gLabel(v))}</option>`).join("");sel.value=opt.gv;if(sel.value!==opt.gv&&L.length){opt.gv=L[0].name;store.set("opt",opt);sel.value=opt.gv}};
+  $("#vNote").textContent="Google HD voices sound the most human. The first time a verse is read it needs the internet; after that it's kept on this phone, so repeats are instant, free and work offline.";
+  fill();if(CL.voices||!CL.key)return;
+  try{CL.voices=await gVoices(CL.key);if(opt.eng==="cloud")fill()}catch(e){$("#gStat").textContent="Google said: "+e.message}}
+async function gFetch(j){
+  const r=await fetch("https://texttospeech.googleapis.com/v1/text:synthesize?key="+encodeURIComponent(CL.key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input:{text:j.text},voice:{languageCode:j.voice.slice(0,5),name:j.voice},audioConfig:{audioEncoding:"MP3",speakingRate:j.rate}})});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error&&d.error.message||("error "+r.status));
+  gCount(j.text.length);const s=atob(d.audioContent||"");const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+async function decodeMp3(u){ensureCtx();return await ctx.decodeAudioData(u.slice().buffer)}
+function gPump(){while(CL.active<3&&CL.jobs.length){CL.jobs.sort((a,b)=>b.pri-a.pri);const j=CL.jobs.shift();CL.active++;
+  gFetch(j).then(async mp3=>{idbPut(j.key,{mp3},"a");j.res(await decodeMp3(mp3))}).catch(e=>j.rej(e)).finally(()=>{CL.active--;gPump()})}}
+function cloudGen(text,pri=1){
+  const key="g|"+opt.gv+"|"+opt.rate+"|"+text;let p=AI.cache.get(key);
+  if(p){if(p.job&&p.job.pri<pri)p.job.pri=pri;return p}
+  const job={text,key,pri,voice:opt.gv,rate:+opt.rate};p=new Promise((res,rej)=>{job.res=res;job.rej=rej});p.job=job;
+  p.then(()=>{p.done=true;p.job=null},()=>{AI.cache.delete(key)});AI.cache.set(key,p);
+  if(AI.cache.size>300)for(const[k,v]of AI.cache){if(v.done){AI.cache.delete(k);if(AI.cache.size<=250)break}}
+  idbGet(key,"a").then(async a=>{if(a&&a.mp3){try{job.res(await decodeMp3(a.mp3));return}catch(e){}}CL.jobs.push(job);gPump()});
+  return p}
+$("#gSave").onclick=async()=>{const v=$("#gKey").value.trim();if(!v){toast("Paste your key first");return}
+  $("#gStat").textContent="Checking the key with Google…";
+  try{const vs=await gVoices(v);if(!vs.length)throw new Error("no Chirp 3 HD voices were offered for this key");CL.key=v;CL.voices=vs;store.set("gkey",v);$("#gKey").value="";renderCloudVoices();gStatus();toast("Google key saved")}
+  catch(e){$("#gStat").textContent="That key didn't work. Google said: "+e.message}};
+$("#gDel").onclick=()=>{if(!confirm("Remove your Google key from this phone? Verses already read stay saved."))return;CL.key="";CL.voices=null;store.set("gkey","");gStatus();renderCloudVoices()};
+window.__q=(r,m)=>setQueue(r,true,m);
+// The Bible Experience recording was removed in 1.8: free the space it used on the phone.
+async function idbClear(st){try{const d=await idb();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).clear();t.oncomplete=r;t.onerror=r})}catch(e){}}
+if(!store.get("recGone",false)){(async()=>{try{await idbClear("aud");await idbClear("vt");const d=await idb();await new Promise(r=>{const t=d.transaction("f","readwrite"),os=t.objectStore("f");const c=os.openCursor();c.onsuccess=()=>{const cur=c.result;if(!cur)return;if(/^asr/.test(String(cur.key)))cur.delete();cur.continue()};t.oncomplete=r;t.onerror=r})}catch(e){}
+  ["recMap","recApprox","recMiss","vtHave","vtOk"].forEach(k=>{try{localStorage.removeItem("abide."+k)}catch(e){}});store.set("recGone",true)})()}
+$("#aiGet").onclick=()=>{ensureCtx();loadAI()};
+function apiStatus(){$("#apiStat").textContent=apiKey?"Key saved on this device. "+Object.keys(APIV).map(k=>APIV[k].abbr+(apiIds[k]?" ✓":"")).join(" · "):PROXY?"No key needed: The Message, Amplified and NKJV come through WordAbide. You can still add your own key.":"No key saved yet."}
+$("#apiSave").onclick=async()=>{const k=$("#apiKeyIn").value.trim();if(!k){toast("Paste your key first");return}
+  apiKey=k;store.set("apikey",k);apiIds={};store.set("apiIds",{});$("#apiKeyIn").value="";$("#apiStat").textContent="Checking your key…";
+  try{await apiBibleId("msg").catch(()=>{});await apiBibleId("amp").catch(()=>{});await apiBibleId("nkjv");apiStatus();toast("Key works. Choose a licensed translation at the top.")}
+  catch(e){apiStatus();$("#apiStat").textContent+=" "+e.message}};
+$("#apiDel").onclick=()=>{apiKey="";apiIds={};store.set("apikey","");store.set("apiIds",{});apiStatus();if(isApi(ver))loadVersion("kjv");toast("Key removed from this device")};
+$("#bgAll").onclick=()=>{const refs=[];COLL.forEach(g=>g.items.forEach(([,r])=>{const x=parseRef(r);if(x)refs.push(x)}));try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  prepareRefs(refs,true,0,"#bgStat");$("#bgAll").style.display="none";toast("Preparing in the background while WordAbide is open")};
+let IDBP=null;
+function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",5);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch","aud","vt"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>{d.close();IDBP=null};d.onclose=()=>{IDBP=null};res(d)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}});IDBP.catch(()=>{IDBP=null});return IDBP}
+async function idbGet(k,st="f"){try{const d=await idb();return await new Promise(r=>{const q=d.transaction(st).objectStore(st).get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})}catch(e){return undefined}}
+async function idbPut(k,v,st="f"){try{const d=await idb();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).put(v,k);t.oncomplete=r;t.onerror=r;t.onabort=r})}catch(e){}}
+function b64(s){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+async function fetchB64Parts(urls,onp){const out=[];let got=0;for(const u of urls){const b=await fetchBytes([u],g=>onp(got+g));got+=b.size;out.push(b64(await b.text()))}return new Blob(out)}
+async function fetchBytes(urls,onp){const parts=[];let got=0;for(const u of urls){const r=await fetch(u);if(!r.ok)throw new Error("download failed ("+r.status+")");const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(got)}}return new Blob(parts)}
+function loadAI(){
+  if(AI.loading)return AI.loading;
+  AI.loading=(async()=>{
+    $("#aiGet").style.display="none";
+    let wasm=await idbGet("ort-wasm-1.22"),model=await idbGet("kokoro-q8"),vo=await idbGet("kokoro-voices");
+    const need=(wasm?0:WASM_SIZE)+(model?0:MODEL_CHARS)+(vo?0:VOICES_CHARS);let base=0;
+    const prog=got=>aiStatus(`Downloading natural voices… ${Math.min(99,Math.round((base+got)/need*100))}% of ${Math.round(need/1048576)} MB`);
+    if(!wasm){wasm=await fetchBytes([BASE+"kk/ort/ort-wasm-simd-threaded.jsep.wasm"],prog);base+=WASM_SIZE;await idbPut("ort-wasm-1.22",wasm)}
+    if(!vo){const t=await fetchBytes([BASE+"kk/voices.json"],prog);base+=VOICES_CHARS;vo=JSON.parse(await t.text());await idbPut("kokoro-voices",vo)}
+    if(!model){model=await fetchBytes([BASE+"kk/kokoro/onnx/model_quantized.onnx"],prog);await idbPut("kokoro-q8",model)}
+    aiStatus("Starting natural voices…");
+    // The small engine files are saved alongside the model so natural voices also start offline.
+    let eng=await idbGet("engine-v1");
+    if(!eng){const get=async f=>{const r=await fetch(BASE+"kk/"+f);if(!r.ok)throw new Error("download failed ("+r.status+")");return r.text()};
+      eng={worker:await get("aiworker.js"),kokoro:await get("kokoro.web.js"),mjs:await get("ort/ort-wasm-simd-threaded.jsep.mjs"),cfg:await get("kokoro/config.json"),tok:await get("kokoro/tokenizer.json"),tokcfg:await get("kokoro/tokenizer_config.json")};
+      await idbPut("engine-v1",eng)}
+    const w=new Worker(URL.createObjectURL(new Blob([eng.worker],{type:"text/javascript"})),{type:"module"});AI.worker=w;
+    await new Promise((res,rej)=>{
+      w.onmessage=e=>{const m=e.data;
+        if(m.type==="ready")return res();
+        const j=AI.pend[m.id];delete AI.pend[m.id];AI.busy=null;
+        if(m.type==="audio"&&j){try{ensureCtx();const buf=ctx.createBuffer(1,m.audio.length,m.sr);buf.copyToChannel(m.audio,0);if(j.save)saveClip(j.key,m.audio,m.sr);j.res(buf)}catch(err){j.rej(err)}}
+        else if(m.type==="error"){if(j)j.rej(new Error(m.msg));else return rej(new Error(m.msg))}
+        pump();
+      };
+      w.onerror=e=>rej(new Error(e.message||"worker failed"));
+      Promise.all([model.arrayBuffer(),wasm.arrayBuffer()]).then(([mb,wb])=>w.postMessage({type:"init",base:BASE,model:mb,wasm:wb,voices:vo,voice:opt.aiv,eng},[mb,wb]));
+    });
+    AI.ready=true;AI.have=true;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}aiStatus("Natural voices ready. They now work offline on this phone.");engUI();pump();
+  })().catch(e=>{AI.loading=null;AI.have=false;AI.jobs.splice(0).forEach(j=>j.rej(new Error("natural voices failed to start")));aiStatus("Couldn't load natural voices ("+(e&&e.message||e)+"). Phone voices will be used for now.");$("#aiGet").style.display="";$("#aiGet").textContent="Try again"});
+  return AI.loading;
+}
+// Jobs needed right now (pri 2) go ahead of verses being prepared in advance (pri 1).
+// Priorities: 3 = verse being read now, 2 = rest of what's playing, 1 = list on screen, 0 = background.
+// Every voice clip made is kept on the phone, so anything heard or prepared once plays instantly afterwards.
+function toBuf(a){ensureCtx();const f=new Float32Array(a.pcm.length);for(let i=0;i<f.length;i++)f[i]=a.pcm[i]/32767;const b=ctx.createBuffer(1,f.length,a.sr);b.copyToChannel(f,0);return b}
+function saveClip(key,f,sr){const pcm=new Int16Array(f.length);for(let i=0;i<f.length;i++){const v=Math.max(-1,Math.min(1,f[i]));pcm[i]=v*32767}idbPut(key,{sr,pcm},"a")}
+function aiGen(text,pri=1){
+  if(useCloud())return cloudGen(text,pri);
+  const key=opt.aiv+"|"+opt.rate+"|"+text;let p=AI.cache.get(key);
+  if(p){if(p.job&&p.job.pri<pri){p.job.pri=pri;pump()}return p}
+  const job={text,key,voice:opt.aiv,speed:+opt.rate,pri,save:audioRule()==="full"};
+  p=new Promise((res,rej)=>{job.res=res;job.rej=rej});p.job=job;
+  p.then(()=>{p.done=true;p.job=null},()=>{AI.cache.delete(key)});
+  AI.cache.set(key,p);
+  if(AI.cache.size>300)for(const[k,v]of AI.cache){if(v.done){AI.cache.delete(k);if(AI.cache.size<=250)break}}
+  (job.save?idbGet(key,"a"):Promise.resolve()).then(a=>{if(a&&a.pcm){try{job.res(toBuf(a));return}catch(e){}}AI.jobs.push(job);pump()});
+  return p;
+}
+function pump(){if(AI.busy||!AI.jobs.length||!AI.worker||!AI.ready)return;AI.jobs.sort((a,b)=>b.pri-a.pri);const j=AI.jobs.shift();AI.busy=j;const id=++AI.id;AI.pend[id]=j;AI.worker.postMessage({type:"gen",id,text:j.text,voice:j.voice,speed:j.speed})}
+// The exact words that will be spoken for each verse of a passage.
+function refTexts(ref,story){const ps=expand(ref);return ps.map(([b,c,v],i)=>{let t=B[b][c-1][v-1];if(opt.say==="1"){if(story)t=(i===0?spokenRef(ref)+" ":"")+t;else t=`${spokenBook(b)} ${c}, verse ${v}. `+t}return sayable(t)})}
+function prepareRefs(refs,story,pri,statSel){
+  if(!aiWarm()||audioRule()!=="full")return;
+  if(useCloud()&&pri<2)return; // only fetch from Google what is actually being played
+  if(pri===1)AI.jobs.forEach(j=>{if(j.pri===1)j.pri=0});
+  const verses=[];refs.forEach(r=>refTexts(r,story).forEach(t=>verses.push(Promise.all(aiChunks(t).map(c=>aiGen(c,pri))))));
+  if(!statSel)return;let done=0;const tot=verses.length;
+  const show=()=>{const el=$(statSel);if(!el)return;el.textContent=done>=tot?"Natural voice ready — plays instantly.":`Preparing the natural voice: ${done} of ${tot} verses ready. You can press Play now.`};
+  show();verses.forEach(p=>p.then(()=>{done++;show()},()=>{}));
+}
+const silences={};
+function silence(sec){ensureCtx();return silences[sec]||(silences[sec]=ctx.createBuffer(1,Math.max(1,Math.round(24000*sec)),24000))}
+function playBuf(buf,my){return new Promise(res=>{if(my!==token||!ctx)return res();const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.onended=()=>{if(src===s)src=null;res()};src=s;s.start()})}
+function stopBuf(){if(src){try{src.onended=null;src.stop()}catch(e){}src=null}}
+// Android stops phone voices when you leave the app, so a natural voice takes over in the background (BGV).
+const BGV={on:false,missed:false,told:store.get("bgvTold",false)};
+const aiOn=()=>((opt.eng==="ai"||opt.eng==="cloud"||BGV.on)&&(AI.ready||AI.have)||useCloud())&&ctx;
+async function aiSpeak(text,done){
+  const my=++token;const list=aiChunks(text);
+  try{
+    const ps=list.map(t=>aiGen(t,3));
+    for(const p of ps){
+      if(my!==token)return;
+      if(!p.done)$("#nowMeta").textContent="Preparing the natural voice…";
+      const buf=await p;if(my!==token)return;showNow();
+      await playBuf(buf,my);
+    }
+    if(my===token)done();
+  }catch(e){if(my!==token)return;console.warn(e);if(useCloud()){if(Date.now()-CL.warnAt>60000){CL.warnAt=Date.now();toast("Google voice unavailable ("+(navigator.onLine?e.message:"no internet")+"), so the phone voice is reading")}}else toast("Natural voice had a problem, so the phone voice is reading");phoneSpeak(text,done)}
+}
+function pauseFor(sec,cb){
+  const my=token;
+  if(sec>0&&aiOn()&&ctx.state==="running")playBuf(silence(sec),my).then(()=>{if(my===token&&playing)cb()});
+  else if(NATIVE){timer=null;nativeLater(()=>{if(my===token&&playing)cb()},sec*1000)}
+  else timer=setTimeout(cb,sec*1000);
+}
+const spokenBook=b=>NAMES[b].replace(/^Psalms$/,"Psalm").replace(/^1 /,"First ").replace(/^2 /,"Second ").replace(/^3 /,"Third ");
+// "Luke 15, verses 8 to 10." for a passage; "Luke 15, verse 8." for one verse.
+function spokenRef(ref){const ps=expand(ref);if(!ps.length)return "";const a=ps[0],z=ps[ps.length-1],bk=spokenBook(a[0]);
+  if(ps.length===1)return `${bk} ${a[1]}, verse ${a[2]}.`;
+  if(a[0]!==z[0])return `${bk} ${a[1]}, verse ${a[2]}, to ${spokenBook(z[0])} ${z[1]}, verse ${z[2]}.`;
+  if(a[1]!==z[1])return `${bk} ${a[1]}, verse ${a[2]}, to chapter ${z[1]}, verse ${z[2]}.`;
+  return `${bk} ${a[1]}, verses ${a[2]} to ${z[2]}.`}
+function verseSpeech(f,withRef,byP){let t=B[f.b][f.c-1][f.v-1];if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
+function textAt(i,r){const f=flat[i];if(!f)return "";const byP=eff("by")==="passage";return sayable(verseSpeech(f,byP?r===0&&f.first:r===0,byP))}
+const aiWarm=()=>(opt.eng==="ai"||opt.eng==="cloud"||BGV.on)&&(AI.ready||AI.have)||useCloud();
+function prefetchNext(){if(!aiWarm())return;const byP=eff("by")==="passage";if(!byP&&eff("rep")!=="1"&&flat[pos])aiChunks(textAt(pos,1)).forEach(c=>aiGen(c,2));for(let k=1;k<=Math.min(4,flat.length-1);k++){const i=(pos+k)%flat.length;if(flat[i])aiChunks(textAt(i,byP?rep:0)).forEach(c=>aiGen(c,2))}}
+// Prepare the opening words of a passage before Play is pressed.
+function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;const ps=expand(ref);if(!ps.length)return;const[b,c,v]=ps[0];let t=B[b][c-1][v-1];
+  if(opt.say==="1")t=((story||opt.by==="passage")?spokenRef(ref):`${spokenBook(b)} ${c}, verse ${v}.`)+" "+t;aiChunks(sayable(t)).slice(0,3).forEach(aiGen)}
+// Shorter first pieces so the natural voice can start sooner.
+function aiChunks(text){if(useCloud())return[text];const out=[];chunks(text).forEach((c,i)=>{if(i<3&&c.length>90){const k=c.indexOf(", ",30);if(k>0&&k<c.length-20){out.push(c.slice(0,k+1));out.push(c.slice(k+2));return}}out.push(c)});return out}
+function mediaSession(f){try{if(NATIVE){NTITLE=`${NAMES[f.b]} ${f.c}:${f.v}`;WordAbideNative.playing(true,NTITLE,ver.toUpperCase()+" · WordAbide")}}catch(e){}try{if(!("mediaSession"in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:`${NAMES[f.b]} ${f.c}:${f.v}`,artist:"WordAbide",album:ver.toUpperCase()});
+  const ms=navigator.mediaSession;ms.setActionHandler("play",()=>play());ms.setActionHandler("pause",()=>stop());ms.setActionHandler("nexttrack",()=>$("#nextBtn").click());ms.setActionHandler("previoustrack",()=>$("#prevBtn").click())}catch(e){}}
+
+$("#oPitch").value=opt.pitch||"1";$("#oPitch").onchange=e=>{opt.pitch=e.target.value;store.set("opt",opt)};
+$("#oLangs").value=opt.langs||"en";$("#oLangs").onchange=e=>{opt.langs=e.target.value;store.set("opt",opt);loadVoices()};
+$("#vPrev").onclick=()=>{
+  if(!S){toast("This browser can't read aloud");return}
+  if(playing)stop();if(S)S.cancel();
+  if(opt.eng==="cloud"){ensureCtx();if(!CL.key){toast("Save your Google key first");return}const my=++token;$("#vPrev").textContent="Preparing…";
+    cloudGen("The Lord is my shepherd; I shall not want.",3).then(async b=>{$("#vPrev").textContent="Preview";await playBuf(b,my)}).catch(e=>{$("#vPrev").textContent="Preview";toast("Couldn't preview: "+e.message)});return}
+  if(opt.eng==="ai"){ensureCtx();if(!AI.ready){toast(AI.loading?"Natural voices are still loading":"Download the natural voices first");return}
+    const my=++token;const t=sayable(B&&B[18]&&B[18][22]?B[18][22][0]:"The Lord is my shepherd; I shall not want.");
+    $("#vPrev").textContent="Preparing…";Promise.all(aiChunks(t).map(x=>aiGen(x,3))).then(async bs=>{$("#vPrev").textContent="Preview";for(const b of bs)await playBuf(b,my)}).catch(()=>{$("#vPrev").textContent="Preview";toast("Couldn't preview that voice")});return}
+  const t=sayable(B&&B[18]&&B[18][22]?B[18][22][0]:"The Lord is my shepherd; I shall not want.");
+  const u=new Utter(t);u.rate=+opt.rate;u.pitch=+(opt.pitch||1);u.lang="en-GB";
+  const v=voices.find(x=>x.name===opt.voice);if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}S.speak(u);
+};
+
+let queue=store.get("queue",[]),flat=[],pos=0,rep=0,playing=false,timer=null,watch=null,sleepAt=0,wake=null,token=0;
+function buildFlat(){flat=[];queue.forEach((r,qi)=>expand(r).forEach((x,j)=>flat.push({b:x[0],c:x[1],v:x[2],qi,first:j===0})))}
+function renderQueue(){
+  $("#qCount").textContent=queue.length;
+  $("#qList").innerHTML=queue.map((r,i)=>`<li><span>${esc(label(r))}</span><button data-qd="${i}" aria-label="Remove">Remove</button></li>`).join("")||"<li class='muted'>Empty</li>";
+}
+$("#qList").onclick=e=>{const i=e.target.dataset.qd;if(i==null)return;queue.splice(+i,1);store.set("queue",queue);stop();buildFlat();renderQueue();showNow()};
+async function setQueue(refs,start=true,mode=null){if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
+function showNow(){
+  const f=flat[pos];
+  if(!f){$("#nowRefT").textContent="Nothing playing yet";return}
+  if(playing)histNote(f);
+  $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v} · ${ver.toUpperCase()}`;
+  $("#nowText").textContent=B[f.b][f.c-1][f.v-1];
+  const need=+eff("rep");
+  $("#nowMeta").textContent=`Verse ${pos+1} of ${flat.length}`+(playing?` · ${eff("by")==="passage"?"passage":"verse"} reading ${rep+1}${need?` of ${need}`:""}`:"");
+}
+// Split a verse into short pieces: long single utterances get cut off on some phones.
+function chunks(t){
+  const parts=t.match(/[^.!?;:]+[.!?;:]+["'”’)]*\s*|[^.!?;:]+$/g)||[t];const out=[];
+  for(let p of parts){p=p.trim();if(!p)continue;
+    while(p.length>180){let i=p.lastIndexOf(", ",180);if(i<60)i=p.lastIndexOf(" ",180);if(i<1)i=180;out.push(p.slice(0,i+1).trim());p=p.slice(i+1).trim()}
+    if(p)out.push(p)}
+  return out;
+}
+let liveU=[];// keep utterances referenced so the browser doesn't drop their end event
+// Join short clauses into pieces of up to ~220 characters: fewer restarts of the phone's speech engine.
+function phoneChunks(t){const out=[];for(const c of chunks(t)){const last=out[out.length-1];if(last&&last.length+c.length<220)out[out.length-1]=last+" "+c;else out.push(c)}return out}
+const PV={at:0,len:0,my:0,i:0,ended:true};
+function phoneSpeak(text,done){
+  KEEP.ttsAt=Date.now();
+  if(!S){toast("This browser can't read aloud");stop();return}
+  const my=++token;const list=phoneChunks(text);let i=0;PV.text=text;
+  const v=voices.find(x=>x.name===opt.voice);
+  const next=()=>{
+    if(my!==token)return;
+    if(i>=list.length){liveU=[];done();return}
+    // Left the app part-way through a long verse: the natural voice reads the rest.
+    if(i>0&&BGV.on&&aiOn()){const rest=list.slice(i).join(" ");liveU=[];aiSpeak(rest,done);return}
+    const piece=list[i++];PV.at=Date.now();PV.len=piece.length;PV.my=my;PV.i=i;PV.ended=false;const u=new Utter(piece);liveU.push(u);
+    u.rate=+opt.rate;u.pitch=+(opt.pitch||1);u.lang="en-GB";if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}
+    let fin=false;const end=()=>{if(fin||my!==token)return;fin=true;PV.ended=true;clearTimeout(watch);next()};
+    u.onend=end;u.onerror=e=>{if(e.error!=="interrupted"&&e.error!=="canceled")end()};
+    // Safety net only: if no end event arrives, move on once the phone has gone quiet.
+    const est=(piece.length/6/+opt.rate+4)*1000;
+    const check=()=>{if(fin||my!==token)return;if(S.speaking||S.pending)watch=setTimeout(check,1500);else end()};
+    clearTimeout(watch);watch=setTimeout(check,est);
+    S.speak(u);
+  };
+  next();
+}
+// Words in capitals (LORD, GOD) are read letter by letter by some voices, so say them as normal words.
+const sayable=t=>t.replace(/\b([A-Z])([A-Z]+)\b/g,(m,a,b)=>a+b.toLowerCase());
+function speak(text,done){
+  text=sayable(text);
+  if(opt.eng==="ai"||opt.eng==="cloud"||BGV.on){if(aiOn()){aiSpeak(text,done);prefetchNext();return}if(!speak.warned){speak.warned=1;toast(opt.eng==="cloud"&&!CL.key?"Add your Google key in Playback settings, using the phone voice for now":AI.loading?"Natural voices still loading, using the phone voice for now":opt.eng==="cloud"?"Using the phone voice for this translation":"Download the natural voices in Playback settings first")}}
+  phoneSpeak(text,done);
+}
+function step(){
+  if(!playing)return;
+  if(sleepAt&&Date.now()>sleepAt){stop();toast("Sleep timer finished");return}
+  const f=flat[pos];if(!f){stop();return}
+  showNow();
+  const byP=eff("by")==="passage";
+  const t=verseSpeech(f,byP?rep===0&&f.first:rep===0,byP);mediaSession(f);
+  speak(t,()=>{
+    if(!playing)return;const need=+eff("rep");
+    if(byP){
+      const nx=pos+1,end=nx>=flat.length||flat[nx].qi!==f.qi;
+      if(!end){pos=nx;store.set("pos",pos);pauseFor(0.3,step);return}
+      rep++;
+      if(need===0||rep<need){pos=flat.findIndex(x=>x.qi===f.qi);pauseFor(+opt.gap,step);return}
+      rep=0;pos=nx;
+    }else{
+      rep++;
+      if(need===0||rep<need){pauseFor(+opt.gap,step);return}
+      rep=0;pos++;
+    }
+    if(pos>=flat.length){if(opt.loop==="1")pos=0;else{stop();pos=0;showNow();return}}
+    store.set("pos",pos);pauseFor(0.5,step);
+  });
+}
+async function lockOn(){try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
+function armSleep(){sleepAt=+opt.sleep&&playing?Date.now()+opt.sleep*60000:0}
+function noAudio(){toast("Reading aloud isn't permitted for "+APIV[ver].name+". Switch to the KJV or The Message to listen.")}
+// ---- Pause for phone calls and other apps ----
+// Android gives sound to one app at a time. A near-silent track plays while WordAbide reads, so when a call
+// comes in or another app starts playing, Android pauses it, and that tells WordAbide to pause too.
+const KEEP={el:null,ours:false,sys:false,at:0,ttsAt:0};
+function keepStart(){if(opt.focus==="off"||NATIVE)return;try{if(!KEEP.el){const a=new Audio("data/keep.mp3");a.loop=true;
+  a.addEventListener("pause",()=>{if(KEEP.ours){KEEP.ours=false;return}if(!playing)return;
+    // the phone's own reading voice can briefly take the sound as it starts; that isn't an interruption
+    if(Date.now()-KEEP.ttsAt<900&&Date.now()-(KEEP.retry||0)>10000){KEEP.retry=Date.now();setTimeout(()=>{if(playing)a.play().catch(()=>{})},300);return}
+    KEEP.sys=true;KEEP.at=Date.now();stop();toast("Paused for a call or another sound. Tap Play to carry on.")});
+  a.addEventListener("play",()=>{if(KEEP.sys&&!playing&&Date.now()-KEEP.at<20*60e3){KEEP.sys=false;play()}});
+  KEEP.el=a}
+  KEEP.ours=false;if(KEEP.el.paused)KEEP.el.play().catch(()=>{})}catch(e){}}
+function keepStop(){if(KEEP.el&&!KEEP.el.paused){KEEP.ours=true;KEEP.el.pause()}}
+function play(){
+  KEEP.sys=false;
+  // With phone voices, get the natural voice engine ready in case you leave the app while listening.
+  if(opt.eng==="phone"&&AI.have&&!AI.ready&&!AI.loading)try{loadAI()}catch(e){}
+  if(audioRule()==="none"){noAudio();return}
+  if(!flat.length){toast("Choose some verses first");return}
+  ensureCtx();AI.jobs.forEach(j=>{if(j.pri>2)j.pri=2});if(S)S.cancel();stopBuf();clearTimeout(timer);playing=true;keepStart();armSleep();lockOn();
+  setPlayUI(true);$("#stage").classList.add("on");if(aiOn())step();else timer=setTimeout(step,80);
+}
+function stop(){
+  keepStop();if(NATIVE&&playing)try{WordAbideNative.playing(false,NTITLE,"")}catch(e){}playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();
+  setPlayUI(false);$("#stage").classList.remove("on");try{wake&&wake.release()}catch(e){}wake=null;showNow();
+}
+function setPlayUI(on){$("#playLbl").textContent=on?"Pause":"Play";$("#playBtn").setAttribute("aria-label",on?"Pause":"Play");$("#playIco").innerHTML=on?'<path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z"/>':'<path d="M7 4.5v15L20 12z"/>'}
+$("#playBtn").onclick=()=>playing?stop():play();
+$("#stopBtn").onclick=()=>{stop();if(NATIVE)try{WordAbideNative.idle()}catch(e){}pos=0;rep=0;showNow()};
+$("#nextBtn").onclick=()=>{if(!flat.length)return;pos=(pos+1)%flat.length;rep=0;playing?play():showNow()};
+$("#prevBtn").onclick=()=>{if(!flat.length)return;pos=(pos-1+flat.length)%flat.length;rep=0;playing?play():showNow()};
+document.addEventListener("visibilitychange",()=>{if(playing&&document.visibilityState==="visible")lockOn()});
+
+/* ---------- playlists ---------- */
+let lists=store.get("lists",[]);
+const saveLists=()=>store.set("lists",lists);
+function sheet(html){$("#sheetIn").innerHTML=html;$("#sheet").classList.add("show")}
+const closeSheet=()=>$("#sheet").classList.remove("show");
+$("#sheet").onclick=e=>{if(e.target.id==="sheet"||e.target.dataset.close!=null)closeSheet()};
+function pickList(refs){
+  sheet(`<h2>Add to playlist</h2><p class="muted">${esc(refs.length===1?label(refs[0]):refs.length+" passages")}</p>
+  <div class="row"><input id="nlName" placeholder="New playlist name" aria-label="New playlist name"><button class="pri" id="nlMake">Create</button></div>
+  <ul class="res">${lists.map((l,i)=>`<li><button data-li="${i}" style="width:100%;text-align:left">${esc(l.name)} <span class="muted">· ${l.refs.length}</span></button></li>`).join("")}</ul>
+  <div class="row" style="margin-top:12px"><button data-close>Cancel</button></div>`);
+  $("#nlMake").onclick=()=>{const n=$("#nlName").value.trim()||"My verses";lists.push({name:n,refs:refs.slice()});saveLists();closeSheet();toast(`Saved to “${n}”`);renderLists()};
+  $("#sheetIn").querySelectorAll("[data-li]").forEach(b=>b.onclick=()=>{const l=lists[+b.dataset.li];refs.forEach(r=>{if(!l.refs.includes(r))l.refs.push(r)});saveLists();closeSheet();toast(`Added to “${l.name}”`);renderLists()});
+}
+$("#reflectBtn").onclick=()=>editJournal();
+$("#saveQ").onclick=()=>queue.length?pickList(queue):toast("Nothing in the list yet");
+let openList=-1;
+function renderPlaylists(){
+  const el=$("#lBody");
+  if(openList>=0&&lists[openList]){
+    const l=lists[openList];
+    if(isApi(ver)&&!loadedRefs(l.refs)){el.innerHTML=loadingHTML;ensureRefs(l.refs).then(renderLists).catch(e=>apiErr(e,el));return}
+    el.innerHTML=`<div class="row"><button id="lBack">‹ All playlists</button></div><h2>${esc(l.name)}</h2>
+    <p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="lPlay">Play all</button><button id="lRen">Rename</button><button id="lDel">Delete</button></div>
+    ${l.refs.length?`<ul class="res">${l.refs.map((r,i)=>`<li><div class="r">${esc(label(r))}</div><div class="t scrip">${esc(textOf(r))}</div><div class="acts"><button data-a="play" data-i="${i}">Play</button><button data-a="up" data-i="${i}" aria-label="Move up">↑</button><button data-a="down" data-i="${i}" aria-label="Move down">↓</button><button data-a="rm" data-i="${i}">Remove</button></div></li>`).join("")}</ul>`:`<div class="empty muted">This playlist is empty. Add verses from Read, Topics or Search.</div>`}`;
+    $("#lBack").onclick=()=>{openList=-1;renderLists()};
+    if(l.refs.length&&!$("#p-lists").hidden)prepareRefs(l.refs,true,1,"#prepStat");
+    $("#lPlay").onclick=()=>l.refs.length&&setQueue(l.refs,true,"story");
+    $("#lRen").onclick=()=>{sheet(`<h2>Rename</h2><div class="row"><input id="rn" value="${esc(l.name)}" aria-label="Name"><button class="pri" id="rnOk">Save</button><button data-close>Cancel</button></div>`);$("#rnOk").onclick=()=>{l.name=$("#rn").value.trim()||l.name;saveLists();closeSheet();renderLists()}};
+    $("#lDel").onclick=()=>{sheet(`<h2>Delete “${esc(l.name)}”?</h2><p class="muted">This can't be undone.</p><div class="row"><button class="pri" id="dOk">Delete</button><button data-close>Keep it</button></div>`);$("#dOk").onclick=()=>{lists.splice(openList,1);openList=-1;saveLists();closeSheet();renderLists()}};
+    el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const i=+b.dataset.i,a=b.dataset.a;
+      if(a==="play")setQueue([l.refs[i]],true,"story");
+      if(a==="rm")l.refs.splice(i,1);
+      if(a==="up"&&i>0)[l.refs[i-1],l.refs[i]]=[l.refs[i],l.refs[i-1]];
+      if(a==="down"&&i<l.refs.length-1)[l.refs[i+1],l.refs[i]]=[l.refs[i],l.refs[i+1]];
+      saveLists();if(a!=="play")renderLists()});
+    return;
+  }
+  el.innerHTML=`<h2>Your playlists</h2>`+(lists.length?`<ul class="res">${lists.map((l,i)=>`<li style="display:flex;gap:8px;align-items:center;justify-content:space-between"><button data-o="${i}" style="flex:1;text-align:left;border:0;background:none;padding:0"><b>${esc(l.name)}</b><br><span class="muted" style="font-size:14px">${l.refs.length} passages</span></button><button class="pri" data-p="${i}">Play</button></li>`).join("")}</ul>`:`<div class="empty"><p style="margin-top:0">No playlists yet.</p><p class="muted" style="margin-bottom:0">Open a topic and press “Save as playlist”, or choose verses in Read and add them. Playlists stay on this phone.</p></div>`);
+  el.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{openList=+b.dataset.o;renderLists()});
+  el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const l=lists[+b.dataset.p];l.refs.length?setQueue(l.refs,true,"story"):toast("That playlist is empty")});
+}
+
+/* ---------- results list (topics, search, related) ---------- */
+function resultList(refs,hl,titles){
+  return `<ul class="res">${refs.map((r,i)=>{let t=esc(textOf(r));if(hl)t=hl(t);return `<li><div class="r">${titles&&titles[i]?esc(titles[i])+" · ":""}${esc(label(r))}</div><div class="t scrip">${t}</div><div class="acts"><button data-a="play" data-r="${r}">Play</button><button data-a="add" data-r="${r}">Add to playlist</button><button data-a="rel" data-r="${r}">Related</button><button data-a="read" data-r="${r}">Open chapter</button></div></li>`}).join("")}</ul>`;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-r]");if(!b)return;const r=b.dataset.r,a=b.dataset.a;
+  if(a==="play"){closeSheet();setQueue([r],true,"story")}
+  if(a==="add")pickList([r]);
+  if(a==="rel")related(r);
+  if(a==="read"){closeSheet();const s=P(r.split("-")[0]);tab("read");showChapter(s[0],s[1],s[2])}
+});
+async function related(r){
+  sheet(`<p class="muted">Loading related verses…</p>`);
+  try{XR=XR||await getJSON("xref")}catch(e){sheet(`<p>Couldn't load related verses.</p><button data-close>Close</button>`);return}
+  const first=r.split("-")[0];const refs=(XR[first]||[]).filter(x=>expand(x).length);
+  if(isApi(ver)){try{await ensureRefs([first,...refs])}catch(e){sheet(`<p>${esc(e.message)}</p><button data-close>Close</button>`);return}}
+  sheet(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Related to ${esc(label(first))}</h2><button data-close>Close</button></div>`+(refs.length?`<div class="row"><button class="pri" id="relPlay">Play all</button><button id="relSave">Save as playlist</button></div>`+resultList(refs):`<div class="empty muted">No related verses listed for this one.</div>`));
+  if(refs.length){$("#relPlay").onclick=()=>{closeSheet();setQueue([first,...refs],true,"story")};$("#relSave").onclick=()=>pickList([first,...refs])}
+}
+
+/* ---------- topics ---------- */
+const COLL=[
+{g:"Prayers of Paul",k:"pauline prayers paul's prayers apostle paul epistles",items:[
+["For wisdom and revelation","Ephesians 1:15-23"],["To know the love of Christ","Ephesians 3:14-21"],["For love that abounds","Philippians 1:9-11"],["To be filled with knowledge of His will","Colossians 1:9-14"],["For love and holiness","1 Thessalonians 3:11-13"],["To be sanctified completely","1 Thessalonians 5:23-24"],["To be worthy of His calling","2 Thessalonians 1:11-12"],["For comfort and strength","2 Thessalonians 2:16-17"],["For the Lord's peace","2 Thessalonians 3:16"],["For unity and praise","Romans 15:5-6"],["For hope and joy","Romans 15:13"],["Thanksgiving for the church","1 Corinthians 1:4-9"],["For Israel's salvation","Romans 10:1"],["For partnership in the faith","Philemon 1:4-7"],["Grace, love and fellowship","2 Corinthians 13:14"]]},
+{g:"Prayers of Jesus",k:"jesus christ prayers lord's prayer our father",items:[
+["The Lord's Prayer","Matthew 6:9-13"],["Thanks to the Father","Matthew 11:25-26"],["The High Priestly Prayer","John 17:1-26"],["In Gethsemane","Matthew 26:36-46"],["At Lazarus' tomb","John 11:41-42"],["Prayers from the cross","Luke 23:34-46"]]},
+{g:"Prayers in the Old Testament",k:"old testament prayers intercession repentance",items:[
+["Moses pleads for Israel","Exodus 32:11-14"],["Hannah's prayer","1 Samuel 2:1-10"],["Solomon asks for wisdom","1 Kings 3:5-14"],["Solomon dedicates the temple","1 Kings 8:22-30"],["Elijah on Mount Carmel","1 Kings 18:36-39"],["Hezekiah's prayer for deliverance","2 Kings 19:14-19"],["The prayer of Jabez","1 Chronicles 4:10"],["David's prayer of praise","1 Chronicles 29:10-13"],["Jehoshaphat's prayer","2 Chronicles 20:5-12"],["Nehemiah's prayer","Nehemiah 1:4-11"],["David's prayer of repentance","Psalm 51:1-17"],["Daniel's prayer of confession","Daniel 9:3-19"],["Jonah's prayer from the fish","Jonah 2:1-10"],["Habakkuk's prayer","Habakkuk 3:17-19"]]},
+{g:"Prayers of the early church",k:"acts church prayers boldness",items:[
+["Prayer for boldness","Acts 4:24-31"],["Stephen's last prayer","Acts 7:59-60"],["Prayer for Peter in prison","Acts 12:5-12"]]},
+{g:"Blessings and songs",k:"benediction blessing doxology song canticle magnificat",items:[
+["The priestly blessing","Numbers 6:24-26"],["The song of Moses","Exodus 15:1-18"],["Mary's song (Magnificat)","Luke 1:46-55"],["Zechariah's song","Luke 1:68-79"],["Simeon's song","Luke 2:29-32"],["The God of peace equip you","Hebrews 13:20-21"],["To Him who is able","Jude 1:24-25"],["Glory in the church","Ephesians 3:20-21"]]},
+{g:"Stories: beginnings and patriarchs",k:"stories old testament genesis",items:[
+["Creation","Genesis 1:1-2:3"],["The fall","Genesis 3:1-24"],["Noah and the flood","Genesis 6:9-8:22"],["God's covenant rainbow","Genesis 9:8-17"],["The tower of Babel","Genesis 11:1-9"],["The call of Abram","Genesis 12:1-9"],["Abraham offers Isaac","Genesis 22:1-19"],["Jacob's ladder","Genesis 28:10-22"],["Jacob wrestles with God","Genesis 32:22-32"],["Joseph sold by his brothers","Genesis 37:1-36"],["Joseph forgives his brothers","Genesis 45:1-15"]]},
+{g:"Stories: Moses to the kings",k:"stories old testament exodus judges kings",items:[
+["The burning bush","Exodus 3:1-15"],["The Passover","Exodus 12:1-32"],["Crossing the Red Sea","Exodus 14:10-31"],["The Ten Commandments","Exodus 20:1-17"],["The walls of Jericho","Joshua 6:1-27"],["Gideon's call","Judges 6:11-24"],["Samson and Delilah","Judges 16:4-31"],["Ruth and Naomi","Ruth 1:1-22"],["God calls Samuel","1 Samuel 3:1-21"],["David and Goliath","1 Samuel 17:1-54"],["David and Bathsheba","2 Samuel 11:1-12:13"],["Elijah and the prophets of Baal","1 Kings 18:16-39"],["Elijah hears the gentle whisper","1 Kings 19:1-18"],["Naaman is healed","2 Kings 5:1-15"],["Esther's courage","Esther 4:1-17"]]},
+{g:"Stories: prophets and exile",k:"stories old testament prophets daniel jonah",items:[
+["Isaiah sees the Lord","Isaiah 6:1-8"],["The suffering servant","Isaiah 52:13-53:12"],["The fiery furnace","Daniel 3:1-30"],["Daniel in the lions' den","Daniel 6:1-28"],["Jonah runs from God","Jonah 1:1-17"],["The valley of dry bones","Ezekiel 37:1-14"]]},
+{g:"Stories: the life of Jesus",k:"stories gospels jesus miracles",items:[
+["The birth of Jesus","Luke 2:1-20"],["The wise men","Matthew 2:1-12"],["The boy Jesus in the temple","Luke 2:41-52"],["The baptism of Jesus","Matthew 3:13-17"],["The temptation in the wilderness","Matthew 4:1-11"],["Water into wine","John 2:1-11"],["Nicodemus","John 3:1-21"],["The woman at the well","John 4:1-42"],["The Beatitudes","Matthew 5:1-12"],["Jesus calms the storm","Mark 4:35-41"],["Feeding the five thousand","John 6:1-14"],["Walking on water","Matthew 14:22-33"],["The transfiguration","Matthew 17:1-13"],["Lazarus raised from the dead","John 11:1-44"],["Zacchaeus","Luke 19:1-10"],["The triumphal entry","Matthew 21:1-11"],["Jesus washes the disciples' feet","John 13:1-17"],["The Last Supper","Luke 22:7-23"],["The crucifixion","Luke 23:26-49"],["The resurrection","John 20:1-18"],["The road to Emmaus","Luke 24:13-35"],["Thomas believes","John 20:24-29"],["Breakfast by the sea","John 21:1-19"],["The Great Commission","Matthew 28:16-20"]]},
+{g:"Parables of Jesus",k:"stories parables",items:[
+["The sower","Matthew 13:1-23"],["The good Samaritan","Luke 10:25-37"],["The lost sheep","Luke 15:1-7"],["The lost coin","Luke 15:8-10"],["The prodigal son","Luke 15:11-32"],["The wise and foolish builders","Matthew 7:24-27"],["The mustard seed","Matthew 13:31-32"],["The persistent widow","Luke 18:1-8"],["The Pharisee and the tax collector","Luke 18:9-14"],["The talents","Matthew 25:14-30"],["The ten virgins","Matthew 25:1-13"],["The unforgiving servant","Matthew 18:21-35"]]},
+{g:"Stories: the early church",k:"stories acts apostles",items:[
+["The ascension","Acts 1:6-11"],["Pentecost","Acts 2:1-41"],["The lame man healed","Acts 3:1-10"],["Saul meets Jesus","Acts 9:1-19"],["Peter and Cornelius","Acts 10:1-48"],["Peter freed from prison","Acts 12:1-19"],["Paul and Silas in prison","Acts 16:16-34"],["Shipwreck","Acts 27:13-44"]]},
+{g:"Prophecies about Jesus",k:"prophecy prophecies prophetic prophets messianic messiah fulfilled fulfilment fulfillment christ old testament",items:[
+["The offspring of the woman · fulfilled in Galatians 4:4", "Genesis 3:15"],["A prophet like Moses · fulfilled in Acts 3:20-22", "Deuteronomy 18:15"],["Born of a virgin · fulfilled in Matthew 1:22-23", "Isaiah 7:14"],["A great light in Galilee · fulfilled in Matthew 4:12-16", "Isaiah 9:1-2"],["Wonderful Counsellor, Prince of Peace · fulfilled in Luke 1:31-33", "Isaiah 9:6-7"],["A Branch from Jesse · fulfilled in Luke 1:32-33", "Isaiah 11:1-5"],["A voice in the wilderness · fulfilled in Matthew 3:1-3", "Isaiah 40:3-5"],["The suffering servant · fulfilled in 1 Peter 2:21-25", "Isaiah 53:3-12"],["Anointed to preach good news · fulfilled in Luke 4:16-21", "Isaiah 61:1-2"],["The righteous Branch of David · fulfilled in Luke 1:68-71", "Jeremiah 23:5-6"],["A new covenant · fulfilled in Hebrews 8:6-13", "Jeremiah 31:31-34"],["The Son of man with the clouds · fulfilled in Matthew 26:63-64", "Daniel 7:13-14"],["The Spirit poured out · fulfilled in Acts 2:14-21", "Joel 2:28-32"],["Born in Bethlehem · fulfilled in Matthew 2:1-6", "Micah 5:2"],["The King on a donkey · fulfilled in Matthew 21:1-11", "Zechariah 9:9"],["Thirty pieces of silver · fulfilled in Matthew 27:3-10", "Zechariah 11:12-13"],["Him whom they pierced · fulfilled in John 19:31-37", "Zechariah 12:10"],["The messenger before Him · fulfilled in Mark 1:1-4", "Malachi 3:1"],["Betrayed by a friend · fulfilled in John 13:18-21", "Psalm 41:9"],["Forsaken, mocked and pierced · fulfilled in Matthew 27:35-46", "Psalm 22:1-18"],["Vinegar to drink · fulfilled in John 19:28-30", "Psalm 69:21"],["Not a bone broken · fulfilled in John 19:33-36", "Psalm 34:20"],["Not left in the grave · fulfilled in Acts 2:24-32", "Psalm 16:8-11"],["The stone the builders rejected · fulfilled in Matthew 21:42-44", "Psalm 118:22-23"],["Seated at God's right hand, a priest for ever · fulfilled in Hebrews 5:5-10", "Psalm 110:1-4"]]},
+{g:"Prophecies fulfilled in Jesus",k:"prophecy prophecies fulfilled fulfilment fulfillment messiah christ gospels new testament",items:[
+["The woman's offspring sent", "Galatians 4:4-5"],["Born of a virgin", "Matthew 1:18-23"],["Born in Bethlehem", "Matthew 2:1-6"],["The voice in the wilderness", "Matthew 3:1-3"],["Light dawns in Galilee", "Matthew 4:12-16"],["Good news to the poor", "Luke 4:16-21"],["The King comes on a donkey", "Matthew 21:1-11"],["The rejected stone", "Matthew 21:42-44"],["Betrayed by a friend", "John 13:18-21"],["Thirty pieces of silver", "Matthew 27:3-10"],["Silent before His accusers", "Matthew 27:11-14"],["Garments divided, forsaken", "Matthew 27:35-46"],["It is finished", "John 19:28-30"],["Not a bone broken, pierced", "John 19:31-37"],["Buried in a rich man's tomb", "Matthew 27:57-60"],["Raised from the dead", "Acts 2:22-32"],["The Spirit poured out", "Acts 2:14-21"],["Seated at God's right hand", "Hebrews 1:1-4"],["The prophet like Moses", "Acts 3:18-26"],["The new covenant", "Hebrews 8:6-13"]]},
+{g:"Prophecies of Christ's return and the end",k:"prophecy prophecies end times last days second coming return rapture new heaven new earth eschatology",items:[
+["Signs of His coming", "Matthew 24:29-31"],["Coming back the same way", "Acts 1:9-11"],["The dead in Christ rise", "1 Thessalonians 4:13-18"],["Changed in a moment", "1 Corinthians 15:51-57"],["New heavens and a new earth", "2 Peter 3:8-13"],["Awaking to everlasting life", "Daniel 12:1-3"],["The wolf and the lamb", "Isaiah 11:6-9"],["Swords into ploughshares", "Isaiah 2:2-4"],["Every knee shall bow", "Philippians 2:9-11"],["I come quickly", "Revelation 22:12-13"],["All things new", "Revelation 21:1-7"],["The river of life", "Revelation 22:1-5"]]},
+{g:"Psalms of praise",k:"praise psalms psalm worship hallelujah adoration",items:[
+["O Lord, how excellent is Thy name", "Psalm 8"],["The heavens declare the glory of God", "Psalm 19:1-6"],["Rejoice in the Lord, O ye righteous", "Psalm 33"],["I will bless the Lord at all times", "Psalm 34:1-10"],["Clap your hands, all ye people", "Psalm 47"],["Great is the Lord", "Psalm 48:1-3"],["Make a joyful noise unto God", "Psalm 66:1-12"],["Thy lovingkindness is better than life", "Psalm 63:1-8"],["It is a good thing to give thanks", "Psalm 92:1-5"],["O come, let us sing unto the Lord", "Psalm 95:1-7"],["Sing unto the Lord a new song", "Psalm 96"],["The Lord reigneth", "Psalm 97:1-6"],["Make a joyful noise, all the earth", "Psalm 98"],["Enter His gates with thanksgiving", "Psalm 100"],["Bless the Lord, O my soul", "Psalm 103"],["O Lord my God, Thou art very great", "Psalm 104:1-24"],["Praise ye the Lord, O ye servants", "Psalm 113"],["O praise the Lord, all ye nations", "Psalm 117"],["This is the day the Lord hath made", "Psalm 118:19-29"],["His mercy endureth for ever", "Psalm 136:1-9"],["I will praise Thee with my whole heart", "Psalm 138"],["Great is the Lord, greatly to be praised", "Psalm 145"],["Praise the Lord, O my soul", "Psalm 146"],["He healeth the broken in heart", "Psalm 147:1-11"],["Praise Him, all His angels", "Psalm 148"],["Sing a new song, let Israel rejoice", "Psalm 149:1-5"],["Let everything that hath breath praise the Lord", "Psalm 150"]]},
+{g:"Psalms of thanksgiving",k:"thanksgiving thanks thankful gratitude psalms psalm praise",items:[
+["Weeping for a night, joy in the morning", "Psalm 30"],["Thou crownest the year with Thy goodness", "Psalm 65"],["O give thanks, for He is good", "Psalm 107:1-9"],["Bless the Lord, and forget not", "Psalm 103:1-5"],["I will offer the sacrifice of thanksgiving", "Psalm 116:12-19"],["I love the Lord, because He hath heard", "Psalm 116:1-9"],["Our help is in the name of the Lord", "Psalm 124"],["The Lord hath done great things for us", "Psalm 126"],["I will be glad and rejoice in Thee", "Psalm 9:1-2"],["I waited patiently for the Lord", "Psalm 40:1-5"]]},
+{g:"Well-known passages",k:"famous favourite passages chapters comfort",items:[
+["The Lord is my shepherd","Psalm 23"],["Under His wings","Psalm 91"],["My help comes from the Lord","Psalm 121"],["You have searched me and known me","Psalm 139"],["Trust in the Lord","Proverbs 3:5-6"],["They will soar on wings like eagles","Isaiah 40:28-31"],["Fear not, I am with you","Isaiah 41:10"],["Plans to give you hope","Jeremiah 29:11-13"],["His mercies are new every morning","Lamentations 3:22-26"],["Be strong and courageous","Joshua 1:9"],["Come to Me, all who are weary","Matthew 11:28-30"],["Do not worry","Matthew 6:25-34"],["I am the way","John 14:1-6"],["Nothing can separate us","Romans 8:28-39"],["The love chapter","1 Corinthians 13"],["The fruit of the Spirit","Galatians 5:22-23"],["The armour of God","Ephesians 6:10-18"],["Rejoice and do not be anxious","Philippians 4:4-9"],["The hall of faith","Hebrews 11"],["Run the race","Hebrews 12:1-3"],["A new heaven and a new earth","Revelation 21:1-7"]]}
+];
+
+const words=q=>q.toLowerCase().replace(/[^a-z0-9' ]/g," ").split(/\s+/).filter(Boolean);
+function collMatches(q){
+  const w=words(q);if(!w.length)return{groups:[],items:[]};
+  const has=(hay,ww)=>ww.every(x=>hay.includes(x.replace(/s$/,"")));
+  const groups=[],items=[];
+  COLL.forEach((g,gi)=>{if(has((g.g+" "+g.k).toLowerCase(),w))groups.push(gi);g.items.forEach(([t,r],ii)=>{if(has((t+" "+r).toLowerCase(),w))items.push([gi,ii])})});
+  return{groups,items};
+}
+const collChips=m=>m.groups.map(gi=>`<button data-grp="${gi}">${esc(COLL[gi].g)} <span class="muted">· ${COLL[gi].items.length}</span></button>`).join("")+m.items.slice(0,40).map(([gi,ii])=>`<button data-item="${gi}.${ii}">${esc(COLL[gi].items[ii][0])} <span class="muted">· ${esc(COLL[gi].items[ii][1])}</span></button>`).join("");
+function renderTopicHome(q){collView=false;
+  const el=$("#topBody");q=(q||"").trim().toLowerCase();
+  if(!q){el.innerHTML=`<h2>Prayers and stories</h2><div class="chips">${COLL.map((g,gi)=>`<button data-grp="${gi}">${esc(g.g)} <span class="muted">· ${g.items.length}</span></button>`).join("")}</div>`+(TOP?`<h2>Popular topics</h2><div class="chips">${FEAT.filter(t=>TOP[t]).map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div><p class="muted">Or type above to search every story, prayer and ${Object.keys(TOP).length.toLocaleString("en-GB")} topics.</p>`:`<p class="muted">Loading topics…</p>`);return}
+  const m=collMatches(q);
+  const keys=TOP?Object.keys(TOP):[];const hit=keys.filter(k=>k.includes(q)).sort((a,b)=>(b.startsWith(q)-a.startsWith(q))||a.length-b.length).slice(0,60);
+  let h="";
+  if(m.groups.length||m.items.length)h+=`<h2>Prayers and stories</h2><div class="chips">${collChips(m)}</div>`;
+  if(hit.length)h+=`<h2>Topics</h2><div class="chips">${hit.map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
+  el.innerHTML=h||`<div class="empty muted">Nothing matches “${esc(q)}”. Try a shorter word, or use Search to find it in the text.</div>`;
+}
+async function openRefs(title,sub,refs,titles){
+  refs=refs.filter(r=>r&&expand(r).length);
+  if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}
+  $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Explore</button></div><h2>${esc(title)}</h2><p class="muted" style="margin-top:0">${esc(sub)}</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs,null,titles);
+  $("#tBack").onclick=()=>renderTopicHome($("#topIn").value);
+  $("#tPlay").onclick=()=>setQueue(refs,true,"story");
+  $("#tSave").onclick=()=>{lists.push({name:title,refs});saveLists();renderLists();toast("Saved as a playlist")};
+  collView=true;warmRef(refs[0],true);prepareRefs(refs,true,1,"#prepStat");window.scrollTo({top:$("#topBody").offsetTop-80});
+}
+function openGroup(gi){const g=COLL[gi];const it=g.items.map(([t,r])=>[t,parseRef(r)]).filter(x=>x[1]);openRefs(g.g,`${it.length} passages`,it.map(x=>x[1]),it.map(x=>x[0]))}
+function openItem(gi,ii){const[t,r]=COLL[gi].items[ii];const ref=parseRef(r);if(ref)openRefs(t,COLL[gi].g,[ref],[t])}
+async function openTopic(t){collView=true;
+  const refs=(TOP[t]||[]).filter(r=>expand(r).length);
+  if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}window.scrollTo({top:$("#topBody").offsetTop-80});
+  $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Topics</button></div><h2>${esc(t[0].toUpperCase()+t.slice(1))}</h2><p class="muted" style="margin-top:0">${refs.length} passages, most helpful first.</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs);
+  $("#tBack").onclick=()=>renderTopicHome($("#topIn").value);
+  $("#tPlay").onclick=()=>setQueue(refs,true,"story");
+  $("#tSave").onclick=()=>{lists.push({name:t[0].toUpperCase()+t.slice(1),refs});saveLists();renderLists();toast("Saved as a playlist")};
+  prepareRefs(refs,true,1,"#prepStat");
+}
+$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item]");if(!b)return;if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
+$("#sBody").addEventListener("click",e=>{const b=e.target.closest("[data-grp],[data-item]");if(!b)return;tab("topics");if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}});
+$("#topIn").oninput=e=>renderTopicHome(e.target.value);
+
+/* ---------- search ---------- */
+$("#sForm").onsubmit=async e=>{
+  e.preventDefault();const q=$("#sIn").value.trim().toLowerCase();if(!q)return;
+  const mode=$("#sMode").value;if(mode==="mean"){semSearch(q);return}const words=q.split(/\s+/).filter(Boolean);const out=[];
+  const api=isApi(ver);let SB=B;if(api){$("#sBody").innerHTML=loadingHTML;try{SB=await getJSON("kjv")}catch(err){return apiErr(err,$("#sBody"))}}
+  for(let b=0;b<66;b++)SB[b].forEach((ch,ci)=>ch.forEach((t,vi)=>{const l=t.toLowerCase();if(mode==="phrase"?l.includes(q):words.every(w=>l.includes(w)))out.push(`${b}.${ci+1}.${vi+1}`)}));
+  const shown=out.slice(0,api?20:150);
+  if(api&&shown.length){try{await ensureRefs(shown)}catch(err){return apiErr(err,$("#sBody"))}}
+  const terms=(mode==="phrase"?[q]:words).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).map(w=>esc(w));
+  const re=new RegExp("("+terms.join("|")+")","gi");
+  const cm=collMatches(q);const cmH=cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div><h2>Verses</h2>`:"";
+  let ph=[];if(!out.length){try{ph=await phraseFind(q);if(api&&ph.length)await ensureRefs(ph)}catch(err){ph=[]}}
+  $("#sBody").innerHTML=(ph.length?cmH.replace("<h2>Verses</h2>",""):cmH)+phraseHTML(ph)+(ph.length&&cmH?"<h2>Verses</h2>":"")+(out.length?`<p class="muted">${api?`Searched the KJV wording; showing the first ${shown.length} of ${out.length.toLocaleString("en-GB")} matching verses in the ${ver.toUpperCase()}.`:`${out.length.toLocaleString("en-GB")} verses${out.length>150?", first 150 shown":""}.`}</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown,t=>t.replace(re,"<mark>$1</mark>")):`<div class="empty muted">No verses contain that in the ${ver.toUpperCase()}. Different translations word things differently, so try another translation or fewer words.<p><button data-smean>Search by meaning instead</button></p></div>`);
+  if(out.length){$("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown)}
+};
+
+// ---- Closest wording: finds a well-known Bible phrase even when it's quoted from memory or a modern translation ----
+const PMAP={thee:"you",thou:"you",ye:"you",thy:"your",thine:"your",mine:"my",unto:"to",hath:"has",hast:"have",doth:"does",dost:"do",saith:"says",shalt:"shall",wilt:"will",art:"are",spake:"spoke",our:"my",us:"me",we:"i",your:"my",you:"me",his:"my",him:"me",he:"i",whosoever:"whoever",nought:"nothing",naught:"nothing"};
+const pStem=w=>{w=w.toLowerCase().replace(/[’']s$/,"").replace(/[^a-z0-9]/g,"");if(!w)return"";w=PMAP[w]||w;if(w.length>4)w=w.replace(/(eth|est)$/,"").replace(/ies$/,"y").replace(/(ing|ed|es|s)$/,"");return w};
+// Popular modern wordings that the KJV puts differently. Only references are kept here.
+const PCOMMON=[["i know the plans i have for you plans to prosper you and not to harm you give you hope and a future","23.29.11"],["do not be anxious about anything","49.4.6"],["cast all your anxiety on him because he cares for you","59.5.7"],["he will make your paths straight","19.3.6"],["his mercies are new every morning great is your faithfulness","24.3.22-24.3.23"],["love is patient love is kind","45.13.4"],["faith is confidence in what we hope for assurance about what we do not see","57.11.1"],["come to me all you who are weary and burdened and i will give you rest","39.11.28"],["even though i walk through the darkest valley i will fear no evil","18.23.4"],["those who hope in the lord will renew their strength soar on wings like eagles","22.40.31"],["the lord is close to the brokenhearted saves those crushed in spirit","18.34.18"],["there is a time for everything a season for every activity","20.3.1"],["nothing can separate us from the love of god","44.8.38-44.8.39"],["god is our refuge and strength an ever present help in trouble","18.46.1"],["my grace is sufficient for you my power is made perfect in weakness","46.12.9"],["the lord will fight for you you need only to be still","1.14.14"],["take heart i have overcome the world","42.16.33"],["whatever you do work at it with all your heart","50.3.23"],["do not conform to the pattern of this world","44.12.2"],["no eye has seen no ear has heard no mind has conceived","45.2.9"],["where two or three gather in my name","39.18.20"],["the name of the lord is a fortified tower the righteous run to it and are safe","19.18.10"],["he who began a good work in you will carry it on to completion","49.1.6"],["the thief comes only to steal and kill and destroy i have come that they may have life to the full","42.10.10"],["surely your goodness and love will follow me all the days of my life","18.23.6"],["the lord is my light and my salvation whom shall i fear","18.27.1"],["god is my strength and my shield","18.28.7"],["for i know whom i have believed","54.1.12"],["he gives strength to the weary","22.40.29"]];
+const PH={};
+async function phraseIndex(){if(PH.V)return PH;const kjv=await getJSON("kjv","King James Version");const V=[],R=[],df=new Map();
+  for(let b=0;b<66;b++)kjv[b].forEach((ch,c)=>ch.forEach((t,v)=>{const w=t.split(/\s+/).map(pStem).filter(Boolean);V.push(w);R.push(`${b}.${c+1}.${v+1}`);new Set(w).forEach(x=>df.set(x,(df.get(x)||0)+1))}));
+  PH.df=df;PH.R=R;PH.C=PCOMMON.map(([p,r])=>[p.split(/\s+/).map(pStem).filter(Boolean),r]);PH.V=V;return PH}
+function pScore(qw,vw,idf,tot){const set=new Set(vw);let s=0;for(const w of qw)if(set.has(w))s+=idf(w);if(s<tot*0.45)return 0;
+  const L=Array.from({length:qw.length+1},()=>new Int16Array(vw.length+1));
+  for(let a=1;a<=qw.length;a++)for(let z=1;z<=vw.length;z++)L[a][z]=qw[a-1]===vw[z-1]?L[a-1][z-1]+1:Math.max(L[a-1][z],L[a][z-1]);
+  const pos=new Map();vw.forEach((w,k)=>{if(!pos.has(w))pos.set(w,[]);pos.get(w).push(k)});let adj=0;
+  for(let k=0;k+1<qw.length;k++){const a=pos.get(qw[k]),z=pos.get(qw[k+1]);if(a&&z&&a.some(x=>z.some(y=>y>x&&y-x<=2)))adj++}
+  // longest stretch of the phrase that appears word for word
+  let run=0;for(let a=0;a<qw.length;a++)for(const x of pos.get(qw[a])||[]){let k=0;while(a+k<qw.length&&vw[x+k]===qw[a+k])k++;if(k>run)run=k}
+  return 0.4*s/tot+0.25*L[qw.length][vw.length]/qw.length+0.15*(qw.length>1?adj/(qw.length-1):1)+0.15*run/qw.length+0.05*Math.min(1,qw.length/vw.length)}
+async function phraseFind(q){const P=await phraseIndex(),qw=q.split(/\s+/).map(pStem).filter(Boolean);if(qw.length<3)return[];
+  const N=P.V.length,idf=w=>Math.log(1+N/((P.df.get(w)||0)+1)),tot=qw.reduce((a,w)=>a+idf(w),0),out=new Map();
+  for(let i=0;i<N;i++){const s=pScore(qw,P.V[i],idf,tot);if(s>=0.6)out.set(P.R[i],s)}
+  // a remembered modern wording counts if most of it is there; the score is scaled to its share of the full saying
+  for(const[cw,r]of P.C){const s=pScore(qw,cw,idf,tot);if(s>=0.7&&(out.get(r)||0)<s+0.02)out.set(r,s+0.02)}
+  return[...out].sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0])}
+function phraseHTML(refs){return refs.length?`<h2>Closest wording</h2><p class="muted">Verses that read most like what you typed.</p>`+resultList(refs):""}
+// ---- Meaning search: finds verses about an idea, even when the Bible words it differently ----
+const SEM={files:["config.json","tokenizer.json","tokenizer_config.json","special_tokens_map.json","model_quantized.onnx"],size:34014426+711396+683+366+125+11943168+2577408,ok:store.get("semOk",false),ready:null,w:null,pend:{},n:0};
+function semLoad(onp=()=>{}){
+  if(SEM.ready)return SEM.ready;
+  SEM.ready=(async()=>{
+    let wasm=await idbGet("ort-wasm-1.22");const got={};for(const n of SEM.files)got[n]=await idbGet("sem:"+n);let Eb=await idbGet("sem:E"),TEb=await idbGet("sem:TE");
+    const miss=SEM.files.filter(n=>!got[n]),need=(wasm?0:WASM_SIZE)+(miss.length||!Eb||!TEb?SEM.size:0);let base=0;
+    const prog=g=>onp(need?Math.min(99,Math.round((base+g)/need*100)):100,need);
+    if(!wasm){wasm=await fetchBytes([BASE+"kk/ort/ort-wasm-simd-threaded.jsep.wasm"],prog);base+=WASM_SIZE;await idbPut("ort-wasm-1.22",wasm)}
+    for(const n of miss){const b=await fetchBytes([BASE+"kk/sem/"+(n.endsWith(".onnx")?"onnx/":"")+n],prog);base+=b.size;await idbPut("sem:"+n,b);got[n]=b}
+    if(!Eb){Eb=await fetchBytes([BASE+"data/meaning.bin"],prog);base+=Eb.size;await idbPut("sem:E",Eb)}
+    if(!TEb){TEb=await fetchBytes([BASE+"data/topicmeaning.bin"],prog);base+=TEb.size;await idbPut("sem:TE",TEb)}
+    let eng=await idbGet("sem-eng-1");
+    if(!eng){const get=async f=>{const r=await fetch(BASE+"kk/"+f);if(!r.ok)throw new Error("download failed ("+r.status+")");return r.text()};
+      eng={worker:await get("semworker.js"),tf:await get("transformers.min.js"),mjs:await get("ort/ort-wasm-simd-threaded.jsep.mjs")};await idbPut("sem-eng-1",eng)}
+    SEM.ok=true;store.set("semOk",true);try{navigator.storage.persist()}catch(e){}
+    onp(100,0);
+    const kjv=await getJSON("kjv","King James Version"),refs=[];for(let b=0;b<66;b++)kjv[b].forEach((ch,c)=>ch.forEach((t,v)=>refs.push(`${b}.${c+1}.${v+1}`)));
+    if(!TOP)TOP=await getJSON("topics");
+    const w=new Worker(URL.createObjectURL(new Blob([eng.worker],{type:"text/javascript"})),{type:"module"});SEM.w=w;
+    const files={};for(const n of SEM.files)files[n]=await got[n].arrayBuffer();
+    const [wb,E,TE]=await Promise.all([wasm.arrayBuffer(),Eb.arrayBuffer(),TEb.arrayBuffer()]);
+    await new Promise((res,rej)=>{
+      w.onmessage=e=>{const m=e.data;if(m.type==="ready")return res();const j=SEM.pend[m.id];delete SEM.pend[m.id];if(m.type==="done"&&j)j.res(m);else if(m.type==="error"){if(j)j.rej(new Error(m.msg));else rej(new Error(m.msg))}};
+      w.onerror=e=>rej(new Error(e.message||"meaning search failed to start"));
+      w.postMessage({type:"init",base:BASE,wasm:wb,files,eng,E,TE,names:Object.keys(TOP),topics:TOP,refs},[wb,E,TE]);
+    });
+    return true;
+  })();
+  SEM.ready.catch(()=>{SEM.ready=null});return SEM.ready;
+}
+function semAsk(q){const id=++SEM.n;return new Promise((res,rej)=>{SEM.pend[id]={res,rej};SEM.w.postMessage({type:"run",id,q})})}
+async function semSearch(q,go){
+  const el=$("#sBody");let ph=[];try{ph=await phraseFind(q)}catch(e){}
+  if(isApi(ver)&&ph.length){try{await ensureRefs(ph)}catch(e){ph=[]}}const phH=phraseHTML(ph);
+  if(!SEM.ok&&!SEM.ready){const mb=Math.round((SEM.size+(SEM.wasm?0:WASM_SIZE))/1048576);
+    el.innerHTML=phH+`<div class="empty"><p>Meaning search finds verses about an idea, such as “God is my source” or “strength when I'm weak”, even when the Bible words it differently.</p><p class="muted">It needs a one-time download of about ${mb} MB, then works offline. Use Wi-Fi if you can.</p><button class="pri" id="semGet">Download and search</button></div>`;
+    if(!go){$("#semGet").onclick=()=>semSearch(q,true);return}}
+  el.innerHTML=phH+`<p class="muted" id="semStat">${SEM.ok?"Searching by meaning…":"Downloading meaning search…"}</p>`;
+  try{await semLoad((p,need)=>{const s=$("#semStat");if(s)s.textContent=need?`Downloading meaning search… ${p}%`:"Starting meaning search…"})}catch(e){el.innerHTML=`<div class="empty muted">Download stopped: ${esc(e.message)}. Check the connection and search again.</div>`;return}
+  const s=$("#semStat");if(s)s.textContent="Searching by meaning…";
+  let r;try{r=await semAsk(q)}catch(e){el.innerHTML=`<div class="empty muted">Meaning search had a problem: ${esc(e.message)}</div>`;return}
+  if($("#sIn").value.trim().toLowerCase()!==q)return;
+  const api=isApi(ver),shown=r.refs.filter(x=>!ph.includes(x)).slice(0,api?20:40);
+  if(api){try{await ensureRefs(shown)}catch(err){return apiErr(err,el)}}
+  const cm=collMatches(q);
+  el.innerHTML=(cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div>`:"")+phH
+    +(r.topics.length?`<h2>Related topics</h2><div class="chips">${r.topics.map(t=>`<button data-stop="${esc(t)}">${esc(t[0].toUpperCase()+t.slice(1))}</button>`).join("")}</div>`:"")
+    +`<h2>${ph.length?"Similar in meaning":"Verses"}</h2><p class="muted">The ${shown.length} verses closest in meaning, best first.</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown);
+  $("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown,q[0].toUpperCase()+q.slice(1));
+}
+idbGet("ort-wasm-1.22").then(w=>{SEM.wasm=!!w});
+$("#sBody").addEventListener("click",e=>{const b=e.target.closest("[data-stop],[data-smean]");if(!b)return;if(b.dataset.smean!=null){$("#sMode").value="mean";$("#sForm").requestSubmit();return}tab("topics");openTopic(b.dataset.stop)});
+
+/* ---------- reader ---------- */
+let cur=store.get("where",[42,3]),selA=null,selB=null;
+$("#bookSel").innerHTML=NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join("");
+function fillCh(b){$("#chSel").innerHTML=B[b].map((_,i)=>`<option value="${i+1}">Chapter ${i+1}</option>`).join("")}
+function showChapter(b,c,focusV){
+  if(!B[b]||!B[b][c-1])return;cur=[b,c];store.set("where",cur);
+  $("#bookSel").value=b;fillCh(b);$("#chSel").value=c;
+  if(isApi(ver)&&!B[b][c-1].loaded){$("#verses").innerHTML=loadingHTML;const v=ver;ensureChapters([[b,c]]).then(()=>{if(ver===v&&cur[0]===b&&cur[1]===c)showChapter(b,c,focusV)}).catch(e=>apiErr(e,$("#verses")));return}
+  wsUI();const bmS=new Set(chapRefs(marks.bm,b,c).map(r=>P(startOf(r))[2])),ntS={};chapRefs(marks.nt,b,c).forEach(r=>{ntS[P(startOf(r))[2]]=r});
+  $("#verses").innerHTML=B[b][c-1].map((t,i)=>{const v=i+1,hl=marks.hl[vkey(b,c,v)];return t?`<p data-v="${v}"${hl?` class="hl-${hl}"`:""}><sup>${v}</sup>${stVerseHTML(b,c,v,t)}${bmS.has(v)?'<span class="mk" title="Bookmarked" aria-label="Bookmarked"> 🔖</span>':""}${ntS[v]?`<button type="button" class="ntb" data-note="${ntS[v]}" aria-label="Read your note">✎ note</button>`:""}</p>`:""}).join("")+citeHTML();
+  renderChapNotes();
+  selA=selB=null;paintSel();
+  if(focusV){selA=focusV;paintSel();const p=$(`#verses [data-v="${focusV}"]`);p&&p.scrollIntoView({block:"center"})}
+}
+function warmSel(){try{warmRef(selRef(),false)}catch(e){}}
+function selRef(){if(!selA)return null;const[b,c]=cur;const a=Math.min(selA,selB||selA),z=Math.max(selA,selB||selA);return a===z?`${b}.${c}.${a}`:`${b}.${c}.${a}-${b}.${c}.${z}`}
+function paintSel(){
+  const a=selA&&Math.min(selA,selB||selA),z=selA&&Math.max(selA,selB||selA);
+  document.querySelectorAll("#verses p[data-v]").forEach(p=>p.classList.toggle("sel",!!selA&&+p.dataset.v>=a&&+p.dataset.v<=z));
+  $("#selBar").classList.toggle("show",!!selA);if(selA)$("#selLbl").textContent=label(selRef());
+}
+$("#verses").onclick=e=>{const nb=e.target.closest("[data-note]");if(nb){e.stopPropagation();editNote(nb.dataset.note);return}const p=e.target.closest("p[data-v]");if(!p)return;const v=+p.dataset.v;
+  if(!selA||selB)selA=v,selB=null;else if(v===selA)selA=null;else selB=v;paintSel();clearTimeout(warmSel.t);warmSel.t=setTimeout(warmSel,600)};
+$("#selPlay").onclick=()=>setQueue([selRef()]);
+$("#selAdd").onclick=()=>pickList([selRef()]);
+$("#selRel").onclick=()=>related(selRef());
+$("#selHL").onclick=()=>markHL(selRef());$("#selBM").onclick=()=>{markBM(selRef())};$("#selNote").onclick=()=>editNote(selRef());
+$("#selClear").onclick=()=>{selA=selB=null;paintSel()};
+$("#bookSel").onchange=e=>showChapter(+e.target.value,1);
+$("#chSel").onchange=e=>showChapter(cur[0],+e.target.value);
+$("#chNext").onclick=()=>{const[b,c]=cur;if(c<B[b].length)showChapter(b,c+1);else if(b<65)showChapter(b+1,1)};
+$("#chPrev").onclick=()=>{const[b,c]=cur;if(c>1)showChapter(b,c-1);else if(b>0)showChapter(b-1,B[b-1].length)};
+$("#goForm").onsubmit=async e=>{e.preventDefault();const r=parseRef($("#goIn").value);if(!r){toast("I couldn't read that reference");return}
+  const s=P(r.split("-")[0]);if(isApi(ver)){$("#verses").innerHTML=loadingHTML;try{await ensureRefs([r])}catch(err){return apiErr(err,$("#verses"))}}showChapter(s[0],s[1]);
+  if(r.includes("-")||$("#goIn").value.includes(":")){const e2=P((r.split("-")[1]||r.split("-")[0]));selA=s[2];selB=e2[1]===s[1]&&e2[2]!==s[2]?e2[2]:null;paintSel();const p=$(`#verses [data-v="${s[2]}"]`);p&&p.scrollIntoView({block:"center"})}};
+
+/* ---------- highlights, bookmarks, notes and journal (kept on this phone) ---------- */
+let marks=store.get("marks",{hl:{},bm:{},nt:{}}),journal=store.get("journal",[]),savedView=store.get("savedView","lists");
+marks.hl=marks.hl||{};marks.bm=marks.bm||{};marks.nt=marks.nt||{};
+const saveMarks=()=>store.set("marks",marks),saveJournal=()=>store.set("journal",journal);
+const HLC={y:"Yellow",g:"Green",b:"Blue",p:"Pink"};
+const fmtDate=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+const vkey=(b,c,v)=>`${b}.${c}.${v}`;
+const startOf=r=>r.split("-")[0];
+function chapRefs(o,b,c){return Object.keys(o).filter(r=>{const s=P(startOf(r));return s[0]===b&&s[1]===c})}
+function markHL(ref){sheet(`<h2>Highlight ${esc(label(ref))}</h2><div class="row">${Object.keys(HLC).map(k=>`<button class="hlb hl-${k}" data-hl="${k}">${HLC[k]}</button>`).join("")}<button data-hl="">Remove</button></div><div class="row"><button data-close>Cancel</button></div>`);
+  $("#sheetIn").querySelectorAll("[data-hl]").forEach(b=>b.onclick=()=>{const k=b.dataset.hl;expand(ref).forEach(([bb,c,v])=>{if(k)marks.hl[vkey(bb,c,v)]=k;else delete marks.hl[vkey(bb,c,v)]});saveMarks();closeSheet();showChapter(cur[0],cur[1]);toast(k?"Highlighted":"Highlight removed")})}
+function markBM(ref){if(marks.bm[ref]){delete marks.bm[ref];toast("Bookmark removed")}else{marks.bm[ref]={t:Date.now()};toast("Bookmarked")}saveMarks();showChapter(cur[0],cur[1])}
+function editNote(ref){const n=marks.nt[ref];
+  sheet(`<h2>Note on ${esc(label(ref))}</h2><textarea id="ntX" rows="6" style="width:100%;font:16px/1.5 Figtree,sans-serif;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)" placeholder="What is this verse saying to you?">${esc(n?n.x:"")}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="ntOk">Save note</button>${n?'<button id="ntDel">Delete note</button>':""}<button data-close>Cancel</button></div>`);
+  setTimeout(()=>$("#ntX").focus(),50);
+  $("#ntOk").onclick=()=>{const x=$("#ntX").value.trim();if(x)marks.nt[ref]={x,t:Date.now()};else delete marks.nt[ref];saveMarks();closeSheet();showChapter(cur[0],cur[1]);renderChapNotes();toast(x?"Note saved":"Note removed")};
+  if(n)$("#ntDel").onclick=()=>{delete marks.nt[ref];saveMarks();closeSheet();showChapter(cur[0],cur[1]);renderChapNotes();toast("Note deleted")}}
+function editJournal(id,preset){const e=journal.find(j=>j.id===id),cr=preset?preset:flat[pos]?label(queue[flat[pos].qi]||vkey(flat[pos].b,flat[pos].c,flat[pos].v)):"";
+  sheet(`<h2>${e?"Edit reflection":"Write a reflection"}</h2><label class="muted" style="display:grid;gap:4px;font-size:13px">About (optional)<input id="jRef" value="${esc(e?e.about||"":cr)}" placeholder="e.g. Psalm 23"></label><textarea id="jX" rows="8" style="width:100%;margin-top:10px;font:16px/1.5 Figtree,sans-serif;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)" placeholder="What did God speak to you today?">${esc(e?e.x:"")}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="jOk">Save</button>${e?'<button id="jDel">Delete</button>':""}<button data-close>Cancel</button></div>`);
+  setTimeout(()=>$("#jX").focus(),50);
+  $("#jOk").onclick=()=>{const x=$("#jX").value.trim();if(!x){toast("Write something first");return}const about=$("#jRef").value.trim();if(e){e.x=x;e.about=about;e.e=Date.now()}else journal.unshift({id:"j"+Date.now().toString(36),t:Date.now(),about,x});saveJournal();closeSheet();toast("Saved in your journal");if(savedView==="journal")renderLists()};
+  if(e)$("#jDel").onclick=()=>{journal=journal.filter(j=>j.id!==id);saveJournal();closeSheet();renderLists();toast("Reflection deleted")}}
+// Notes and bookmarks for the chapter on screen, shown beside the player on a wide (unfolded) screen.
+function renderChapNotes(){const el=$("#chapNotes");if(!el)return;const[b,c]=cur;const nt=chapRefs(marks.nt,b,c),bm=chapRefs(marks.bm,b,c);
+  el.innerHTML=`<h3 style="margin:0 0 6px;font-size:15px">In ${esc(NAMES[b])} ${c}</h3>`+(nt.length||bm.length?`<ul class="res">`+[...new Set([...nt,...bm])].sort((x,y)=>P(startOf(x))[2]-P(startOf(y))[2]).map(r=>`<li><div class="r">${esc(label(r))}${marks.bm[r]?" · bookmarked":""}</div>${marks.nt[r]?`<div style="font-size:15px;white-space:pre-wrap">${esc(marks.nt[r].x)}</div>`:""}<div class="acts">${marks.nt[r]?`<button data-en="${r}">Edit note</button>`:""}</div></li>`).join("")+`</ul>`:`<p class="muted" style="font-size:14px;margin:0">Tap a verse, then Note or Bookmark, and it will show here.</p>`);
+  el.querySelectorAll("[data-en]").forEach(x=>x.onclick=()=>editNote(x.dataset.en))}
+
+/* ---------- Saved tab: playlists, bookmarks, highlights, notes, journal, backup ---------- */
+// ---- History: what has been played, kept on this phone ----
+let hist=store.get("hist",[]);
+function histNote(f){if(store.get("histOff",false))return;const ref=queue[f.qi];if(!ref)return;const t=Date.now(),last=hist[0];
+  if(last&&last.ref===ref&&t-last.t<6*36e5){last.t=t}else{hist.unshift({ref,t,v:ver});if(hist.length>500)hist.length=500}
+  store.set("hist",hist);if(savedView==="hist"&&!$("#p-lists").hidden&&(!last||last.ref!==ref))renderLists()}
+function dayLabel(t){const d=new Date(t),n=new Date(),k=x=>x.toDateString();if(k(d)===k(n))return"Today";const y=new Date(n);y.setDate(n.getDate()-1);if(k(d)===k(y))return"Yesterday";return d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:d.getFullYear()===n.getFullYear()?undefined:"numeric"})}
+function renderHistory(el){const off=store.get("histOff",false);
+  const top=`<h2>History</h2><div class="row"><button id="hClear"${hist.length?"":" disabled"}>Clear history</button><label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="hOff" style="min-height:0;width:20px;height:20px"${off?" checked":""}> Pause history</label></div>`;
+  const wire=()=>{$("#hOff").onchange=e=>{store.set("histOff",e.target.checked);toast(e.target.checked?"History paused: nothing new will be added":"History is on again")};
+    if(hist.length)$("#hClear").onclick=()=>{sheet(`<h2>Clear your history?</h2><p>This removes the list of everything you've played on this phone. Your playlists, bookmarks, notes and journal are kept.</p><div class="row"><button class="pri" id="hcOk">Clear history</button><button data-close>Cancel</button></div>`);$("#hcOk").onclick=()=>{hist=[];store.set("hist",hist);closeSheet();renderLists();toast("History cleared")}};
+    el.querySelectorAll("[data-hx]").forEach(b=>b.onclick=()=>{hist.splice(+b.dataset.hx,1);store.set("hist",hist);renderLists()})};
+  if(!hist.length){el.innerHTML=top+`<div class="empty muted">${off?"History is paused.":"Passages you play will appear here, newest first."}</div>`;wire();return}
+  const refs=[...new Set(hist.map(x=>x.ref))];
+  if(isApi(ver)&&!loadedRefs(refs)){el.innerHTML=loadingHTML;ensureRefs(refs).then(renderLists).catch(e=>apiErr(e,el));return}
+  let html=top,day="";
+  hist.forEach((x,i)=>{const dl=dayLabel(x.t);if(dl!==day){html+=(day?"</ul>":"")+`<h3 style="margin:14px 0 2px;font-size:15px;color:var(--mut)">${esc(dl)}</h3><ul class="res">`;day=dl}
+    const tx=textOf(x.ref);html+=`<li><div class="r">${esc(label(x.ref))} · ${esc(new Date(x.t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}))}</div><div class="t scrip">${esc(tx.length>180?tx.slice(0,180)+"…":tx)}</div><div class="acts"><button data-a="play" data-r="${x.ref}">Play again</button><button data-a="read" data-r="${x.ref}">Open chapter</button><button data-hx="${i}" aria-label="Remove from history">Remove</button></div></li>`});
+  el.innerHTML=html+"</ul>";wire()}
+const SAVED=[["lists","Playlists"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["backup","Backup"],["acct","Account"]];
+function renderLists(){
+  $("#savedNav").innerHTML=SAVED.map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}</button>`).join("");
+  $("#savedNav").querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{savedView=b.dataset.sv;store.set("savedView",savedView);openList=-1;renderLists()});
+  if(savedView==="lists")return renderPlaylists();
+  const el=$("#lBody");
+  if(savedView==="hist")return renderHistory(el);
+  if(savedView==="acct")return syRender(el);
+  if(savedView==="backup"){
+    const n=`${lists.length} playlist${lists.length===1?"":"s"}, ${Object.keys(marks.bm).length} bookmark${Object.keys(marks.bm).length===1?"":"s"}, ${hlGroups().length} highlight${hlGroups().length===1?"":"s"}, ${Object.keys(marks.nt).length} note${Object.keys(marks.nt).length===1?"":"s"}, your history and ${journal.length} journal entr${journal.length===1?"y":"ies"}`;
+    el.innerHTML=`<h2>Backup and restore</h2><p>Save a backup file of your ${n}, plus your settings. Keep it somewhere safe, such as Google Drive or email it to yourself. You can restore it on a new phone, or if this one's storage is cleared.</p><p class="muted" style="font-size:14px">Your API.Bible and Google keys are not included, for safety. Saved voice readings aren't included either; they're made again as you listen.</p><div class="row"><button class="pri" id="bkSave">Save a backup</button><button id="bkLoad">Restore from a backup</button></div><input type="file" id="bkIn" accept=".json,application/json" hidden><p class="muted" style="font-size:14px">${store.get("lastBackup",0)?"Last backup: "+fmtDate(store.get("lastBackup",0)):"No backup saved on this phone yet."}</p>`;
+    $("#bkSave").onclick=backupSave;$("#bkLoad").onclick=()=>$("#bkIn").click();$("#bkIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)backupLoad(f)};return}
+  if(savedView==="journal"){
+    el.innerHTML=`<h2>Journal</h2><div class="row"><button class="pri" id="jNew">Write a reflection</button></div>`+(journal.length?`<ul class="res">${journal.map(j=>`<li><div class="r">${esc(fmtDate(j.t))}${j.about?" · "+esc(j.about):""}</div><div style="white-space:pre-wrap;margin:4px 0 6px">${esc(j.x)}</div><div class="acts"><button data-je="${j.id}">Edit</button></div></li>`).join("")}</ul>`:`<div class="empty muted">Your reflections will appear here. After you meditate on a passage, write what stood out to you.</div>`);
+    $("#jNew").onclick=()=>editJournal();el.querySelectorAll("[data-je]").forEach(b=>b.onclick=()=>editJournal(b.dataset.je));return}
+  const refs=savedView==="bm"?Object.keys(marks.bm).sort((a,b)=>marks.bm[b].t-marks.bm[a].t):savedView==="nt"?Object.keys(marks.nt).sort((a,b)=>marks.nt[b].t-marks.nt[a].t):hlGroups().map(g=>g.ref);
+  const title={bm:"Bookmarks",nt:"Notes",hl:"Highlights"}[savedView];
+  if(!refs.length){el.innerHTML=`<h2>${title}</h2><div class="empty muted">Nothing here yet. In the Read tab, tap a verse, then choose ${savedView==="bm"?"Bookmark":savedView==="nt"?"Note":"Highlight"}.</div>`;return}
+  if(isApi(ver)&&!loadedRefs(refs)){el.innerHTML=loadingHTML;ensureRefs(refs).then(renderLists).catch(e=>apiErr(e,el));return}
+  const hg=savedView==="hl"?hlGroups():null;
+  el.innerHTML=`<h2>${title}</h2><div class="row"><button class="pri" id="mPlay">Play all</button><button id="mSave">Save as playlist</button></div><ul class="res">${refs.map((r,i)=>`<li${hg?` class="hl-${hg[i].k}" style="padding-left:10px;border-radius:10px"`:""}><div class="r">${esc(label(r))}${savedView!=="hl"?" · "+esc(fmtDate((marks[savedView][r]||{}).t||0)):""}</div>${savedView==="nt"?`<div style="white-space:pre-wrap;margin:4px 0">${esc(marks.nt[r].x)}</div>`:""}<div class="t scrip">${esc(textOf(r))}</div><div class="acts"><button data-a="play" data-r="${r}">Play</button><button data-a="read" data-r="${r}">Open chapter</button>${savedView==="nt"?`<button data-ne="${r}">Edit note</button>`:`<button data-mx="${r}">Remove</button>`}</div></li>`).join("")}</ul>`;
+  $("#mPlay").onclick=()=>setQueue(refs,true,"story");$("#mSave").onclick=()=>pickList(refs);
+  el.querySelectorAll("[data-ne]").forEach(b=>b.onclick=()=>editNote(b.dataset.ne));
+  el.querySelectorAll("[data-mx]").forEach(b=>b.onclick=()=>{const r=b.dataset.mx;if(savedView==="bm")delete marks.bm[r];else expand(r).forEach(([bb,c,v])=>delete marks.hl[vkey(bb,c,v)]);saveMarks();renderLists();showChapter(cur[0],cur[1])});
+}
+// Highlights are kept per verse; neighbouring verses of the same colour are shown as one passage.
+function hlGroups(){const ks=Object.keys(marks.hl).map(k=>P(k)).sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]);const out=[];
+  for(const k of ks){const col=marks.hl[k.join(".")],g=out[out.length-1];if(g&&g.k===col&&g.e[0]===k[0]&&g.e[1]===k[1]&&g.e[2]===k[2]-1)g.e=k;else out.push({s:k,e:k,k:col})}
+  return out.map(g=>({k:g.k,ref:g.s.join(".")+(g.e[2]!==g.s[2]?"-"+g.e.join("."):"")}))}
+
+/* ---------- backup and restore ---------- */
+function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,history:hist,settings:keep,translation:ver,where:cur};
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"}),name=`WordAbide backup ${new Date().toISOString().slice(0,10)}.json`;
+  const done=()=>{store.set("lastBackup",Date.now());if(savedView==="backup")renderLists()};
+  if(NATIVE){let u="";try{u=WordAbideNative.saveFile(name,"application/json",JSON.stringify(data,null,1))}catch(e){}if(u){done();toast("Backup saved to your Downloads folder")}else toast("Couldn't save the backup");return}
+  const file=new File([blob],name,{type:"application/json"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).then(()=>{done();toast("Backup saved")}).catch(e=>{if(e&&e.name!=="AbortError")dl()});return}
+  dl();function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);done();toast("Backup saved to your Downloads")}}
+async function backupLoad(f){let d;try{d=JSON.parse(await f.text())}catch(e){toast("That file isn't a WordAbide backup");return}
+  if(!d||d.app!=="WordAbide"){toast("That file isn't a WordAbide backup");return}
+  const nl=(d.lists||[]).length,nj=(d.journal||[]).length;
+  sheet(`<h2>Restore this backup?</h2><p>Saved ${esc(d.saved?fmtDate(Date.parse(d.saved)):"")}: ${nl} playlist${nl===1?"":"s"} and ${nj} journal entr${nj===1?"y":"ies"}, plus bookmarks, highlights, notes and settings.</p><p class="muted" style="font-size:14px">It's added to what's already on this phone. Nothing here is deleted; where both have the same item, the backup's version is kept.</p><div class="row"><button class="pri" id="rsOk">Restore</button><button data-close>Cancel</button></div>`);
+  $("#rsOk").onclick=()=>{
+    for(const l of d.lists||[]){if(!l||!Array.isArray(l.refs))continue;const ex=lists.find(x=>x.name===l.name);if(ex)l.refs.forEach(r=>{if(!ex.refs.includes(r))ex.refs.push(r)});else lists.push({name:String(l.name||"Playlist"),refs:l.refs.slice()})}
+    const m=d.marks||{};Object.assign(marks.hl,m.hl||{});Object.assign(marks.bm,m.bm||{});Object.assign(marks.nt,m.nt||{});
+    const ids=new Set(journal.map(j=>j.id));const hk=new Set(hist.map(x=>x.ref+"|"+x.t));for(const x of d.history||[])if(x&&x.ref&&!hk.has(x.ref+"|"+x.t))hist.push(x);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);store.set("hist",hist);for(const j of d.journal||[])if(j&&j.id&&!ids.has(j.id))journal.push(j);journal.sort((a,b)=>b.t-a.t);
+    if(d.settings&&typeof d.settings==="object"){for(const k of Object.keys(opt))if(d.settings[k]!=null&&typeof d.settings[k]===typeof opt[k])opt[k]=d.settings[k];store.set("opt",opt)}
+    cleanData();store.set("hist",hist);store.set("stRecent",ST.recent);saveLists();saveMarks();saveJournal();closeSheet();toast("Backup restored");setTimeout(()=>location.reload(),900)}}
+
+/* ---------- verse of the day and reminder ---------- */
+let DAILY=null;
+const dayIndex=()=>{const d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,0,1))/864e5)};
+async function renderToday(){const el=$("#today");if(!el)return;
+  try{DAILY=DAILY||await getJSON("daily")}catch(e){el.innerHTML="";return}
+  const ref=DAILY[((dayIndex()%DAILY.length)+DAILY.length)%DAILY.length];
+  if(isApi(ver)&&!loadedRefs([ref])){el.innerHTML=`<div class="tcard"><div class="r">Today</div><p class="muted">Loading…</p></div>`;try{await ensureRefs([ref])}catch(e){el.innerHTML="";return}}
+  const f=flat[pos],cont=f&&queue.length?(queue[f.qi]?label(queue[f.qi]):""):"";
+  el.innerHTML=`<div class="tcard"><div class="r">Today · ${esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}))}</div><div class="tref">${esc(label(ref))}</div><p class="scrip tt">${esc(textOf(ref))}</p><div class="row" style="margin:0"><button class="pri" id="tdPlay">Play today's verse</button><button id="tdRem">Daily reminder</button>${cont?`<button id="tdCont">Carry on: ${esc(cont)}</button>`:""}</div></div>`;
+  $("#tdPlay").onclick=()=>setQueue([ref],true);$("#tdRem").onclick=reminderSheet;if(cont)$("#tdCont").onclick=()=>play();}
+function reminderSheet(){const t=store.get("remTime","07:00");
+  sheet(`<h2>Daily reminder</h2><p>Choose a time and WordAbide will add a daily reminder to your Google Calendar. Tapping the reminder opens WordAbide on today's verse.</p><div class="row"><label class="muted" style="display:grid;gap:4px;font-size:13px">Time<input type="time" id="remT" value="${esc(t)}"></label></div><div class="row"><button class="pri" id="remG">Add to Google Calendar</button><button id="remI">Other calendar app</button><button data-close>Cancel</button></div><p class="muted" style="font-size:13px">Your calendar app then sends the reminder, even when WordAbide is closed. To change or stop it, edit the “WordAbide” event in your calendar.</p>`);
+  const parts=()=>{const v=$("#remT").value||"07:00";store.set("remTime",v);const[h,m]=v.split(":").map(Number);const d=new Date();d.setHours(h,m,0,0);if(d<new Date())d.setDate(d.getDate()+1);const e=new Date(d.getTime()+10*6e4);const f=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,"0")}${String(x.getDate()).padStart(2,"0")}T${String(x.getHours()).padStart(2,"0")}${String(x.getMinutes()).padStart(2,"0")}00`;return{s:f(d),e:f(e)}};
+  const url="https://fobanks.github.io/wordabide/?today",title="WordAbide: today's verse",det=`Time to meditate on today's verse. Open WordAbide: ${url}`;
+  $("#remG").onclick=()=>{const p=parts(),tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/London";(NATIVE?u=>WordAbideNative.openUrl(u):u=>window.open(u,"_blank","noopener"))(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(det)}&dates=${p.s}/${p.e}&ctz=${encodeURIComponent(tz)}&recur=${encodeURIComponent("RRULE:FREQ=DAILY")}`);closeSheet()};
+  $("#remI").onclick=()=>{const p=parts(),ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//WordAbide//EN","BEGIN:VEVENT",`UID:wordabide-daily-${Date.now()}@fobanks.github.io`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,"").slice(0,15)}Z`,`DTSTART:${p.s}`,`DTEND:${p.e}`,"RRULE:FREQ=DAILY",`SUMMARY:${title}`,`DESCRIPTION:${det}`,`URL:${url}`,"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Today's verse","TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+    if(NATIVE){let u="";try{u=WordAbideNative.saveFile("WordAbide daily reminder.ics","text/calendar",ics)}catch(e){}if(u){WordAbideNative.openFile(u,"text/calendar");closeSheet()}else toast("Couldn't create the reminder file");return}
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download="WordAbide daily reminder.ics";document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),2000);closeSheet();toast("Open the downloaded file to add it to your calendar")}}
+
+/* ---------- welcome and privacy ---------- */
+let installEvt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
+const isInstalled=()=>NATIVE||matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+function welcome(){
+  sheet(`<h2>Welcome to WordAbide</h2><p>A quiet place to read and listen to Scripture, one verse at a time, on repeat. Three quick steps:</p>
+  <ol class="steps"><li><b>Install it.</b> ${isInstalled()?"Done: WordAbide is on your home screen.":`Put WordAbide on your home screen so it opens like an app and works offline. ${installEvt?'<br><button class="pri" id="wInst">Install WordAbide</button>':/iphone|ipad/i.test(navigator.userAgent)?"In Safari, tap the Share button, then <b>Add to Home Screen</b>.":"In Chrome, tap the ⋮ menu, then <b>Install app</b> or <b>Add to Home screen</b>."}`}</li>
+  ${!NATIVE&&/android/i.test(navigator.userAgent)?'<li><b>Optional: get the Android app.</b> With it, phone voices keep reading when you leave the app or turn the screen off. <a href="app/">Get the Android app</a></li>':""}
+  <li><b>Choose a voice.</b> Phone voices work straight away. Pick one and its speed in <b>Playback settings</b>.<br><button id="wOpt">Open Playback settings</button></li>
+  <li><b>Get natural voices (recommended).</b> They sound far more human, and verses you've heard replay instantly, even offline. One-time download of about 115 MB; use Wi-Fi if you can.<br><button id="wAI">${AI.ready||AI.have?"Natural voices are ready":"Download natural voices"}</button></li></ol>
+  <p style="font-size:15px"><a href="manual.html">Read the full user manual</a></p>
+  <p class="muted" style="font-size:14px">Everything you save stays on this phone. <a href="#" id="wPriv">How WordAbide handles your data</a></p>
+  <div class="row"><button class="pri" data-close>Start</button></div>`);
+  store.set("welcomed",true);
+  const ib=$("#wInst");if(ib)ib.onclick=async()=>{installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;welcome()};
+  $("#wOpt").onclick=()=>{closeSheet();$("#optBox").open=true;$("#optBox").scrollIntoView({block:"start"})};
+  $("#wAI").onclick=()=>{if(AI.ready||AI.have){closeSheet();return}opt.eng="ai";store.set("opt",opt);$("#oEng").value="ai";engUI();ensureCtx();loadAI();closeSheet();$("#optBox").open=true;toast("Downloading natural voices. You can keep using the app.")};
+  $("#wPriv").onclick=e=>{e.preventDefault();privacy()};
+}
+function privacy(){sheet(`<h2>Your privacy</h2>
+  <h3>Stays on your phone</h3><p>Your playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys you add. There are no adverts or tracking by WordAbide, and none of this is sent anywhere unless you sign in to an account or share a backup yourself.</p>
+  <h3>If you sign in (optional)</h3><p>Your saved things and settings are encrypted on your phone with a key made from your password, then stored on WordAbide's server on Cloudflare so they can sync to your other devices. Your password and recovery code never leave your phone, and no one else can read what's stored, including WordAbide's owner. The server keeps your username, the encrypted copy, and when it was last changed. Deleting your account (Saved › Account) removes all of it immediately.</p>
+  <h3>Goes online</h3><ul>
+  <li><b>The app itself</b> loads from GitHub Pages, and its fonts from Google Fonts.</li>
+  <li><b>The Message, Amplified and NKJV</b> are fetched from API.Bible, through WordAbide's own small server on Cloudflare when you haven't added a key. Only the chapter being opened is sent. Cloudflare keeps basic request records (such as time and internet address) for a short while, which only WordAbide's owner can see.</li>
+  <li><b>API.Bible usage counts:</b> the publishers of those translations require an anonymous count of verses viewed, sent to API.Bible.</li>
+  <li><b>Natural voices and meaning search</b> are downloaded once, then run entirely on your phone. What you search for or listen to isn't sent anywhere.</li>
+  <li><b>Phone voices</b> are made by your phone. Some phone voices marked “online” use Google's or Samsung's servers.</li>
+  <li><b>Google HD voices</b> (only if you add your own Google key) send the KJV verses being read to Google.</li></ul>
+  <p class="muted" style="font-size:14px">Questions? Ask whoever shared WordAbide with you.</p><div class="row"><button class="pri" data-close>Close</button></div>`)}
+
+/* ---------- Bible study: Strong's concordance (KJV with Strong's numbers, eBible.org; Strong's dictionaries, Open Scriptures) ---------- */
+const ST={kjvs:null,dict:null,idx:null,eng:null,loading:null,on:store.get("wordStudy",false),recent:store.get("stRecent",[]),view:null};
+function stLoad(){if(ST.dict&&ST.kjvs)return Promise.resolve();if(ST.loading)return ST.loading;
+  ST.loading=Promise.all([getJSON("kjvs"),getJSON("strongs")]).then(([a,d])=>{ST.kjvs=a;ST.dict=d});ST.loading.catch(()=>{ST.loading=null});return ST.loading}
+const stKey=(b,n)=>(b<39?"H":"G")+n;
+const TAG=/([^\s{}]+)\{(\d+)\}/g;
+// Every place each Strong's number is used, and which English words translate it.
+function stIndex(){if(ST.idx)return;const idx={},forms={},eng={};
+  ST.kjvs.forEach((bk,b)=>bk.forEach((ch,c)=>ch.forEach((t,v)=>{let m;TAG.lastIndex=0;const seen=new Set();
+    while((m=TAG.exec(t))){const k=stKey(b,m[2]),w=m[1].toLowerCase().replace(/[^a-z’'-]/g,"").replace(/[’']s$/,"");
+      if(!seen.has(k)){seen.add(k);(idx[k]=idx[k]||[]).push(`${b}.${c+1}.${v+1}`)}
+      if(w){const f=forms[k]=forms[k]||{};f[w]=(f[w]||0)+1;const g=eng[w]=eng[w]||{};g[k]=(g[k]||0)+1}}})));
+  ST.idx=idx;ST.forms=forms;ST.eng=eng}
+function stTop(k,n=6){const f=ST.forms[k]||{};return Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,n)}
+const stLinks=s=>esc(s).replace(/\b([GH])0*(\d+)\b/g,(m,l,n)=>ST.dict[l+n]?`<button type="button" class="sk" data-sk="${l+n}">${l+n}</button>`:m);
+function stEntryHTML(k){const e=ST.dict[k];if(!e)return`<p>No entry for ${esc(k)}.</p>`;const[lem,tr,pr,def,kd,der]=e;stIndex();const n=(ST.idx[k]||[]).length;
+  return`<div class="stE"><div class="stK">${esc(k)} · ${k[0]==="H"?"Hebrew":"Greek"}</div><div class="orig" lang="${k[0]==="H"?"he":"el"}" dir="auto">${esc(lem)}</div><div class="muted">${esc(tr)}${pr?" · say it: "+esc(pr):""}</div>
+  ${def?`<p><b>Meaning:</b> ${stLinks(def)}</p>`:""}${kd?`<p><b>The KJV translates it:</b> ${esc(kd)}</p>`:""}${der?`<p class="muted" style="font-size:15px"><b>Origin:</b> ${stLinks(der)}</p>`:""}
+  <p><b>Used in ${n} verse${n===1?"":"s"}</b>${n?", most often as "+stTop(k).map(([w,c])=>`“${esc(w)}” (${c})`).join(", "):""}.</p></div>`}
+function stRemember(k){ST.recent=[k,...ST.recent.filter(x=>x!==k)].slice(0,12);store.set("stRecent",ST.recent)}
+async function stCard(k){sheet(`<p class="muted">Loading Strong's…</p>`);try{await stLoad()}catch(e){sheet(`<p>Couldn't load the Strong's data. Check the connection and try again.</p><div class="row"><button data-close>Close</button></div>`);return}
+  stRemember(k);sheet(stEntryHTML(k)+`<div class="row"><button class="pri" id="stAll">Show every verse</button><button id="stNote">Write a study note</button><button data-close>Close</button></div>`);
+  $("#stAll").onclick=()=>{closeSheet();tab("study");stShow(k)};$("#stNote").onclick=()=>stNote(k)}
+function stNote(k){const e=ST.dict[k]||[];closeSheet();editJournal(null,`Word study: ${k} ${e[0]||""} (${e[1]||""})`)}
+// Mark the words that translate this Strong's number in a KJV verse.
+function stMark(ref,k){const[b,c,v]=P(ref),t=ST.kjvs[b][c-1][v-1],n=k.slice(1);let out="",last=0,m;TAG.lastIndex=0;
+  while((m=TAG.exec(t))){out+=esc(t.slice(last,m.index));out+=stKey(b,m[2])===k&&m[2]===n?`<mark>${esc(m[1])}</mark>`:esc(m[1]);last=m.index+m[0].length}
+  return out+esc(t.slice(last))}
+async function stShow(k,more){const el=$("#stBody");el.innerHTML=`<p class="muted">Loading Strong's…</p>`;try{await stLoad()}catch(e){el.innerHTML=`<div class="empty muted">Couldn't load the Strong's data. Check the connection and try again.</div>`;return}
+  stIndex();if(!ST.dict[k]){el.innerHTML=`<div class="empty muted">There's no Strong's entry ${esc(k)}. Hebrew numbers run H1 to H8674 and Greek G1 to G5624.</div>`;return}
+  stRemember(k);ST.view=k;$("#stIn").value=k;const refs=ST.idx[k]||[],lim=more||60;
+  el.innerHTML=stEntryHTML(k)+`<div class="row"><button class="pri" id="stPlay">Play all ${refs.length}</button><button id="stSave">Save as playlist</button><button id="stNote2">Write a study note</button></div><p class="muted" style="font-size:14px">Verses are shown in the KJV, with the word that translates ${esc(k)} highlighted.</p><ul class="res">${refs.slice(0,lim).map(r=>`<li><div class="r">${esc(label(r))}</div><div class="t scrip">${stMark(r,k)}</div><div class="acts"><button data-a="play" data-r="${r}">Play</button><button data-a="add" data-r="${r}">Add to playlist</button><button data-a="read" data-r="${r}">Open chapter</button></div></li>`).join("")}</ul>`+(refs.length>lim?`<div class="row"><button id="stMore">Show more (${refs.length-lim} left)</button></div>`:"");
+  $("#stPlay").onclick=()=>setQueue(refs,true,"story");$("#stSave").onclick=()=>pickList(refs);$("#stNote2").onclick=()=>stNote(k);
+  const mb=$("#stMore");if(mb)mb.onclick=()=>stShow(k,lim+100);window.scrollTo({top:$("#p-study").offsetTop-60})}
+async function stSearch(q){q=q.trim();const el=$("#stBody");if(!q){stHome();return}
+  const num=q.replace(/\s+/g,"").match(/^([GgHh])0*(\d{1,4})$/);if(num){stShow(num[1].toUpperCase()+num[2]);return}
+  el.innerHTML=`<p class="muted">Loading Strong's…</p>`;try{await stLoad()}catch(e){el.innerHTML=`<div class="empty muted">Couldn't load the Strong's data. Check the connection and try again.</div>`;return}
+  stIndex();const w=q.toLowerCase().split(/\s+/)[0].replace(/[^a-z’'-]/g,"");const cands=[w,w.replace(/s$/,""),w.replace(/es$/,""),w.replace(/eth$/,""),w.replace(/ed$/,""),w.replace(/ing$/,""),w+"s"];
+  const tot={};for(const x of new Set(cands))for(const[k,c]of Object.entries(ST.eng[x]||{}))tot[k]=(tot[k]||0)+c;
+  const L=Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,30);
+  if(!L.length){el.innerHTML=`<div class="empty muted">The KJV doesn't use “${esc(w)}”. Try another word, such as an older form (e.g. “charity” for love), or a Strong's number like G26.</div>`;return}
+  el.innerHTML=`<h2>“${esc(w)}” in the original languages</h2><p class="muted" style="font-size:14px">The KJV's “${esc(w)}” translates these Hebrew and Greek words. Tap one to study it and see every verse that uses it.</p><ul class="res">${L.map(([k,c])=>{const e=ST.dict[k]||["","","","","",""];return`<li><div class="r">${esc(k)} · <span class="orig" style="font-size:20px" dir="auto">${esc(e[0])}</span> · ${esc(e[1])}</div><div class="t">${esc((e[3]||e[4]||"").slice(0,160))}</div><div class="acts"><button data-sv2="${k}">Study ${esc(k)} · “${esc(w)}” ${c}×</button></div></li>`}).join("")}</ul>`;
+  el.querySelectorAll("[data-sv2]").forEach(b=>b.onclick=()=>stShow(b.dataset.sv2))}
+function stHome(){ST.view=null;const ex=["grace","love","faith","peace","mercy","hope","G26","H2617","H7965"];
+  $("#stBody").innerHTML=`<h2>Bible study with Strong's</h2><p>Look up any word to see the Hebrew or Greek behind it in the KJV, what it means, and <b>every verse</b> where the same original word is used.</p><ul><li>Type an English word, such as <i>grace</i>, or a Strong's number, such as <i>G26</i>.</li><li>In the <b>Read</b> tab, turn on <b>Word study</b>, then tap any word in a KJV chapter.</li><li>Or choose a verse and tap <b>Study</b> to see every word in it.</li></ul><div class="chips">${ex.map(x=>`<button data-stq="${x}">${x}</button>`).join("")}</div>`+(ST.recent.length?`<h2>Recently studied</h2><div class="chips">${ST.recent.map(k=>`<button data-stq="${esc(k)}">${esc(k)}</button>`).join("")}</div>`:"")+`<p class="muted" style="font-size:13px;margin-top:18px">Strong's numbers: King James Version with Strong's numbers, public domain (eBible.org). Dictionaries: James Strong, Exhaustive Concordance (1890), digital edition by Open Scriptures (CC BY-SA).</p>`;
+  $("#stBody").querySelectorAll("[data-stq]").forEach(b=>b.onclick=()=>{$("#stIn").value=b.dataset.stq;stSearch(b.dataset.stq)})}
+// Every word of one verse, with its Strong's number.
+async function stVerse(ref){sheet(`<p class="muted">Loading Strong's…</p>`);try{await stLoad()}catch(e){sheet(`<p>Couldn't load the Strong's data.</p><div class="row"><button data-close>Close</button></div>`);return}
+  const[b,c,v]=P(ref.split("-")[0]),t=ST.kjvs[b][c-1][v-1];const items=[];let m;TAG.lastIndex=0;while((m=TAG.exec(t)))items.push([m[1].replace(/^[^A-Za-z]+/,""),stKey(b,m[2])]);
+  sheet(`<h2>Word study: ${esc(label(`${b}.${c}.${v}`))}</h2><p class="scrip" style="font-size:18px">${esc(t.replace(/\{\d+\}/g,""))}</p><ul class="res">${items.map(([w,k])=>{const e=ST.dict[k]||[];return`<li><div class="r">${esc(w)} → ${esc(k)} · <span class="orig" style="font-size:19px" dir="auto">${esc(e[0]||"")}</span> ${esc(e[1]||"")}</div><div class="t" style="font-size:15px">${esc((e[3]||"").slice(0,120))}</div><div class="acts"><button data-sk="${k}">Study ${esc(k)}</button></div></li>`}).join("")}</ul><div class="row"><button data-close>Close</button></div>`)}
+// Word study in the Read tab: KJV words become tappable.
+function stVerseHTML(b,c,v,t){if(!(ST.on&&ver==="kjv"&&ST.kjvs))return esc(t);const s=ST.kjvs[b]&&ST.kjvs[b][c-1]&&ST.kjvs[b][c-1][v-1];if(!s)return esc(t);
+  let out="",last=0,m;TAG.lastIndex=0;while((m=TAG.exec(s))){out+=esc(s.slice(last,m.index));const pre=m[1].match(/^[^A-Za-z]*/)[0];out+=esc(pre)+`<span class="sw" data-sk="${stKey(b,m[2])}">${esc(m[1].slice(pre.length))}</span>`;last=m.index+m[0].length}
+  return out+esc(s.slice(last))}
+function wsUI(){const b=$("#wsBtn");if(!b)return;b.setAttribute("aria-pressed",ST.on);b.textContent=ST.on?"Word study: on":"Word study";$("#readHint").textContent=ST.on&&ver==="kjv"?"Tap a word to study it in the Hebrew or Greek. Tap a verse number to choose the verse.":"Tap a verse to choose it. Tap a second verse to choose everything between."}
+$("#wsBtn").onclick=async()=>{if(!ST.on&&ver!=="kjv"){toast("Word study uses the KJV. Switch the translation to KJV first.");return}
+  ST.on=!ST.on;store.set("wordStudy",ST.on);if(ST.on&&!ST.kjvs){toast("Loading Strong's (about 2.5 MB, once)…");try{await stLoad()}catch(e){ST.on=false;store.set("wordStudy",false);toast("Couldn't load Strong's. Check the connection.")}}wsUI();showChapter(cur[0],cur[1])};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-sk]");if(!b)return;e.preventDefault();e.stopPropagation();stCard(b.dataset.sk)},true);
+$("#stForm").onsubmit=e=>{e.preventDefault();stSearch($("#stIn").value)};
+$("#selStudy").onclick=()=>{if(ver!=="kjv"){toast("Word study uses the KJV. Switch the translation to KJV first.");return}stVerse(selRef())};
+
+/* ---------- Optional account: sync across devices (end-to-end encrypted) ---------- */
+// The password never leaves the phone. It's turned into two keys: one proves who you are to the server,
+// the other (which stays here) unlocks your data. Everything is encrypted on the phone before upload.
+const SYNC_URL="https://wordabide-sync.fobanks.workers.dev";
+const LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const SY={url:(LOCALDEV&&store.get("syUrlTest",""))||SYNC_URL,user:store.get("syUser",""),token:store.get("syToken",""),dek:null,ver:store.get("syVer",0),base:store.get("syBase",null),busy:false,again:false,t:0,last:store.get("syLast",0),err:"",applying:false};
+const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv"];
+const SY_KEYS=new Set(["lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
+const ENC=new TextEncoder();
+const hexOf=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");
+function b64(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const syNorm=n=>String(n||"").trim().toLowerCase();
+async function syDerive(secret,name,iter){const k=await crypto.subtle.importKey("raw",ENC.encode(String(secret).normalize("NFKC")),"PBKDF2",false,["deriveBits"]);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:ENC.encode("wordabide:v1:"+name),iterations:iter},k,512));
+  return{auth:hexOf(bits.slice(0,32)),key:await crypto.subtle.importKey("raw",bits.slice(32),"AES-GCM",false,["encrypt","decrypt"])}}
+const PW_ITER=600000,RC_ITER=100000;
+async function syWrap(key,raw){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,raw));const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return b64(o)}
+async function syUnwrap(key,s){const u=unb64(s);return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12)},key,u.slice(12)))}
+const syKey=raw=>crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"]);
+async function syZip(u,way){if(typeof CompressionStream==="undefined")return null;const s=new Blob([u]).stream().pipeThrough(way?new CompressionStream("gzip"):new DecompressionStream("gzip"));return new Uint8Array(await new Response(s).arrayBuffer())}
+async function sySeal(map){const raw=ENC.encode(JSON.stringify(map)),z=await syZip(raw,true),body=new Uint8Array(1+(z||raw).length);body[0]=z?1:0;body.set(z||raw,1);return syWrap(await syKey(SY.dek),body)}
+async function syOpen(s){const u=await syUnwrap(await syKey(SY.dek),s),raw=u[0]===1?await syZip(u.slice(1),false):u.slice(1);return JSON.parse(new TextDecoder().decode(raw))}
+function syCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint8Array(25));let s="";r.forEach((x,i)=>{s+=A[x&31];if(i%5===4&&i<24)s+="-"});return s}
+const syCodeNorm=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/(.{5})(?=.)/g,"$1-");
+async function syCall(path,body){if(!SY.url)throw new Error("Accounts aren't available yet");let r;
+  try{r=await fetch(SY.url+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){const x=new Error("No connection. Try again when you're online.");x.offline=true;throw x}
+  const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||("Something went wrong ("+r.status+")"));e.status=r.status;throw e}return j}
+// Your saved things as a flat list of items, so two devices' changes can be combined item by item.
+function syFlat(){const m={};
+  lists.forEach(l=>{m["l:"+l.name]=JSON.stringify(l.refs)});m.lo=JSON.stringify(lists.map(l=>l.name));
+  for(const k in marks.hl)m["hl:"+k]=marks.hl[k];for(const k in marks.bm)m["bm:"+k]=JSON.stringify(marks.bm[k]);for(const k in marks.nt)m["nt:"+k]=JSON.stringify(marks.nt[k]);
+  journal.forEach(j=>{m["j:"+j.id]=JSON.stringify(j)});hist.forEach(h=>{m["h:"+h.t+"|"+h.ref]=JSON.stringify(h)});
+  for(const k of SY_OPT)if(opt[k]!==undefined)m["o:"+k]=JSON.stringify(opt[k]);
+  m.histOff=JSON.stringify(store.get("histOff",false));m.stRecent=JSON.stringify(ST.recent);m.remTime=JSON.stringify(store.get("remTime","07:00"));
+  if(queue.length)m.pos=JSON.stringify({q:queue,p:pos});return m}
+// Combines this device's changes and the account's, using the last synced copy to tell additions from deletions.
+function syMerge(base,loc,rem){const first=!Object.keys(base).length,out={};for(const k of new Set([...Object.keys(base),...Object.keys(loc),...Object.keys(rem)])){const b=base[k],l=loc[k],r=rem[k];
+  // On a device's first sync, the account's settings and reading place win; saved items from both are kept.
+  const pref=first&&(k.startsWith("o:")||k==="pos")&&r!==undefined?r:(l!==undefined?l:r);
+  const v=l===r?l:l===b?r:r===b?l:pref;if(v!==undefined)out[k]=v}return out}
+const syEq=(a,b)=>{const ka=Object.keys(a),kb=Object.keys(b);return ka.length===kb.length&&ka.every(k=>a[k]===b[k])};
+function syApply(m){SY.applying=true;try{
+  const order=JSON.parse(m.lo||"[]"),names=Object.keys(m).filter(k=>k.startsWith("l:")).map(k=>k.slice(2));
+  lists=[...order.filter(n=>m["l:"+n]!==undefined),...names.filter(n=>!order.includes(n))].map(n=>({name:n,refs:JSON.parse(m["l:"+n])}));
+  marks={hl:{},bm:{},nt:{}};journal=[];hist=[];
+  for(const k in m){const v=m[k];if(k.startsWith("hl:"))marks.hl[k.slice(3)]=v;else if(k.startsWith("bm:"))marks.bm[k.slice(3)]=JSON.parse(v);else if(k.startsWith("nt:"))marks.nt[k.slice(3)]=JSON.parse(v);
+    else if(k.startsWith("j:"))journal.push(JSON.parse(v));else if(k.startsWith("h:"))hist.push(JSON.parse(v));else if(k.startsWith("o:")&&SY_OPT.includes(k.slice(2)))opt[k.slice(2)]=JSON.parse(v)}
+  journal.sort((a,b)=>b.t-a.t);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);
+  if(m.stRecent)ST.recent=JSON.parse(m.stRecent);
+  cleanData();
+  store.set("lists",lists);store.set("marks",marks);store.set("journal",journal);store.set("hist",hist);store.set("opt",opt);store.set("stRecent",ST.recent);
+  if(m.histOff)store.set("histOff",JSON.parse(m.histOff));if(m.remTime){const rt=JSON.parse(m.remTime);if(typeof rt==="string"&&/^\d{2}:\d{2}$/.test(rt))store.set("remTime",rt)}
+  if(m.pos&&!playing){const p=JSON.parse(m.pos);p.q=(Array.isArray(p.q)?p.q:[]).filter(okRef);p.p=Math.max(0,cNum(p.p)|0);if(JSON.stringify(p.q)!==JSON.stringify(queue)||p.p!==pos){queue=p.q;store.set("queue",queue);buildFlat();pos=Math.min(p.p,Math.max(0,flat.length-1));store.set("pos",pos);renderQueue();showNow()}}
+  for(const k in om)if(opt[k]!==undefined&&$(om[k]))$(om[k]).value=opt[k];if(opt.rep&&$("#oRep"))$("#oRep").value=opt.rep;if(opt.by&&$("#oBy"))$("#oBy").value=opt.by;
+  if(!$("#p-lists").hidden)renderLists();showChapter(cur[0],cur[1]);renderToday();
+}finally{SY.applying=false}}
+function syStatus(){if(savedView==="acct"&&!$("#p-lists").hidden&&!$("#syForm"))renderLists()}
+async function sySync(){if(!SY.token||!SY.dek)return;if(SY.busy){SY.again=true;return}if(!navigator.onLine){SY.err="offline";return}
+  SY.busy=true;
+  try{for(let tries=0;tries<4;tries++){
+    const base=SY.base||{},loc=syFlat(),pr=await syCall("/pull",{token:SY.token,since:SY.ver});
+    let merged=loc,server=base;
+    if(pr.blob){server=await syOpen(pr.blob);merged=syMerge(base,loc,server);if(!syEq(merged,loc))syApply(merged)}
+    else if(pr.ver<SY.ver)server={};
+    if(syEq(merged,server)&&(pr.ver>0||!Object.keys(merged).length)){SY.ver=pr.ver;SY.base=merged;break}
+    try{const ps=await syCall("/push",{token:SY.token,base:pr.ver,blob:await sySeal(merged)});SY.ver=ps.ver;SY.base=merged;break}
+    catch(e){if(e.status===409)continue;throw e}}
+    SY.last=Date.now();SY.err="";store.set("syVer",SY.ver);store.set("syBase",SY.base);store.set("syLast",SY.last)}
+  catch(e){SY.err=e.offline?"offline":e.message;if(e.status===401){syForget();toast("Please sign in again to keep syncing")}}
+  finally{SY.busy=false;syStatus();if(SY.again){SY.again=false;syLater(1500)}}}
+function syLater(ms=4000){if(!SY.token)return;clearTimeout(SY.t);SY.t=setTimeout(sySync,ms)}
+{const set0=store.set;store.set=(k,v)=>{set0(k,v);if(SY_KEYS.has(k)&&!SY.applying)syLater()}}
+async function syStart(name,token,dek){SY.user=name;SY.token=token;SY.dek=dek;store.set("syUser",name);store.set("syToken",token);store.set("syDek",b64(dek))}
+function syForget(){SY.token="";SY.dek=null;SY.base=null;SY.ver=0;["syToken","syDek","syBase","syVer","syLast"].forEach(k=>{try{localStorage.removeItem("abide."+k)}catch(e){}})}
+async function syRestore(){const d=store.get("syDek","");if(SY.token&&d){try{SY.dek=unb64(d)}catch(e){syForget()}}}
+const agoTxt=t=>{if(!t)return"not yet";const s=(Date.now()-t)/1000;return s<60?"just now":s<3600?Math.round(s/60)+" min ago":s<86400?Math.round(s/3600)+" h ago":new Date(t).toLocaleDateString("en-GB")};
+function syRender(el){
+  if(!SY.url){el.innerHTML=`<h2>Account</h2><div class="empty muted">Accounts are being set up. WordAbide works fully without one.</div>`;return}
+  if(SY.token&&SY.dek){el.innerHTML=`<h2>Your account</h2><p>Signed in as <b>${esc(SY.user)}</b>. Your playlists, history, bookmarks, highlights, notes, journal, settings and place in the reading sync automatically to every device you sign in on.</p>
+    <p class="muted" style="font-size:15px">Last synced: ${SY.busy?"syncing now…":agoTxt(SY.last)}${SY.err&&!SY.busy?` · ${SY.err==="offline"?"offline, will sync when you're back online":esc(SY.err)}`:""}</p>
+    <div class="row"><button class="pri" id="syNow">Sync now</button><button id="syPw">Change password</button><button id="syRc">New recovery code</button></div>
+    <div class="row"><button id="syOut">Sign out</button><button id="syDel">Delete account</button></div>
+    <p class="muted" style="font-size:13px">Everything is encrypted on your phone with your password before it's uploaded, so no one else can read it, including whoever runs WordAbide.</p>`;
+    $("#syNow").onclick=()=>{SY.err="";sySync();renderLists()};$("#syPw").onclick=syChangePw;$("#syRc").onclick=syNewCode;$("#syOut").onclick=sySignOut;$("#syDel").onclick=syDelete;return}
+  const mode=SY.mode||"in";
+  el.innerHTML=`<h2>Account (optional)</h2><p>Sign in to keep your playlists, history, bookmarks, highlights, notes, journal and settings on all your devices. WordAbide works fully without an account.</p>
+  <div class="chips seg">${[["in","Sign in"],["up","Create account"],["rc","Forgot password"]].map(([k,n])=>`<button data-sym="${k}" aria-pressed="${mode===k}">${n}</button>`).join("")}</div>
+  <form id="syForm" class="stack" autocomplete="on">
+   <label>Username or email<input id="syName" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(SY.user)}" required></label>
+   ${mode==="rc"?`<label>Recovery code<input id="syCode" autocomplete="off" autocapitalize="characters" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" required></label>`:""}
+   <label>${mode==="rc"?"New password":"Password"}<input id="syPw1" type="password" name="password" autocomplete="${mode==="in"?"current-password":"new-password"}" required minlength="${mode==="in"?1:8}"></label>
+   ${mode!=="in"?`<label>Type the password again<input id="syPw2" type="password" autocomplete="new-password" required></label>`:""}
+   <button class="pri" id="syGo">${mode==="in"?"Sign in":mode==="up"?"Create account":"Reset password"}</button>
+   <p id="syMsg" class="muted" style="font-size:15px;margin:0"></p>
+  </form>
+  <p class="muted" style="font-size:13px">${mode==="up"?"Use any username, or your email address (it's only used as your username; WordAbide never sends emails). You'll get a recovery code to keep safe: it's the only way back in if you forget your password. ":""}Your password never leaves this phone, and everything is encrypted before upload.</p>`;
+  el.querySelectorAll("[data-sym]").forEach(b=>b.onclick=()=>{SY.mode=b.dataset.sym;renderLists()});
+  $("#syForm").onsubmit=async e=>{e.preventDefault();const msg=$("#syMsg"),go=$("#syGo");const name=syNorm($("#syName").value),pw=$("#syPw1").value;
+    if(!/^[a-z0-9._@+-]{3,64}$/.test(name)){msg.textContent="Usernames are 3 to 64 letters or numbers (and . _ - @ +), with no spaces.";return}
+    if(mode!=="in"){if(pw.length<8){msg.textContent="Use at least 8 characters for your password.";return}if(pw!==$("#syPw2").value){msg.textContent="The two passwords don't match.";return}}
+    go.disabled=true;msg.textContent=mode==="in"?"Signing in…":mode==="up"?"Creating your account…":"Checking your recovery code…";
+    try{if(mode==="in")await sySignIn(name,pw);else if(mode==="up")await sySignUp(name,pw);else await syRecover(name,$("#syCode").value,pw)}
+    catch(err){msg.textContent=err.message;go.disabled=false}};
+}
+async function sySignUp(name,pw){const p=await syDerive(pw,name,PW_ITER),code=syCode(),r=await syDerive(syCodeNorm(code),name,RC_ITER),dek=crypto.getRandomValues(new Uint8Array(32));
+  const res=await syCall("/signup",{name,auth:p.auth,rec:r.auth,wrapPwd:await syWrap(p.key,dek),wrapRec:await syWrap(r.key,dek),kdf:"pbkdf2-sha256:"+PW_ITER});
+  await syStart(name,res.token,dek);SY.ver=0;SY.base={};renderLists();sySync();syShowCode(code,true)}
+async function sySignIn(name,pw){const p=await syDerive(pw,name,PW_ITER),res=await syCall("/login",{name,auth:p.auth});let dek;
+  try{dek=await syUnwrap(p.key,res.wrapPwd)}catch(e){throw new Error("Couldn't unlock this account's data")}
+  await syStart(name,res.token,dek);SY.ver=0;SY.base={};renderLists();toast("Signed in. Syncing your things…");await sySync();toast("Signed in as "+name)}
+async function syRecover(name,code,pw){const rc=syCodeNorm(code);if(rc.replace(/-/g,"").length!==25)throw new Error("Recovery codes have 25 letters and numbers, like XXXXX-XXXXX-XXXXX-XXXXX-XXXXX.");
+  const r=await syDerive(rc,name,RC_ITER),first=await syCall("/recover",{name,rec:r.auth});let dek;try{dek=await syUnwrap(r.key,first.wrapRec)}catch(e){throw new Error("Couldn't unlock this account's data")}
+  const p=await syDerive(pw,name,PW_ITER),res=await syCall("/recover",{name,rec:r.auth,newAuth:p.auth,wrapPwd:await syWrap(p.key,dek)});
+  await syStart(name,res.token,dek);SY.ver=0;SY.base={};renderLists();await sySync();toast("Password changed and signed in")}
+function syShowCode(code,isNew){sheet(`<h2>${isNew?"Your account is ready":"Your new recovery code"}</h2><p><b>Save this recovery code.</b> It's the only way back into your account if you forget your password; WordAbide can't reset it for you.</p>
+  <p style="font:700 22px/1.4 ui-monospace,Menlo,monospace;letter-spacing:1px;background:var(--pan);padding:12px;border-radius:12px;text-align:center;word-break:break-all">${esc(code)}</p>
+  <div class="row"><button id="rcCopy">Copy</button><button id="rcSave">Save as a file</button></div>
+  <label style="display:flex;gap:10px;align-items:center;font-size:16px;margin:10px 0"><input type="checkbox" id="rcOk" style="width:22px;height:22px;min-height:0"> I've saved my recovery code somewhere safe</label>
+  <div class="row"><button class="pri" id="rcDone" disabled>Done</button></div>`);
+  $("#rcOk").onchange=e=>$("#rcDone").disabled=!e.target.checked;$("#rcDone").onclick=closeSheet;
+  $("#rcCopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Copied")}catch(e){toast("Couldn't copy; please write it down")}};
+  $("#rcSave").onclick=()=>{const txt=`WordAbide recovery code\nUsername: ${SY.user}\nRecovery code: ${code}\n\nKeep this safe. It lets you set a new password if you forget yours.\n`,name=`WordAbide recovery code ${SY.user}.txt`;
+    if(NATIVE){const u=WordAbideNative.saveFile(name,"text/plain",txt);toast(u?"Saved to your Downloads folder":"Couldn't save the file");return}
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1500);toast("Saved to your Downloads")}}
+function syAsk(title,body,btn,fields,go){sheet(`<h2>${title}</h2>${body}<form id="saF" class="stack">${fields}<button class="pri">${btn}</button><p id="saM" class="muted" style="margin:0"></p></form><div class="row"><button data-close>Cancel</button></div>`);
+  $("#saF").onsubmit=async e=>{e.preventDefault();const m=$("#saM"),b=$("#saF button.pri");b.disabled=true;m.textContent="Working…";try{await go();}catch(err){m.textContent=err.message;b.disabled=false}}}
+function syChangePw(){syAsk("Change password","","Change password",`<label>Current password<input type="password" id="cp0" autocomplete="current-password" required></label><label>New password<input type="password" id="cp1" autocomplete="new-password" minlength="8" required></label><label>Type the new password again<input type="password" id="cp2" autocomplete="new-password" required></label>`,async()=>{
+  if($("#cp1").value!==$("#cp2").value)throw new Error("The new passwords don't match.");if($("#cp1").value.length<8)throw new Error("Use at least 8 characters.");
+  const o=await syDerive($("#cp0").value,SY.user,PW_ITER),n=await syDerive($("#cp1").value,SY.user,PW_ITER);
+  const r=await syCall("/password",{token:SY.token,auth:o.auth,newAuth:n.auth,wrapPwd:await syWrap(n.key,SY.dek)});SY.token=r.token;store.set("syToken",r.token);closeSheet();toast("Password changed. Other devices will ask you to sign in again.")})}
+function syNewCode(){syAsk("New recovery code","<p>This replaces your old recovery code, which will stop working.</p>","Make a new code",`<label>Your password<input type="password" id="nc0" autocomplete="current-password" required></label>`,async()=>{
+  const o=await syDerive($("#nc0").value,SY.user,PW_ITER),code=syCode(),r=await syDerive(syCodeNorm(code),SY.user,RC_ITER);
+  await syCall("/newcode",{token:SY.token,auth:o.auth,rec:r.auth,wrapRec:await syWrap(r.key,SY.dek)});syShowCode(code,false)})}
+function sySignOut(){sheet(`<h2>Sign out?</h2><p>Your things stay saved in your account. On this phone:</p><div class="row"><button class="pri" id="soKeep">Sign out, keep them on this phone</button><button id="soWipe">Sign out and remove them from this phone</button></div><div class="row"><button data-close>Cancel</button></div>`);
+  const out=async wipe=>{try{await syCall("/logout",{token:SY.token})}catch(e){}syForget();if(wipe){SY.applying=true;lists=[];marks={hl:{},bm:{},nt:{}};journal=[];hist=[];["lists","marks","journal","hist"].forEach(k=>store.set(k,k==="marks"?marks:[]));SY.applying=false}closeSheet();renderLists();showChapter(cur[0],cur[1]);toast("Signed out")};
+  $("#soKeep").onclick=()=>out(false);$("#soWipe").onclick=()=>out(true)}
+function syDelete(){syAsk("Delete your account?","<p>This permanently deletes your account and everything saved in it online. It can't be undone. The copy on this phone stays until you remove it.</p>","Delete my account",`<label>Your password<input type="password" id="da0" autocomplete="current-password" required></label>`,async()=>{
+  const o=await syDerive($("#da0").value,SY.user,PW_ITER);await syCall("/delete",{token:SY.token,auth:o.auth});syForget();SY.user="";store.set("syUser","");closeSheet();renderLists();toast("Account deleted")})}
+syRestore();
+if(LOCALDEV&&store.get("syUrlTest",""))window.__wa=c=>eval(c); // local testing only, never on the live site
+document.addEventListener("visibilitychange",()=>{if(SY.token)sySync()});
+setInterval(()=>{if(SY.token&&document.visibilityState==="visible")sySync()},120000);
+window.addEventListener("online",()=>{if(SY.token)sySync()});
+
+/* ---------- data hygiene: everything restored from a backup, synced, or already stored is checked before use ---------- */
+const REF_RE=/^\d{1,2}\.\d{1,3}\.\d{1,3}(-\d{1,2}\.\d{1,3}\.\d{1,3})?$/;
+const okRef=r=>typeof r==="string"&&REF_RE.test(r)&&r.split("-").every(x=>{const[b,c,v]=P(x);return b<66&&c>0&&v>0});
+const cStr=(s,n)=>typeof s==="string"?s.slice(0,n):"",cNum=t=>Number.isFinite(+t)?+t:0;
+const cObj=o=>o&&typeof o==="object"&&!Array.isArray(o)?o:{};
+function cleanData(){
+  lists=(Array.isArray(lists)?lists:[]).filter(l=>l&&typeof l==="object").map(l=>({name:cStr(l.name,120)||"Playlist",refs:(Array.isArray(l.refs)?l.refs:[]).filter(okRef).slice(0,5000)}));
+  const m=cObj(marks),hl={},bm={},nt={};
+  for(const k of Object.keys(cObj(m.hl)))if(okRef(k)&&Object.hasOwn(HLC,m.hl[k]))hl[k]=m.hl[k];
+  for(const k of Object.keys(cObj(m.bm)))if(okRef(k))bm[k]={t:cNum(cObj(m.bm[k]).t)};
+  for(const k of Object.keys(cObj(m.nt))){const v=cObj(m.nt[k]);if(okRef(k)&&typeof v.x==="string")nt[k]={x:cStr(v.x,20000),t:cNum(v.t)}}
+  marks={hl,bm,nt};
+  const seen=new Set();journal=(Array.isArray(journal)?journal:[]).filter(j=>j&&typeof j==="object"&&typeof j.id==="string"&&/^[\w-]{1,40}$/.test(j.id)&&!seen.has(j.id)&&seen.add(j.id)).map(j=>({id:j.id,t:cNum(j.t),about:cStr(j.about,200),x:cStr(j.x,50000)}));
+  hist=(Array.isArray(hist)?hist:[]).filter(x=>x&&okRef(x.ref)).map(x=>({ref:x.ref,t:cNum(x.t),v:cStr(x.v,12)})).slice(0,500);
+  queue=(Array.isArray(queue)?queue:[]).filter(okRef);
+  ST.recent=(Array.isArray(ST.recent)?ST.recent:[]).filter(k=>typeof k==="string"&&/^[HG]\d{1,4}$/.test(k)).slice(0,12);
+  for(const k of Object.keys(opt))if(!["string","number","boolean"].includes(typeof opt[k]))delete opt[k];
+  const rt=store.get("remTime","07:00");if(typeof rt!=="string"||!/^\d{2}:\d{2}$/.test(rt))set0Store("remTime","07:00");
+}
+function set0Store(k,v){try{localStorage.setItem("abide."+k,JSON.stringify(v))}catch(e){}}
+/* ---------- tabs & boot ---------- */
+function tab(t){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));["read","topics","search","lists","study"].forEach(x=>$("#p-"+x).hidden=x!==t);store.set("tab",t);if(t==="study"&&!$("#stBody").innerHTML)stHome()}
+document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
+async function loadVersion(v){
+  stop();
+  if(isApi(v)&&!apiKey&&!PROXY){toast("Add your API.Bible key in Playback settings to use "+APIV[v].name);$("#ver").value=ver;$("#optBox").open=true;$("#apiKeyIn").focus();if(B)return;v="kjv"}
+  try{if(isApi(v)){const base=await getJSON("kjv","King James Version");B=base.map(bk=>bk.map(ch=>ch.map(()=>"")))}else B=await getJSON(v,{kjv:"King James Version"}[v]||"Bible")}
+  catch(e){$("#verses").innerHTML=`<p>Couldn't load the text. Check your connection and reload.</p>`;return}
+  ver=v;store.set("ver",v);$("#ver").value=v;document.body.classList.toggle("lic",isApi(v));$("#apiLine").style.display=isApi(v)?"":"none";
+  if(isApi(v)){apiCopyright(v);try{await ensureRefs(queue)}catch(e){apiErr(e)}}
+  buildFlat();pos=Math.min(store.get("pos",0),Math.max(flat.length-1,0));renderQueue();showNow();
+  showChapter(cur[0],cur[1]);renderLists();
+  if($("#sIn").value&&$("#sBody .res"))$("#sForm").requestSubmit();
+}
+$("#ver").onchange=e=>loadVersion(e.target.value);
+try{if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").then(r=>{APPREG=r})}catch(e){}
+// Phones keep the app open in the background, so check for a newer version whenever it's brought back.
+async function checkUpdate(manual){try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.json()).v;if(!v||v===APP_VER){if(manual)toast(`You have the latest version (${APP_VER}, ${APP_DATE})`);return}
+  try{await APPREG&&APPREG.update()}catch(e){}
+  if(playing){if(!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:50;background:#6e1d5a;color:#fff;padding:12px 14px;border-radius:12px;display:flex;gap:10px;align-items:center;justify-content:space-between";d.innerHTML='<span>A new version of WordAbide is ready.</span><button type="button" style="background:#fff;color:#6e1d5a;border:0;border-radius:8px;padding:8px 12px">Update</button>';d.querySelector("button").onclick=()=>location.reload();document.body.appendChild(d)}}
+  else location.reload()}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden"){
+    if(!playing||opt.eng!=="phone"||NATIVE)return;
+    if(AI.have||AI.ready){BGV.on=true;ensureCtx();try{prefetchNext()}catch(e){}
+      // Let the phone voice finish what it's saying, so the two voices never overlap; the next verse uses the natural voice.
+      // Only if Android has frozen the phone voice part-way does the natural voice restart that verse.
+      // Android may pause the phone voice without saying so, so if the verse hasn't finished by when it should have, take over.
+      if(!PV.ended&&PV.my===token){const my=PV.my,ii=PV.i,left=PV.len/(13*+opt.rate)*1000+1500-(Date.now()-PV.at);
+        const take=()=>{if(!playing||!BGV.on||token!==my||PV.i!==ii||PV.ended)return;token++;try{S.cancel()}catch(e){}clearTimeout(timer);clearTimeout(watch);step()};
+        setTimeout(()=>{if(S&&!S.speaking&&!S.pending)take()},1200); // the phone voice went quiet without finishing
+        setTimeout(take,Math.max(800,left))}}
+    else BGV.missed=true;
+  }else{
+    if(BGV.on){BGV.on=false;if(!BGV.told){BGV.told=true;store.set("bgvTold",true);toast("A natural voice read while you were away, because Android stops phone voices outside the app. The phone voice is back now.")}}
+    else if(BGV.missed){BGV.missed=false;sheet(`<h2>Phone voices stop outside the app</h2><p>Android stops phone voices when you switch to another app or turn the screen off. To keep listening in the background, download the natural voices (about 115 MB, one time). Then, whenever you leave the app, a natural voice carries on where the phone voice stopped.</p><p>Or install the <a href="app/">WordAbide Android app</a>, which keeps phone voices reading in the background.</p><div class="row"><button class="pri" id="bgGet">Download natural voices</button><button data-close>Not now</button></div>`);$("#bgGet").onclick=()=>{closeSheet();ensureCtx();loadAI();$("#optBox").open=true;toast("Downloading natural voices. You can keep using the app.")}}
+  }
+});setTimeout(checkUpdate,3000);
+$("#shareBtn").onclick=async()=>{const url="https://fobanks.github.io/wordabide/",text="WordAbide: a Bible meditation app that reads Scripture aloud on repeat. Open the link, then tap Install or Add to Home screen.";
+  if(NATIVE){try{WordAbideNative.share(text+" "+url)}catch(e){}return}
+  try{if(navigator.share){await navigator.share({title:"WordAbide",text,url});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(text+" "+url);toast("Link copied. Paste it into a message to share.")}catch(e){prompt("Copy this link to share WordAbide:",url)}};
+$("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verBtn").textContent=`Version ${APP_VER}`+(NATIVE?" · Android app":"");$("#verBtn").onclick=()=>{toast("Checking for updates…");checkUpdate(true)};
+renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
+$("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
+if(NATIVE){let nv="1.0";try{nv=WordAbideNative.version()}catch(e){}if(nv==="1.0"&&!store.get("apkNote11",false))setTimeout(()=>{store.set("apkNote11",true);sheet(`<h2>Android app update</h2><p>A security update for the WordAbide Android app (version 1.1) is ready. Download it and tap Install; it replaces this version and keeps everything on your phone.</p><div class="row"><button class="pri" id="apkGo">Download update</button><button data-close>Later</button></div>`);$("#apkGo").onclick=()=>{WordAbideNative.openUrl("https://fobanks.github.io/wordabide/app/WordAbide.apk");closeSheet()}},4000)}
+{const before=JSON.stringify([lists,marks,journal,hist,queue,ST.recent]);cleanData();if(JSON.stringify([lists,marks,journal,hist,queue,ST.recent])!==before){set0Store("lists",lists);set0Store("marks",marks);set0Store("journal",journal);set0Store("hist",hist);set0Store("queue",queue);set0Store("stRecent",ST.recent)}}
+tab(/[?&]today/.test(location.search)?"read":store.get("tab","read"));
+loadVersion(ver).then(async()=>{renderToday();if(SY.token)setTimeout(sySync,1500);wsUI();if(ST.on&&ver==="kjv")stLoad().then(()=>showChapter(cur[0],cur[1])).catch(()=>{});if(!store.get("welcomed",false))welcome();if(/[?&]today/.test(location.search)){history.replaceState(null,"",location.pathname);$("#today").scrollIntoView({block:"start"})}try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
+renderTopicHome("");
+}
