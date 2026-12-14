@@ -57,7 +57,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
 </style>
 <div class="wrap">
 <header>
-  <h1>WordAbide <span style="font:600 14px Figtree,sans-serif;color:var(--mut);display:block;margin-top:4px">Scripture meditation · <button type="button" id="verBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted" aria-label="App version. Tap to check for updates"></button> · <button type="button" id="shareBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted">Share</button></span></h1>
+  <h1>WordAbide <span style="font:600 14px Figtree,sans-serif;color:var(--mut);display:block;margin-top:4px">Scripture meditation · <button type="button" id="verBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted" aria-label="App version. Tap to check for updates"></button> · <button type="button" id="shareBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted">Share</button> · <button type="button" id="helpBtn" style="all:unset;cursor:pointer;text-decoration:underline dotted">Help</button></span></h1>
   <label class="muted" style="font-size:14px">Translation
     <select id="ver" aria-label="Translation">
       <option value="kjv">King James Version (KJV)</option>
@@ -80,7 +80,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <button id="stopBtn" aria-label="Stop"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M6 6h12v12H6z"/></svg><span>Stop</span></button>
   </div>
   <div class="ctrls" style="margin-top:6px">
-    <button id="saveQ">Save as playlist</button>
+    <button id="saveQ">Save as playlist</button><button id="reflectBtn">Write a reflection</button>
   </div>
   <div class="ctrls" id="repLine"><span style="font-weight:600">Repeat</span><select id="oBy" aria-label="What to repeat"><option value="verse">each verse</option><option value="passage">the whole passage</option></select><select id="oRep" aria-label="How many times"><option value="1">Once</option><option value="2">2 times</option><option value="3">3 times</option><option value="5">5 times</option><option value="7">7 times</option><option value="10">10 times</option><option value="0">Until I move on</option></select></div>
   <details id="optBox"><summary>Playback settings</summary><div id="opts">
@@ -105,6 +105,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <label>Say the reference<select id="oSay"><option value="1">Yes, first time</option><option value="0">No</option></select></label>
     <p id="verNote" class="muted" style="grid-column:1/-1;font-size:12px;margin:4px 0 0"></p>
   </div></details>
+  <div id="chapNotes" class="wideOnly"></div>
   <details id="queue"><summary>Now playing list (<span id="qCount">0</span>)</summary><ul id="qList"></ul></details>
 </section>
 </div>
@@ -131,6 +132,14 @@ nav.tabs button[aria-selected=true]{color:var(--acc);background:var(--pan)}
 .res .acts{display:flex;gap:6px;flex-wrap:wrap}
 .res .acts button{min-height:40px;font-size:14px;padding:0 10px}
 mark{background:var(--hi);color:inherit}
+.hl-y{background:light-dark(#fff1a8,#4d4416)}.hl-g{background:light-dark(#d6f2d0,#1f3d22)}.hl-b{background:light-dark(#d5e8fb,#1b3049)}.hl-p{background:light-dark(#fbdbe9,#4a2034)}
+.verses p.sel{outline:2px solid var(--acc);outline-offset:-2px}
+.hlb{min-width:80px}.mk{font-size:14px}.ntb{min-height:30px;padding:0 8px;margin-left:6px;font:600 13px Figtree,sans-serif;border-radius:999px;background:var(--pan);border-color:transparent;color:var(--acc)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
+.tcard{background:var(--pan);border-radius:18px;padding:14px 16px;margin:0 0 14px}.tcard .r{font-weight:700;color:var(--acc);font-size:13px}.tref{font:600 18px Literata,Georgia,serif;margin:2px 0}.tcard .tt{font-size:18px;line-height:1.55;margin:4px 0 10px}
+.steps{padding-left:20px}.steps li{margin:0 0 12px}.steps button{margin-top:6px}
+#sheetIn h3{font-size:16px;margin:14px 0 4px}
+.wideOnly{display:none}
 h2{font:600 24px/1.1 Literata,Georgia,serif;margin:4px 0 10px}
 .empty{padding:20px;background:var(--pan);border-radius:16px}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
@@ -148,22 +157,24 @@ footer{font-size:13px;padding:10px 0 40px}
   #stage{position:fixed;left:16px;top:16px;bottom:16px;width:min(42vw,440px);overflow:auto;margin:0}
   .wrap{margin:0;max-width:820px}
   #nowText{font-size:clamp(24px,2.6vw,32px)}
+  .wideOnly{display:block;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
 }
 </style>
 <nav class="tabs"><div class="wrap" role="tablist">
   <button role="tab" data-t="read" aria-selected="true">Read</button>
   <button role="tab" data-t="topics" aria-selected="false">Explore</button>
   <button role="tab" data-t="search" aria-selected="false">Search</button>
-  <button role="tab" data-t="lists" aria-selected="false">Playlists</button>
+  <button role="tab" data-t="lists" aria-selected="false">Saved</button>
 </div></nav>
 
 <div class="wrap">
 <section class="pane" id="p-read">
+  <div id="today"></div>
   <form class="row" id="goForm"><input id="goIn" placeholder="Go to a passage, e.g. John 3:14-19 or Psalm 23" aria-label="Passage"><button class="pri">Go</button></form>
   <div class="row"><select id="bookSel" aria-label="Book"></select><select id="chSel" aria-label="Chapter"></select><button id="chPrev" aria-label="Previous chapter">‹</button><button id="chNext" aria-label="Next chapter">›</button></div>
   <p class="muted" style="font-size:14px;margin:0 0 8px">Tap a verse to choose it. Tap a second verse to choose everything between.</p>
   <div id="verses" class="verses scrip"><p class="muted">Loading…</p></div>
-  <div class="bar" id="selBar"><span id="selLbl" style="font-weight:700;align-self:center"></span><button class="pri" id="selPlay">Play</button><button id="selAdd">Add to playlist</button><button id="selRel">Related verses</button><button id="selClear">Clear</button></div>
+  <div class="bar" id="selBar"><span id="selLbl" style="font-weight:700;align-self:center"></span><button class="pri" id="selPlay">Play</button><button id="selAdd">Add to playlist</button><button id="selHL">Highlight</button><button id="selBM">Bookmark</button><button id="selNote">Note</button><button id="selRel">Related verses</button><button id="selClear">Clear</button></div>
 </section>
 
 <section class="pane" id="p-topics" hidden>
@@ -177,10 +188,12 @@ footer{font-size:13px;padding:10px 0 40px}
 </section>
 
 <section class="pane" id="p-lists" hidden>
+  <div id="savedNav" class="chips seg" role="group" aria-label="Saved items"></div>
   <div id="lBody"></div>
 </section>
 
 <footer class="muted" id="copyright">
+  <p><a href="#" id="privLink">Privacy: how WordAbide handles your data</a></p>
   <h2 style="font-size:18px">Copyright</h2>
   <p>Scripture quotations marked (KJV) are taken from the King James Version (Authorized Version), from eBible.org. Public domain outside the United Kingdom; in the UK, rights in the Authorized Version are vested in the Crown. Included here for personal devotional use.</p>
   <div id="licCopy"></div>
@@ -193,7 +206,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="2.0",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="2.1",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -669,9 +682,10 @@ function pickList(refs){
   $("#nlMake").onclick=()=>{const n=$("#nlName").value.trim()||"My verses";lists.push({name:n,refs:refs.slice()});saveLists();closeSheet();toast(`Saved to “${n}”`);renderLists()};
   $("#sheetIn").querySelectorAll("[data-li]").forEach(b=>b.onclick=()=>{const l=lists[+b.dataset.li];refs.forEach(r=>{if(!l.refs.includes(r))l.refs.push(r)});saveLists();closeSheet();toast(`Added to “${l.name}”`);renderLists()});
 }
+$("#reflectBtn").onclick=()=>editJournal();
 $("#saveQ").onclick=()=>queue.length?pickList(queue):toast("Nothing in the list yet");
 let openList=-1;
-function renderLists(){
+function renderPlaylists(){
   const el=$("#lBody");
   if(openList>=0&&lists[openList]){
     const l=lists[openList];
@@ -890,7 +904,9 @@ function showChapter(b,c,focusV){
   if(!B[b]||!B[b][c-1])return;cur=[b,c];store.set("where",cur);
   $("#bookSel").value=b;fillCh(b);$("#chSel").value=c;
   if(isApi(ver)&&!B[b][c-1].loaded){$("#verses").innerHTML=loadingHTML;const v=ver;ensureChapters([[b,c]]).then(()=>{if(ver===v&&cur[0]===b&&cur[1]===c)showChapter(b,c,focusV)}).catch(e=>apiErr(e,$("#verses")));return}
-  $("#verses").innerHTML=B[b][c-1].map((t,i)=>t?`<p data-v="${i+1}"><sup>${i+1}</sup>${esc(t)}</p>`:"").join("")+citeHTML();
+  const bmS=new Set(chapRefs(marks.bm,b,c).map(r=>P(startOf(r))[2])),ntS={};chapRefs(marks.nt,b,c).forEach(r=>{ntS[P(startOf(r))[2]]=r});
+  $("#verses").innerHTML=B[b][c-1].map((t,i)=>{const v=i+1,hl=marks.hl[vkey(b,c,v)];return t?`<p data-v="${v}"${hl?` class="hl-${hl}"`:""}><sup>${v}</sup>${esc(t)}${bmS.has(v)?'<span class="mk" title="Bookmarked" aria-label="Bookmarked"> 🔖</span>':""}${ntS[v]?`<button type="button" class="ntb" data-note="${ntS[v]}" aria-label="Read your note">✎ note</button>`:""}</p>`:""}).join("")+citeHTML();
+  renderChapNotes();
   selA=selB=null;paintSel();
   if(focusV){selA=focusV;paintSel();const p=$(`#verses [data-v="${focusV}"]`);p&&p.scrollIntoView({block:"center"})}
 }
@@ -901,11 +917,12 @@ function paintSel(){
   document.querySelectorAll("#verses p[data-v]").forEach(p=>p.classList.toggle("sel",!!selA&&+p.dataset.v>=a&&+p.dataset.v<=z));
   $("#selBar").classList.toggle("show",!!selA);if(selA)$("#selLbl").textContent=label(selRef());
 }
-$("#verses").onclick=e=>{const p=e.target.closest("p[data-v]");if(!p)return;const v=+p.dataset.v;
+$("#verses").onclick=e=>{const nb=e.target.closest("[data-note]");if(nb){e.stopPropagation();editNote(nb.dataset.note);return}const p=e.target.closest("p[data-v]");if(!p)return;const v=+p.dataset.v;
   if(!selA||selB)selA=v,selB=null;else if(v===selA)selA=null;else selB=v;paintSel();clearTimeout(warmSel.t);warmSel.t=setTimeout(warmSel,600)};
 $("#selPlay").onclick=()=>setQueue([selRef()]);
 $("#selAdd").onclick=()=>pickList([selRef()]);
 $("#selRel").onclick=()=>related(selRef());
+$("#selHL").onclick=()=>markHL(selRef());$("#selBM").onclick=()=>{markBM(selRef())};$("#selNote").onclick=()=>editNote(selRef());
 $("#selClear").onclick=()=>{selA=selB=null;paintSel()};
 $("#bookSel").onchange=e=>showChapter(+e.target.value,1);
 $("#chSel").onchange=e=>showChapter(cur[0],+e.target.value);
@@ -914,6 +931,125 @@ $("#chPrev").onclick=()=>{const[b,c]=cur;if(c>1)showChapter(b,c-1);else if(b>0)s
 $("#goForm").onsubmit=async e=>{e.preventDefault();const r=parseRef($("#goIn").value);if(!r){toast("I couldn't read that reference");return}
   const s=P(r.split("-")[0]);if(isApi(ver)){$("#verses").innerHTML=loadingHTML;try{await ensureRefs([r])}catch(err){return apiErr(err,$("#verses"))}}showChapter(s[0],s[1]);
   if(r.includes("-")||$("#goIn").value.includes(":")){const e2=P((r.split("-")[1]||r.split("-")[0]));selA=s[2];selB=e2[1]===s[1]&&e2[2]!==s[2]?e2[2]:null;paintSel();const p=$(`#verses [data-v="${s[2]}"]`);p&&p.scrollIntoView({block:"center"})}};
+
+/* ---------- highlights, bookmarks, notes and journal (kept on this phone) ---------- */
+let marks=store.get("marks",{hl:{},bm:{},nt:{}}),journal=store.get("journal",[]),savedView=store.get("savedView","lists");
+marks.hl=marks.hl||{};marks.bm=marks.bm||{};marks.nt=marks.nt||{};
+const saveMarks=()=>store.set("marks",marks),saveJournal=()=>store.set("journal",journal);
+const HLC={y:"Yellow",g:"Green",b:"Blue",p:"Pink"};
+const fmtDate=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+const vkey=(b,c,v)=>`${b}.${c}.${v}`;
+const startOf=r=>r.split("-")[0];
+function chapRefs(o,b,c){return Object.keys(o).filter(r=>{const s=P(startOf(r));return s[0]===b&&s[1]===c})}
+function markHL(ref){sheet(`<h2>Highlight ${esc(label(ref))}</h2><div class="row">${Object.keys(HLC).map(k=>`<button class="hlb hl-${k}" data-hl="${k}">${HLC[k]}</button>`).join("")}<button data-hl="">Remove</button></div><div class="row"><button data-close>Cancel</button></div>`);
+  $("#sheetIn").querySelectorAll("[data-hl]").forEach(b=>b.onclick=()=>{const k=b.dataset.hl;expand(ref).forEach(([bb,c,v])=>{if(k)marks.hl[vkey(bb,c,v)]=k;else delete marks.hl[vkey(bb,c,v)]});saveMarks();closeSheet();showChapter(cur[0],cur[1]);toast(k?"Highlighted":"Highlight removed")})}
+function markBM(ref){if(marks.bm[ref]){delete marks.bm[ref];toast("Bookmark removed")}else{marks.bm[ref]={t:Date.now()};toast("Bookmarked")}saveMarks();showChapter(cur[0],cur[1])}
+function editNote(ref){const n=marks.nt[ref];
+  sheet(`<h2>Note on ${esc(label(ref))}</h2><textarea id="ntX" rows="6" style="width:100%;font:16px/1.5 Figtree,sans-serif;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)" placeholder="What is this verse saying to you?">${esc(n?n.x:"")}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="ntOk">Save note</button>${n?'<button id="ntDel">Delete note</button>':""}<button data-close>Cancel</button></div>`);
+  setTimeout(()=>$("#ntX").focus(),50);
+  $("#ntOk").onclick=()=>{const x=$("#ntX").value.trim();if(x)marks.nt[ref]={x,t:Date.now()};else delete marks.nt[ref];saveMarks();closeSheet();showChapter(cur[0],cur[1]);renderChapNotes();toast(x?"Note saved":"Note removed")};
+  if(n)$("#ntDel").onclick=()=>{delete marks.nt[ref];saveMarks();closeSheet();showChapter(cur[0],cur[1]);renderChapNotes();toast("Note deleted")}}
+function editJournal(id){const e=journal.find(j=>j.id===id),cr=flat[pos]?label(queue[flat[pos].qi]||vkey(flat[pos].b,flat[pos].c,flat[pos].v)):"";
+  sheet(`<h2>${e?"Edit reflection":"Write a reflection"}</h2><label class="muted" style="display:grid;gap:4px;font-size:13px">About (optional)<input id="jRef" value="${esc(e?e.about||"":cr)}" placeholder="e.g. Psalm 23"></label><textarea id="jX" rows="8" style="width:100%;margin-top:10px;font:16px/1.5 Figtree,sans-serif;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)" placeholder="What did God speak to you today?">${esc(e?e.x:"")}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="jOk">Save</button>${e?'<button id="jDel">Delete</button>':""}<button data-close>Cancel</button></div>`);
+  setTimeout(()=>$("#jX").focus(),50);
+  $("#jOk").onclick=()=>{const x=$("#jX").value.trim();if(!x){toast("Write something first");return}const about=$("#jRef").value.trim();if(e){e.x=x;e.about=about;e.e=Date.now()}else journal.unshift({id:"j"+Date.now().toString(36),t:Date.now(),about,x});saveJournal();closeSheet();toast("Saved in your journal");if(savedView==="journal")renderLists()};
+  if(e)$("#jDel").onclick=()=>{journal=journal.filter(j=>j.id!==id);saveJournal();closeSheet();renderLists();toast("Reflection deleted")}}
+// Notes and bookmarks for the chapter on screen, shown beside the player on a wide (unfolded) screen.
+function renderChapNotes(){const el=$("#chapNotes");if(!el)return;const[b,c]=cur;const nt=chapRefs(marks.nt,b,c),bm=chapRefs(marks.bm,b,c);
+  el.innerHTML=`<h3 style="margin:0 0 6px;font-size:15px">In ${esc(NAMES[b])} ${c}</h3>`+(nt.length||bm.length?`<ul class="res">`+[...new Set([...nt,...bm])].sort((x,y)=>P(startOf(x))[2]-P(startOf(y))[2]).map(r=>`<li><div class="r">${esc(label(r))}${marks.bm[r]?" · bookmarked":""}</div>${marks.nt[r]?`<div style="font-size:15px;white-space:pre-wrap">${esc(marks.nt[r].x)}</div>`:""}<div class="acts">${marks.nt[r]?`<button data-en="${r}">Edit note</button>`:""}</div></li>`).join("")+`</ul>`:`<p class="muted" style="font-size:14px;margin:0">Tap a verse, then Note or Bookmark, and it will show here.</p>`);
+  el.querySelectorAll("[data-en]").forEach(x=>x.onclick=()=>editNote(x.dataset.en))}
+
+/* ---------- Saved tab: playlists, bookmarks, highlights, notes, journal, backup ---------- */
+const SAVED=[["lists","Playlists"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["backup","Backup"]];
+function renderLists(){
+  $("#savedNav").innerHTML=SAVED.map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}</button>`).join("");
+  $("#savedNav").querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{savedView=b.dataset.sv;store.set("savedView",savedView);openList=-1;renderLists()});
+  if(savedView==="lists")return renderPlaylists();
+  const el=$("#lBody");
+  if(savedView==="backup"){
+    const n=`${lists.length} playlist${lists.length===1?"":"s"}, ${Object.keys(marks.bm).length} bookmark${Object.keys(marks.bm).length===1?"":"s"}, ${hlGroups().length} highlight${hlGroups().length===1?"":"s"}, ${Object.keys(marks.nt).length} note${Object.keys(marks.nt).length===1?"":"s"} and ${journal.length} journal entr${journal.length===1?"y":"ies"}`;
+    el.innerHTML=`<h2>Backup and restore</h2><p>Save a backup file of your ${n}, plus your settings. Keep it somewhere safe, such as Google Drive or email it to yourself. You can restore it on a new phone, or if this one's storage is cleared.</p><p class="muted" style="font-size:14px">Your API.Bible and Google keys are not included, for safety. Saved voice readings aren't included either; they're made again as you listen.</p><div class="row"><button class="pri" id="bkSave">Save a backup</button><button id="bkLoad">Restore from a backup</button></div><input type="file" id="bkIn" accept=".json,application/json" hidden><p class="muted" style="font-size:14px">${store.get("lastBackup",0)?"Last backup: "+fmtDate(store.get("lastBackup",0)):"No backup saved on this phone yet."}</p>`;
+    $("#bkSave").onclick=backupSave;$("#bkLoad").onclick=()=>$("#bkIn").click();$("#bkIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)backupLoad(f)};return}
+  if(savedView==="journal"){
+    el.innerHTML=`<h2>Journal</h2><div class="row"><button class="pri" id="jNew">Write a reflection</button></div>`+(journal.length?`<ul class="res">${journal.map(j=>`<li><div class="r">${esc(fmtDate(j.t))}${j.about?" · "+esc(j.about):""}</div><div style="white-space:pre-wrap;margin:4px 0 6px">${esc(j.x)}</div><div class="acts"><button data-je="${j.id}">Edit</button></div></li>`).join("")}</ul>`:`<div class="empty muted">Your reflections will appear here. After you meditate on a passage, write what stood out to you.</div>`);
+    $("#jNew").onclick=()=>editJournal();el.querySelectorAll("[data-je]").forEach(b=>b.onclick=()=>editJournal(b.dataset.je));return}
+  const refs=savedView==="bm"?Object.keys(marks.bm).sort((a,b)=>marks.bm[b].t-marks.bm[a].t):savedView==="nt"?Object.keys(marks.nt).sort((a,b)=>marks.nt[b].t-marks.nt[a].t):hlGroups().map(g=>g.ref);
+  const title={bm:"Bookmarks",nt:"Notes",hl:"Highlights"}[savedView];
+  if(!refs.length){el.innerHTML=`<h2>${title}</h2><div class="empty muted">Nothing here yet. In the Read tab, tap a verse, then choose ${savedView==="bm"?"Bookmark":savedView==="nt"?"Note":"Highlight"}.</div>`;return}
+  if(isApi(ver)&&!loadedRefs(refs)){el.innerHTML=loadingHTML;ensureRefs(refs).then(renderLists).catch(e=>apiErr(e,el));return}
+  const hg=savedView==="hl"?hlGroups():null;
+  el.innerHTML=`<h2>${title}</h2><div class="row"><button class="pri" id="mPlay">Play all</button><button id="mSave">Save as playlist</button></div><ul class="res">${refs.map((r,i)=>`<li${hg?` class="hl-${hg[i].k}" style="padding-left:10px;border-radius:10px"`:""}><div class="r">${esc(label(r))}${savedView!=="hl"?" · "+esc(fmtDate((marks[savedView][r]||{}).t||0)):""}</div>${savedView==="nt"?`<div style="white-space:pre-wrap;margin:4px 0">${esc(marks.nt[r].x)}</div>`:""}<div class="t scrip">${esc(textOf(r))}</div><div class="acts"><button data-a="play" data-r="${r}">Play</button><button data-a="read" data-r="${r}">Open chapter</button>${savedView==="nt"?`<button data-ne="${r}">Edit note</button>`:`<button data-mx="${r}">Remove</button>`}</div></li>`).join("")}</ul>`;
+  $("#mPlay").onclick=()=>setQueue(refs,true,"story");$("#mSave").onclick=()=>pickList(refs);
+  el.querySelectorAll("[data-ne]").forEach(b=>b.onclick=()=>editNote(b.dataset.ne));
+  el.querySelectorAll("[data-mx]").forEach(b=>b.onclick=()=>{const r=b.dataset.mx;if(savedView==="bm")delete marks.bm[r];else expand(r).forEach(([bb,c,v])=>delete marks.hl[vkey(bb,c,v)]);saveMarks();renderLists();showChapter(cur[0],cur[1])});
+}
+// Highlights are kept per verse; neighbouring verses of the same colour are shown as one passage.
+function hlGroups(){const ks=Object.keys(marks.hl).map(k=>P(k)).sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]);const out=[];
+  for(const k of ks){const col=marks.hl[k.join(".")],g=out[out.length-1];if(g&&g.k===col&&g.e[0]===k[0]&&g.e[1]===k[1]&&g.e[2]===k[2]-1)g.e=k;else out.push({s:k,e:k,k:col})}
+  return out.map(g=>({k:g.k,ref:g.s.join(".")+(g.e[2]!==g.s[2]?"-"+g.e.join("."):"")}))}
+
+/* ---------- backup and restore ---------- */
+function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,settings:keep,translation:ver,where:cur};
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"}),name=`WordAbide backup ${new Date().toISOString().slice(0,10)}.json`;
+  const done=()=>{store.set("lastBackup",Date.now());if(savedView==="backup")renderLists()};
+  const file=new File([blob],name,{type:"application/json"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).then(()=>{done();toast("Backup saved")}).catch(e=>{if(e&&e.name!=="AbortError")dl()});return}
+  dl();function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);done();toast("Backup saved to your Downloads")}}
+async function backupLoad(f){let d;try{d=JSON.parse(await f.text())}catch(e){toast("That file isn't a WordAbide backup");return}
+  if(!d||d.app!=="WordAbide"){toast("That file isn't a WordAbide backup");return}
+  const nl=(d.lists||[]).length,nj=(d.journal||[]).length;
+  sheet(`<h2>Restore this backup?</h2><p>Saved ${esc(d.saved?fmtDate(Date.parse(d.saved)):"")}: ${nl} playlist${nl===1?"":"s"} and ${nj} journal entr${nj===1?"y":"ies"}, plus bookmarks, highlights, notes and settings.</p><p class="muted" style="font-size:14px">It's added to what's already on this phone. Nothing here is deleted; where both have the same item, the backup's version is kept.</p><div class="row"><button class="pri" id="rsOk">Restore</button><button data-close>Cancel</button></div>`);
+  $("#rsOk").onclick=()=>{
+    for(const l of d.lists||[]){if(!l||!Array.isArray(l.refs))continue;const ex=lists.find(x=>x.name===l.name);if(ex)l.refs.forEach(r=>{if(!ex.refs.includes(r))ex.refs.push(r)});else lists.push({name:String(l.name||"Playlist"),refs:l.refs.slice()})}
+    const m=d.marks||{};Object.assign(marks.hl,m.hl||{});Object.assign(marks.bm,m.bm||{});Object.assign(marks.nt,m.nt||{});
+    const ids=new Set(journal.map(j=>j.id));for(const j of d.journal||[])if(j&&j.id&&!ids.has(j.id))journal.push(j);journal.sort((a,b)=>b.t-a.t);
+    if(d.settings&&typeof d.settings==="object"){for(const k of Object.keys(opt))if(d.settings[k]!=null)opt[k]=d.settings[k];store.set("opt",opt)}
+    saveLists();saveMarks();saveJournal();closeSheet();toast("Backup restored");setTimeout(()=>location.reload(),900)}}
+
+/* ---------- verse of the day and reminder ---------- */
+let DAILY=null;
+const dayIndex=()=>{const d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,0,1))/864e5)};
+async function renderToday(){const el=$("#today");if(!el)return;
+  try{DAILY=DAILY||await getJSON("daily")}catch(e){el.innerHTML="";return}
+  const ref=DAILY[((dayIndex()%DAILY.length)+DAILY.length)%DAILY.length];
+  if(isApi(ver)&&!loadedRefs([ref])){el.innerHTML=`<div class="tcard"><div class="r">Today</div><p class="muted">Loading…</p></div>`;try{await ensureRefs([ref])}catch(e){el.innerHTML="";return}}
+  const f=flat[pos],cont=f&&queue.length?(queue[f.qi]?label(queue[f.qi]):""):"";
+  el.innerHTML=`<div class="tcard"><div class="r">Today · ${esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}))}</div><div class="tref">${esc(label(ref))}</div><p class="scrip tt">${esc(textOf(ref))}</p><div class="row" style="margin:0"><button class="pri" id="tdPlay">Play today's verse</button><button id="tdRem">Daily reminder</button>${cont?`<button id="tdCont">Carry on: ${esc(cont)}</button>`:""}</div></div>`;
+  $("#tdPlay").onclick=()=>setQueue([ref],true);$("#tdRem").onclick=reminderSheet;if(cont)$("#tdCont").onclick=()=>play();}
+function reminderSheet(){const t=store.get("remTime","07:00");
+  sheet(`<h2>Daily reminder</h2><p>Choose a time and WordAbide will add a daily reminder to your Google Calendar. Tapping the reminder opens WordAbide on today's verse.</p><div class="row"><label class="muted" style="display:grid;gap:4px;font-size:13px">Time<input type="time" id="remT" value="${esc(t)}"></label></div><div class="row"><button class="pri" id="remG">Add to Google Calendar</button><button id="remI">Other calendar app</button><button data-close>Cancel</button></div><p class="muted" style="font-size:13px">Your calendar app then sends the reminder, even when WordAbide is closed. To change or stop it, edit the “WordAbide” event in your calendar.</p>`);
+  const parts=()=>{const v=$("#remT").value||"07:00";store.set("remTime",v);const[h,m]=v.split(":").map(Number);const d=new Date();d.setHours(h,m,0,0);if(d<new Date())d.setDate(d.getDate()+1);const e=new Date(d.getTime()+10*6e4);const f=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,"0")}${String(x.getDate()).padStart(2,"0")}T${String(x.getHours()).padStart(2,"0")}${String(x.getMinutes()).padStart(2,"0")}00`;return{s:f(d),e:f(e)}};
+  const url="https://fobanks.github.io/wordabide/?today",title="WordAbide: today's verse",det=`Time to meditate on today's verse. Open WordAbide: ${url}`;
+  $("#remG").onclick=()=>{const p=parts(),tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/London";window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(det)}&dates=${p.s}/${p.e}&ctz=${encodeURIComponent(tz)}&recur=${encodeURIComponent("RRULE:FREQ=DAILY")}`,"_blank");closeSheet()};
+  $("#remI").onclick=()=>{const p=parts(),ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//WordAbide//EN","BEGIN:VEVENT",`UID:wordabide-daily-${Date.now()}@fobanks.github.io`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,"").slice(0,15)}Z`,`DTSTART:${p.s}`,`DTEND:${p.e}`,"RRULE:FREQ=DAILY",`SUMMARY:${title}`,`DESCRIPTION:${det}`,`URL:${url}`,"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Today's verse","TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download="WordAbide daily reminder.ics";document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),2000);closeSheet();toast("Open the downloaded file to add it to your calendar")}}
+
+/* ---------- welcome and privacy ---------- */
+let installEvt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
+const isInstalled=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+function welcome(){
+  sheet(`<h2>Welcome to WordAbide</h2><p>A quiet place to read and listen to Scripture, one verse at a time, on repeat. Three quick steps:</p>
+  <ol class="steps"><li><b>Install it.</b> ${isInstalled()?"Done: WordAbide is on your home screen.":`Put WordAbide on your home screen so it opens like an app and works offline. ${installEvt?'<br><button class="pri" id="wInst">Install WordAbide</button>':/iphone|ipad/i.test(navigator.userAgent)?"In Safari, tap the Share button, then <b>Add to Home Screen</b>.":"In Chrome, tap the ⋮ menu, then <b>Install app</b> or <b>Add to Home screen</b>."}`}</li>
+  <li><b>Choose a voice.</b> Phone voices work straight away. Pick one and its speed in <b>Playback settings</b>.<br><button id="wOpt">Open Playback settings</button></li>
+  <li><b>Get natural voices (recommended).</b> They sound far more human, and verses you've heard replay instantly, even offline. One-time download of about 115 MB; use Wi-Fi if you can.<br><button id="wAI">${AI.ready||AI.have?"Natural voices are ready":"Download natural voices"}</button></li></ol>
+  <p class="muted" style="font-size:14px">Everything you save stays on this phone. <a href="#" id="wPriv">How WordAbide handles your data</a></p>
+  <div class="row"><button class="pri" data-close>Start</button></div>`);
+  store.set("welcomed",true);
+  const ib=$("#wInst");if(ib)ib.onclick=async()=>{installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;welcome()};
+  $("#wOpt").onclick=()=>{closeSheet();$("#optBox").open=true;$("#optBox").scrollIntoView({block:"start"})};
+  $("#wAI").onclick=()=>{if(AI.ready||AI.have){closeSheet();return}opt.eng="ai";store.set("opt",opt);$("#oEng").value="ai";engUI();ensureCtx();loadAI();closeSheet();$("#optBox").open=true;toast("Downloading natural voices. You can keep using the app.")};
+  $("#wPriv").onclick=e=>{e.preventDefault();privacy()};
+}
+function privacy(){sheet(`<h2>Your privacy</h2>
+  <h3>Stays on your phone</h3><p>Your playlists, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys you add. There are no accounts, adverts or tracking by WordAbide, and none of this is sent anywhere unless you save a backup and share it yourself.</p>
+  <h3>Goes online</h3><ul>
+  <li><b>The app itself</b> loads from GitHub Pages, and its fonts from Google Fonts.</li>
+  <li><b>The Message, Amplified and NKJV</b> are fetched from API.Bible, through WordAbide's own small server on Cloudflare when you haven't added a key. Only the chapter being opened is sent. Cloudflare keeps basic request records (such as time and internet address) for a short while, which only WordAbide's owner can see.</li>
+  <li><b>API.Bible usage counts:</b> the publishers of those translations require an anonymous count of verses viewed, sent to API.Bible.</li>
+  <li><b>Natural voices and meaning search</b> are downloaded once, then run entirely on your phone. What you search for or listen to isn't sent anywhere.</li>
+  <li><b>Phone voices</b> are made by your phone. Some phone voices marked “online” use Google's or Samsung's servers.</li>
+  <li><b>Google HD voices</b> (only if you add your own Google key) send the KJV verses being read to Google.</li></ul>
+  <p class="muted" style="font-size:14px">Questions? Ask whoever shared WordAbide with you.</p><div class="row"><button class="pri" data-close>Close</button></div>`)}
 
 /* ---------- tabs & boot ---------- */
 function tab(t){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));["read","topics","search","lists"].forEach(x=>$("#p-"+x).hidden=x!==t);store.set("tab",t)}
@@ -942,8 +1078,9 @@ $("#shareBtn").onclick=async()=>{const url="https://fobanks.github.io/wordabide/
   try{await navigator.clipboard.writeText(text+" "+url);toast("Link copied. Paste it into a message to share.")}catch(e){prompt("Copy this link to share WordAbide:",url)}};
 $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verBtn").textContent=`Version ${APP_VER}`;$("#verBtn").onclick=()=>{toast("Checking for updates…");checkUpdate(true)};
 renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
-tab(store.get("tab","read"));
-loadVersion(ver).then(async()=>{try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
+$("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
+tab(/[?&]today/.test(location.search)?"read":store.get("tab","read"));
+loadVersion(ver).then(async()=>{renderToday();if(!store.get("welcomed",false))welcome();if(/[?&]today/.test(location.search)){history.replaceState(null,"",location.pathname);$("#today").scrollIntoView({block:"start"})}try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
 renderTopicHome("");
 }
 </script>
