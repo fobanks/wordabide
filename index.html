@@ -206,7 +206,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="2.3",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="2.4",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -350,7 +350,7 @@ function loadVoices(){
   const nice=v=>v.name.replace(/^(Google|Microsoft|Samsung)\s*/i,"").replace(/\s*\(.*\)$/,"")+(v.localService?"":" · online");
   $("#oVoice").innerHTML="<option value=''>Phone default</option>"+order.map(g=>`<optgroup label="${esc(g)}">${groups[g].map(v=>`<option value="${esc(v.name)}">${esc(nice(v))}</option>`).join("")}</optgroup>`).join("");
   if(opt.voice&&voices.some(v=>v.name===opt.voice))$("#oVoice").value=opt.voice;
-  $("#vNote").textContent=(voices.length?`${voices.length} voice${voices.length>1?"s":""} found on this phone. `:"No voices reported yet. ")+"On Samsung phones, set Settings → General management → Text-to-speech → Preferred engine to Google, because Samsung's own voices aren't available to apps like this. Then tap the gear beside it → Install voice data to add accents. Voices marked online need a connection.";
+  $("#vNote").textContent=(voices.length?`${voices.length} voice${voices.length>1?"s":""} found on this phone. `:"No voices reported yet. ")+"On Samsung phones, set Settings → General management → Text-to-speech → Preferred engine to Google, because Samsung's own voices aren't available to apps like this. Then tap the gear beside it → Install voice data to add accents. Voices marked online need a connection. Android stops phone voices when you leave the app; if natural voices are downloaded, one carries on in the background.";
 }
 if(S){loadVoices();S.onvoiceschanged=loadVoices;let tries=0;const iv=setInterval(()=>{loadVoices();if(++tries>10||voices.length)clearInterval(iv)},500)}
 $("#oVoice").onchange=e=>{if(opt.eng==="ai")opt.aiv=e.target.value;else if(opt.eng==="cloud")opt.gv=e.target.value;else opt.voice=e.target.value;store.set("opt",opt)};
@@ -503,7 +503,9 @@ const silences={};
 function silence(sec){ensureCtx();return silences[sec]||(silences[sec]=ctx.createBuffer(1,Math.max(1,Math.round(24000*sec)),24000))}
 function playBuf(buf,my){return new Promise(res=>{if(my!==token||!ctx)return res();const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.onended=()=>{if(src===s)src=null;res()};src=s;s.start()})}
 function stopBuf(){if(src){try{src.onended=null;src.stop()}catch(e){}src=null}}
-const aiOn=()=>((opt.eng==="ai"||opt.eng==="cloud")&&(AI.ready||AI.have)||useCloud())&&ctx;
+// Android stops phone voices when you leave the app, so a natural voice takes over in the background (BGV).
+const BGV={on:false,missed:false,told:store.get("bgvTold",false)};
+const aiOn=()=>((opt.eng==="ai"||opt.eng==="cloud"||BGV.on)&&(AI.ready||AI.have)||useCloud())&&ctx;
 async function aiSpeak(text,done){
   const my=++token;const list=aiChunks(text);
   try{
@@ -531,7 +533,7 @@ function spokenRef(ref){const ps=expand(ref);if(!ps.length)return "";const a=ps[
   return `${bk} ${a[1]}, verses ${a[2]} to ${z[2]}.`}
 function verseSpeech(f,withRef,byP){let t=B[f.b][f.c-1][f.v-1];if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
 function textAt(i,r){const f=flat[i];if(!f)return "";const byP=eff("by")==="passage";return sayable(verseSpeech(f,byP?r===0&&f.first:r===0,byP))}
-const aiWarm=()=>(opt.eng==="ai"||opt.eng==="cloud")&&(AI.ready||AI.have)||useCloud();
+const aiWarm=()=>(opt.eng==="ai"||opt.eng==="cloud"||BGV.on)&&(AI.ready||AI.have)||useCloud();
 function prefetchNext(){if(!aiWarm())return;const byP=eff("by")==="passage";if(!byP&&eff("rep")!=="1"&&flat[pos])aiChunks(textAt(pos,1)).forEach(c=>aiGen(c,2));for(let k=1;k<=Math.min(4,flat.length-1);k++){const i=(pos+k)%flat.length;if(flat[i])aiChunks(textAt(i,byP?rep:0)).forEach(c=>aiGen(c,2))}}
 // Prepare the opening words of a passage before Play is pressed.
 function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;const ps=expand(ref);if(!ps.length)return;const[b,c,v]=ps[0];let t=B[b][c-1][v-1];
@@ -608,7 +610,7 @@ function phoneSpeak(text,done){
 const sayable=t=>t.replace(/\b([A-Z])([A-Z]+)\b/g,(m,a,b)=>a+b.toLowerCase());
 function speak(text,done){
   text=sayable(text);
-  if(opt.eng==="ai"||opt.eng==="cloud"){if(aiOn()){aiSpeak(text,done);prefetchNext();return}if(!speak.warned){speak.warned=1;toast(opt.eng==="cloud"&&!CL.key?"Add your Google key in Playback settings, using the phone voice for now":AI.loading?"Natural voices still loading, using the phone voice for now":opt.eng==="cloud"?"Using the phone voice for this translation":"Download the natural voices in Playback settings first")}}
+  if(opt.eng==="ai"||opt.eng==="cloud"||BGV.on){if(aiOn()){aiSpeak(text,done);prefetchNext();return}if(!speak.warned){speak.warned=1;toast(opt.eng==="cloud"&&!CL.key?"Add your Google key in Playback settings, using the phone voice for now":AI.loading?"Natural voices still loading, using the phone voice for now":opt.eng==="cloud"?"Using the phone voice for this translation":"Download the natural voices in Playback settings first")}}
   phoneSpeak(text,done);
 }
 function step(){
@@ -653,6 +655,8 @@ function keepStart(){if(opt.focus==="off")return;try{if(!KEEP.el){const a=new Au
 function keepStop(){if(KEEP.el&&!KEEP.el.paused){KEEP.ours=true;KEEP.el.pause()}}
 function play(){
   KEEP.sys=false;
+  // With phone voices, get the natural voice engine ready in case you leave the app while listening.
+  if(opt.eng==="phone"&&AI.have&&!AI.ready&&!AI.loading)try{loadAI()}catch(e){}
   if(audioRule()==="none"){noAudio();return}
   if(!flat.length){toast("Choose some verses first");return}
   ensureCtx();AI.jobs.forEach(j=>{if(j.pri>2)j.pri=2});if(S)S.cancel();stopBuf();clearTimeout(timer);playing=true;keepStart();armSleep();lockOn();
@@ -1093,7 +1097,17 @@ async function checkUpdate(manual){try{const r=await fetch("version.json?t="+Dat
   try{await APPREG&&APPREG.update()}catch(e){}
   if(playing){if(!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:50;background:#6e1d5a;color:#fff;padding:12px 14px;border-radius:12px;display:flex;gap:10px;align-items:center;justify-content:space-between";d.innerHTML='<span>A new version of WordAbide is ready.</span><button type="button" style="background:#fff;color:#6e1d5a;border:0;border-radius:8px;padding:8px 12px">Update</button>';d.querySelector("button").onclick=()=>location.reload();document.body.appendChild(d)}}
   else location.reload()}catch(e){}}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});setTimeout(checkUpdate,3000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden"){
+    if(!playing||opt.eng!=="phone")return;
+    if(AI.have||AI.ready){BGV.on=true;ensureCtx();token++;if(S)S.cancel();clearTimeout(timer);clearTimeout(watch);step()}
+    else BGV.missed=true;
+  }else{
+    if(BGV.on){BGV.on=false;if(!BGV.told){BGV.told=true;store.set("bgvTold",true);toast("A natural voice read while you were away, because Android stops phone voices outside the app. The phone voice is back now.")}}
+    else if(BGV.missed){BGV.missed=false;sheet(`<h2>Phone voices stop outside the app</h2><p>Android stops phone voices when you switch to another app or turn the screen off. To keep listening in the background, download the natural voices (about 115 MB, one time). Then, whenever you leave the app, a natural voice carries on where the phone voice stopped.</p><div class="row"><button class="pri" id="bgGet">Download natural voices</button><button data-close>Not now</button></div>`);$("#bgGet").onclick=()=>{closeSheet();ensureCtx();loadAI();$("#optBox").open=true;toast("Downloading natural voices. You can keep using the app.")}}
+  }
+});setTimeout(checkUpdate,3000);
 $("#shareBtn").onclick=async()=>{const url="https://fobanks.github.io/wordabide/",text="WordAbide: a Bible meditation app that reads Scripture aloud on repeat. Open the link, then tap Install or Add to Home screen.";
   try{if(navigator.share){await navigator.share({title:"WordAbide",text,url});return}}catch(e){if(e&&e.name==="AbortError")return}
   try{await navigator.clipboard.writeText(text+" "+url);toast("Link copied. Paste it into a message to share.")}catch(e){prompt("Copy this link to share WordAbide:",url)}};
