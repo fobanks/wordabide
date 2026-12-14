@@ -140,6 +140,7 @@ mark{background:var(--hi);color:inherit}
 .steps{padding-left:20px}.steps li{margin:0 0 12px}.steps button{margin-top:6px}
 #sheetIn h3{font-size:16px;margin:14px 0 4px}
 .wideOnly{display:none}
+.stack{display:grid;gap:10px;margin:12px 0}.stack label{display:grid;gap:4px;font-size:14px;color:var(--mut)}.stack input{font-size:17px}
 .sw{border-bottom:1px dotted var(--mut);cursor:pointer}.sw:active{background:var(--hi)}
 .orig{font:500 30px/1.3 "Times New Roman","Noto Serif",serif;margin:2px 0}.stK{font-weight:700;color:var(--acc);font-size:14px}
 .stE p{margin:8px 0}.sk{min-height:28px;padding:0 8px;font:600 14px Figtree,sans-serif;border-radius:999px;background:var(--pan);border-color:transparent;color:var(--acc)}
@@ -216,7 +217,7 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <script>
 {
-const APP_VER="3.0",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="3.1",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -1030,13 +1031,14 @@ function renderHistory(el){const off=store.get("histOff",false);
   hist.forEach((x,i)=>{const dl=dayLabel(x.t);if(dl!==day){html+=(day?"</ul>":"")+`<h3 style="margin:14px 0 2px;font-size:15px;color:var(--mut)">${esc(dl)}</h3><ul class="res">`;day=dl}
     const tx=textOf(x.ref);html+=`<li><div class="r">${esc(label(x.ref))} · ${esc(new Date(x.t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}))}</div><div class="t scrip">${esc(tx.length>180?tx.slice(0,180)+"…":tx)}</div><div class="acts"><button data-a="play" data-r="${x.ref}">Play again</button><button data-a="read" data-r="${x.ref}">Open chapter</button><button data-hx="${i}" aria-label="Remove from history">Remove</button></div></li>`});
   el.innerHTML=html+"</ul>";wire()}
-const SAVED=[["lists","Playlists"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["backup","Backup"]];
+const SAVED=[["lists","Playlists"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["backup","Backup"],["acct","Account"]];
 function renderLists(){
   $("#savedNav").innerHTML=SAVED.map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}</button>`).join("");
   $("#savedNav").querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{savedView=b.dataset.sv;store.set("savedView",savedView);openList=-1;renderLists()});
   if(savedView==="lists")return renderPlaylists();
   const el=$("#lBody");
   if(savedView==="hist")return renderHistory(el);
+  if(savedView==="acct")return syRender(el);
   if(savedView==="backup"){
     const n=`${lists.length} playlist${lists.length===1?"":"s"}, ${Object.keys(marks.bm).length} bookmark${Object.keys(marks.bm).length===1?"":"s"}, ${hlGroups().length} highlight${hlGroups().length===1?"":"s"}, ${Object.keys(marks.nt).length} note${Object.keys(marks.nt).length===1?"":"s"}, your history and ${journal.length} journal entr${journal.length===1?"y":"ies"}`;
     el.innerHTML=`<h2>Backup and restore</h2><p>Save a backup file of your ${n}, plus your settings. Keep it somewhere safe, such as Google Drive or email it to yourself. You can restore it on a new phone, or if this one's storage is cleared.</p><p class="muted" style="font-size:14px">Your API.Bible and Google keys are not included, for safety. Saved voice readings aren't included either; they're made again as you listen.</p><div class="row"><button class="pri" id="bkSave">Save a backup</button><button id="bkLoad">Restore from a backup</button></div><input type="file" id="bkIn" accept=".json,application/json" hidden><p class="muted" style="font-size:14px">${store.get("lastBackup",0)?"Last backup: "+fmtDate(store.get("lastBackup",0)):"No backup saved on this phone yet."}</p>`;
@@ -1116,7 +1118,8 @@ function welcome(){
   $("#wPriv").onclick=e=>{e.preventDefault();privacy()};
 }
 function privacy(){sheet(`<h2>Your privacy</h2>
-  <h3>Stays on your phone</h3><p>Your playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys you add. There are no accounts, adverts or tracking by WordAbide, and none of this is sent anywhere unless you save a backup and share it yourself.</p>
+  <h3>Stays on your phone</h3><p>Your playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys you add. There are no adverts or tracking by WordAbide, and none of this is sent anywhere unless you sign in to an account or share a backup yourself.</p>
+  <h3>If you sign in (optional)</h3><p>Your saved things and settings are encrypted on your phone with a key made from your password, then stored on WordAbide's server on Cloudflare so they can sync to your other devices. Your password and recovery code never leave your phone, and no one else can read what's stored, including WordAbide's owner. The server keeps your username, the encrypted copy, and when it was last changed. Deleting your account (Saved › Account) removes all of it immediately.</p>
   <h3>Goes online</h3><ul>
   <li><b>The app itself</b> loads from GitHub Pages, and its fonts from Google Fonts.</li>
   <li><b>The Message, Amplified and NKJV</b> are fetched from API.Bible, through WordAbide's own small server on Cloudflare when you haven't added a key. Only the chapter being opened is sent. Cloudflare keeps basic request records (such as time and internet address) for a short while, which only WordAbide's owner can see.</li>
@@ -1187,6 +1190,149 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-sk]");if(!
 $("#stForm").onsubmit=e=>{e.preventDefault();stSearch($("#stIn").value)};
 $("#selStudy").onclick=()=>{if(ver!=="kjv"){toast("Word study uses the KJV. Switch the translation to KJV first.");return}stVerse(selRef())};
 
+/* ---------- Optional account: sync across devices (end-to-end encrypted) ---------- */
+// The password never leaves the phone. It's turned into two keys: one proves who you are to the server,
+// the other (which stays here) unlocks your data. Everything is encrypted on the phone before upload.
+const SYNC_URL="https://wordabide-sync.fobanks.workers.dev";
+const SY={url:store.get("syUrlTest","")||SYNC_URL,user:store.get("syUser",""),token:store.get("syToken",""),dek:null,ver:store.get("syVer",0),base:store.get("syBase",null),busy:false,again:false,t:0,last:store.get("syLast",0),err:"",applying:false};
+const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv"];
+const SY_KEYS=new Set(["lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
+const ENC=new TextEncoder();
+const hexOf=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");
+function b64(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const syNorm=n=>String(n||"").trim().toLowerCase();
+async function syDerive(secret,name,iter){const k=await crypto.subtle.importKey("raw",ENC.encode(String(secret).normalize("NFKC")),"PBKDF2",false,["deriveBits"]);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:ENC.encode("wordabide:v1:"+name),iterations:iter},k,512));
+  return{auth:hexOf(bits.slice(0,32)),key:await crypto.subtle.importKey("raw",bits.slice(32),"AES-GCM",false,["encrypt","decrypt"])}}
+const PW_ITER=600000,RC_ITER=100000;
+async function syWrap(key,raw){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,raw));const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return b64(o)}
+async function syUnwrap(key,s){const u=unb64(s);return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12)},key,u.slice(12)))}
+const syKey=raw=>crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"]);
+async function syZip(u,way){if(typeof CompressionStream==="undefined")return null;const s=new Blob([u]).stream().pipeThrough(way?new CompressionStream("gzip"):new DecompressionStream("gzip"));return new Uint8Array(await new Response(s).arrayBuffer())}
+async function sySeal(map){const raw=ENC.encode(JSON.stringify(map)),z=await syZip(raw,true),body=new Uint8Array(1+(z||raw).length);body[0]=z?1:0;body.set(z||raw,1);return syWrap(await syKey(SY.dek),body)}
+async function syOpen(s){const u=await syUnwrap(await syKey(SY.dek),s),raw=u[0]===1?await syZip(u.slice(1),false):u.slice(1);return JSON.parse(new TextDecoder().decode(raw))}
+function syCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint8Array(25));let s="";r.forEach((x,i)=>{s+=A[x&31];if(i%5===4&&i<24)s+="-"});return s}
+const syCodeNorm=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/(.{5})(?=.)/g,"$1-");
+async function syCall(path,body){if(!SY.url)throw new Error("Accounts aren't available yet");let r;
+  try{r=await fetch(SY.url+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){const x=new Error("No connection. Try again when you're online.");x.offline=true;throw x}
+  const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||("Something went wrong ("+r.status+")"));e.status=r.status;throw e}return j}
+// Your saved things as a flat list of items, so two devices' changes can be combined item by item.
+function syFlat(){const m={};
+  lists.forEach(l=>{m["l:"+l.name]=JSON.stringify(l.refs)});m.lo=JSON.stringify(lists.map(l=>l.name));
+  for(const k in marks.hl)m["hl:"+k]=marks.hl[k];for(const k in marks.bm)m["bm:"+k]=JSON.stringify(marks.bm[k]);for(const k in marks.nt)m["nt:"+k]=JSON.stringify(marks.nt[k]);
+  journal.forEach(j=>{m["j:"+j.id]=JSON.stringify(j)});hist.forEach(h=>{m["h:"+h.t+"|"+h.ref]=JSON.stringify(h)});
+  for(const k of SY_OPT)if(opt[k]!==undefined)m["o:"+k]=JSON.stringify(opt[k]);
+  m.histOff=JSON.stringify(store.get("histOff",false));m.stRecent=JSON.stringify(ST.recent);m.remTime=JSON.stringify(store.get("remTime","07:00"));
+  if(queue.length)m.pos=JSON.stringify({q:queue,p:pos});return m}
+// Combines this device's changes and the account's, using the last synced copy to tell additions from deletions.
+function syMerge(base,loc,rem){const first=!Object.keys(base).length,out={};for(const k of new Set([...Object.keys(base),...Object.keys(loc),...Object.keys(rem)])){const b=base[k],l=loc[k],r=rem[k];
+  // On a device's first sync, the account's settings and reading place win; saved items from both are kept.
+  const pref=first&&(k.startsWith("o:")||k==="pos")&&r!==undefined?r:(l!==undefined?l:r);
+  const v=l===r?l:l===b?r:r===b?l:pref;if(v!==undefined)out[k]=v}return out}
+const syEq=(a,b)=>{const ka=Object.keys(a),kb=Object.keys(b);return ka.length===kb.length&&ka.every(k=>a[k]===b[k])};
+function syApply(m){SY.applying=true;try{
+  const order=JSON.parse(m.lo||"[]"),names=Object.keys(m).filter(k=>k.startsWith("l:")).map(k=>k.slice(2));
+  lists=[...order.filter(n=>m["l:"+n]!==undefined),...names.filter(n=>!order.includes(n))].map(n=>({name:n,refs:JSON.parse(m["l:"+n])}));
+  marks={hl:{},bm:{},nt:{}};journal=[];hist=[];
+  for(const k in m){const v=m[k];if(k.startsWith("hl:"))marks.hl[k.slice(3)]=v;else if(k.startsWith("bm:"))marks.bm[k.slice(3)]=JSON.parse(v);else if(k.startsWith("nt:"))marks.nt[k.slice(3)]=JSON.parse(v);
+    else if(k.startsWith("j:"))journal.push(JSON.parse(v));else if(k.startsWith("h:"))hist.push(JSON.parse(v));else if(k.startsWith("o:"))opt[k.slice(2)]=JSON.parse(v)}
+  journal.sort((a,b)=>b.t-a.t);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);
+  if(m.stRecent)ST.recent=JSON.parse(m.stRecent);
+  store.set("lists",lists);store.set("marks",marks);store.set("journal",journal);store.set("hist",hist);store.set("opt",opt);store.set("stRecent",ST.recent);
+  if(m.histOff)store.set("histOff",JSON.parse(m.histOff));if(m.remTime)store.set("remTime",JSON.parse(m.remTime));
+  if(m.pos&&!playing){const p=JSON.parse(m.pos);if(JSON.stringify(p.q)!==JSON.stringify(queue)||p.p!==pos){queue=p.q;store.set("queue",queue);buildFlat();pos=Math.min(p.p,Math.max(0,flat.length-1));store.set("pos",pos);renderQueue();showNow()}}
+  for(const k in om)if(opt[k]!==undefined&&$(om[k]))$(om[k]).value=opt[k];if(opt.rep&&$("#oRep"))$("#oRep").value=opt.rep;if(opt.by&&$("#oBy"))$("#oBy").value=opt.by;
+  if(!$("#p-lists").hidden)renderLists();showChapter(cur[0],cur[1]);renderToday();
+}finally{SY.applying=false}}
+function syStatus(){if(savedView==="acct"&&!$("#p-lists").hidden&&!$("#syForm"))renderLists()}
+async function sySync(){if(!SY.token||!SY.dek)return;if(SY.busy){SY.again=true;return}if(!navigator.onLine){SY.err="offline";return}
+  SY.busy=true;
+  try{for(let tries=0;tries<4;tries++){
+    const base=SY.base||{},loc=syFlat(),pr=await syCall("/pull",{token:SY.token,since:SY.ver});
+    let merged=loc,server=base;
+    if(pr.blob){server=await syOpen(pr.blob);merged=syMerge(base,loc,server);if(!syEq(merged,loc))syApply(merged)}
+    else if(pr.ver<SY.ver)server={};
+    if(syEq(merged,server)&&(pr.ver>0||!Object.keys(merged).length)){SY.ver=pr.ver;SY.base=merged;break}
+    try{const ps=await syCall("/push",{token:SY.token,base:pr.ver,blob:await sySeal(merged)});SY.ver=ps.ver;SY.base=merged;break}
+    catch(e){if(e.status===409)continue;throw e}}
+    SY.last=Date.now();SY.err="";store.set("syVer",SY.ver);store.set("syBase",SY.base);store.set("syLast",SY.last)}
+  catch(e){SY.err=e.offline?"offline":e.message;if(e.status===401){syForget();toast("Please sign in again to keep syncing")}}
+  finally{SY.busy=false;syStatus();if(SY.again){SY.again=false;syLater(1500)}}}
+function syLater(ms=4000){if(!SY.token)return;clearTimeout(SY.t);SY.t=setTimeout(sySync,ms)}
+{const set0=store.set;store.set=(k,v)=>{set0(k,v);if(SY_KEYS.has(k)&&!SY.applying)syLater()}}
+async function syStart(name,token,dek){SY.user=name;SY.token=token;SY.dek=dek;store.set("syUser",name);store.set("syToken",token);store.set("syDek",b64(dek))}
+function syForget(){SY.token="";SY.dek=null;SY.base=null;SY.ver=0;["syToken","syDek","syBase","syVer","syLast"].forEach(k=>{try{localStorage.removeItem("abide."+k)}catch(e){}})}
+async function syRestore(){const d=store.get("syDek","");if(SY.token&&d){try{SY.dek=unb64(d)}catch(e){syForget()}}}
+const agoTxt=t=>{if(!t)return"not yet";const s=(Date.now()-t)/1000;return s<60?"just now":s<3600?Math.round(s/60)+" min ago":s<86400?Math.round(s/3600)+" h ago":new Date(t).toLocaleDateString("en-GB")};
+function syRender(el){
+  if(!SY.url){el.innerHTML=`<h2>Account</h2><div class="empty muted">Accounts are being set up. WordAbide works fully without one.</div>`;return}
+  if(SY.token&&SY.dek){el.innerHTML=`<h2>Your account</h2><p>Signed in as <b>${esc(SY.user)}</b>. Your playlists, history, bookmarks, highlights, notes, journal, settings and place in the reading sync automatically to every device you sign in on.</p>
+    <p class="muted" style="font-size:15px">Last synced: ${SY.busy?"syncing now…":agoTxt(SY.last)}${SY.err&&!SY.busy?` · ${SY.err==="offline"?"offline, will sync when you're back online":esc(SY.err)}`:""}</p>
+    <div class="row"><button class="pri" id="syNow">Sync now</button><button id="syPw">Change password</button><button id="syRc">New recovery code</button></div>
+    <div class="row"><button id="syOut">Sign out</button><button id="syDel">Delete account</button></div>
+    <p class="muted" style="font-size:13px">Everything is encrypted on your phone with your password before it's uploaded, so no one else can read it, including whoever runs WordAbide.</p>`;
+    $("#syNow").onclick=()=>{SY.err="";sySync();renderLists()};$("#syPw").onclick=syChangePw;$("#syRc").onclick=syNewCode;$("#syOut").onclick=sySignOut;$("#syDel").onclick=syDelete;return}
+  const mode=SY.mode||"in";
+  el.innerHTML=`<h2>Account (optional)</h2><p>Sign in to keep your playlists, history, bookmarks, highlights, notes, journal and settings on all your devices. WordAbide works fully without an account.</p>
+  <div class="chips seg">${[["in","Sign in"],["up","Create account"],["rc","Forgot password"]].map(([k,n])=>`<button data-sym="${k}" aria-pressed="${mode===k}">${n}</button>`).join("")}</div>
+  <form id="syForm" class="stack" autocomplete="on">
+   <label>Username or email<input id="syName" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(SY.user)}" required></label>
+   ${mode==="rc"?`<label>Recovery code<input id="syCode" autocomplete="off" autocapitalize="characters" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" required></label>`:""}
+   <label>${mode==="rc"?"New password":"Password"}<input id="syPw1" type="password" name="password" autocomplete="${mode==="in"?"current-password":"new-password"}" required minlength="${mode==="in"?1:8}"></label>
+   ${mode!=="in"?`<label>Type the password again<input id="syPw2" type="password" autocomplete="new-password" required></label>`:""}
+   <button class="pri" id="syGo">${mode==="in"?"Sign in":mode==="up"?"Create account":"Reset password"}</button>
+   <p id="syMsg" class="muted" style="font-size:15px;margin:0"></p>
+  </form>
+  <p class="muted" style="font-size:13px">${mode==="up"?"Use any username, or your email address (it's only used as your username; WordAbide never sends emails). You'll get a recovery code to keep safe: it's the only way back in if you forget your password. ":""}Your password never leaves this phone, and everything is encrypted before upload.</p>`;
+  el.querySelectorAll("[data-sym]").forEach(b=>b.onclick=()=>{SY.mode=b.dataset.sym;renderLists()});
+  $("#syForm").onsubmit=async e=>{e.preventDefault();const msg=$("#syMsg"),go=$("#syGo");const name=syNorm($("#syName").value),pw=$("#syPw1").value;
+    if(!/^[a-z0-9._@+-]{3,64}$/.test(name)){msg.textContent="Usernames are 3 to 64 letters or numbers (and . _ - @ +), with no spaces.";return}
+    if(mode!=="in"){if(pw.length<8){msg.textContent="Use at least 8 characters for your password.";return}if(pw!==$("#syPw2").value){msg.textContent="The two passwords don't match.";return}}
+    go.disabled=true;msg.textContent=mode==="in"?"Signing in…":mode==="up"?"Creating your account…":"Checking your recovery code…";
+    try{if(mode==="in")await sySignIn(name,pw);else if(mode==="up")await sySignUp(name,pw);else await syRecover(name,$("#syCode").value,pw)}
+    catch(err){msg.textContent=err.message;go.disabled=false}};
+}
+async function sySignUp(name,pw){const p=await syDerive(pw,name,PW_ITER),code=syCode(),r=await syDerive(syCodeNorm(code),name,RC_ITER),dek=crypto.getRandomValues(new Uint8Array(32));
+  const res=await syCall("/signup",{name,auth:p.auth,rec:r.auth,wrapPwd:await syWrap(p.key,dek),wrapRec:await syWrap(r.key,dek),kdf:"pbkdf2-sha256:"+PW_ITER});
+  await syStart(name,res.token,dek);SY.ver=0;SY.base={};renderLists();sySync();syShowCode(code,true)}
+async function sySignIn(name,pw){const p=await syDerive(pw,name,PW_ITER),res=await syCall("/login",{name,auth:p.auth});let dek;
+  try{dek=await syUnwrap(p.key,res.wrapPwd)}catch(e){throw new Error("Couldn't unlock this account's data")}
+  await syStart(name,res.token,dek);SY.ver=0;SY.base={};renderLists();toast("Signed in. Syncing your things…");await sySync();toast("Signed in as "+name)}
+async function syRecover(name,code,pw){const rc=syCodeNorm(code);if(rc.replace(/-/g,"").length!==25)throw new Error("Recovery codes have 25 letters and numbers, like XXXXX-XXXXX-XXXXX-XXXXX-XXXXX.");
+  const r=await syDerive(rc,name,RC_ITER),first=await syCall("/recover",{name,rec:r.auth});let dek;try{dek=await syUnwrap(r.key,first.wrapRec)}catch(e){throw new Error("Couldn't unlock this account's data")}
+  const p=await syDerive(pw,name,PW_ITER),res=await syCall("/recover",{name,rec:r.auth,newAuth:p.auth,wrapPwd:await syWrap(p.key,dek)});
+  await syStart(name,res.token,dek);SY.ver=0;SY.base={};renderLists();await sySync();toast("Password changed and signed in")}
+function syShowCode(code,isNew){sheet(`<h2>${isNew?"Your account is ready":"Your new recovery code"}</h2><p><b>Save this recovery code.</b> It's the only way back into your account if you forget your password; WordAbide can't reset it for you.</p>
+  <p style="font:700 22px/1.4 ui-monospace,Menlo,monospace;letter-spacing:1px;background:var(--pan);padding:12px;border-radius:12px;text-align:center;word-break:break-all">${esc(code)}</p>
+  <div class="row"><button id="rcCopy">Copy</button><button id="rcSave">Save as a file</button></div>
+  <label style="display:flex;gap:10px;align-items:center;font-size:16px;margin:10px 0"><input type="checkbox" id="rcOk" style="width:22px;height:22px;min-height:0"> I've saved my recovery code somewhere safe</label>
+  <div class="row"><button class="pri" id="rcDone" disabled>Done</button></div>`);
+  $("#rcOk").onchange=e=>$("#rcDone").disabled=!e.target.checked;$("#rcDone").onclick=closeSheet;
+  $("#rcCopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Copied")}catch(e){toast("Couldn't copy; please write it down")}};
+  $("#rcSave").onclick=()=>{const txt=`WordAbide recovery code\nUsername: ${SY.user}\nRecovery code: ${code}\n\nKeep this safe. It lets you set a new password if you forget yours.\n`,name=`WordAbide recovery code ${SY.user}.txt`;
+    if(NATIVE){const u=WordAbideNative.saveFile(name,"text/plain",txt);toast(u?"Saved to your Downloads folder":"Couldn't save the file");return}
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1500);toast("Saved to your Downloads")}}
+function syAsk(title,body,btn,fields,go){sheet(`<h2>${title}</h2>${body}<form id="saF" class="stack">${fields}<button class="pri">${btn}</button><p id="saM" class="muted" style="margin:0"></p></form><div class="row"><button data-close>Cancel</button></div>`);
+  $("#saF").onsubmit=async e=>{e.preventDefault();const m=$("#saM"),b=$("#saF button.pri");b.disabled=true;m.textContent="Working…";try{await go();}catch(err){m.textContent=err.message;b.disabled=false}}}
+function syChangePw(){syAsk("Change password","","Change password",`<label>Current password<input type="password" id="cp0" autocomplete="current-password" required></label><label>New password<input type="password" id="cp1" autocomplete="new-password" minlength="8" required></label><label>Type the new password again<input type="password" id="cp2" autocomplete="new-password" required></label>`,async()=>{
+  if($("#cp1").value!==$("#cp2").value)throw new Error("The new passwords don't match.");if($("#cp1").value.length<8)throw new Error("Use at least 8 characters.");
+  const o=await syDerive($("#cp0").value,SY.user,PW_ITER),n=await syDerive($("#cp1").value,SY.user,PW_ITER);
+  const r=await syCall("/password",{token:SY.token,auth:o.auth,newAuth:n.auth,wrapPwd:await syWrap(n.key,SY.dek)});SY.token=r.token;store.set("syToken",r.token);closeSheet();toast("Password changed. Other devices will ask you to sign in again.")})}
+function syNewCode(){syAsk("New recovery code","<p>This replaces your old recovery code, which will stop working.</p>","Make a new code",`<label>Your password<input type="password" id="nc0" autocomplete="current-password" required></label>`,async()=>{
+  const o=await syDerive($("#nc0").value,SY.user,PW_ITER),code=syCode(),r=await syDerive(syCodeNorm(code),SY.user,RC_ITER);
+  await syCall("/newcode",{token:SY.token,auth:o.auth,rec:r.auth,wrapRec:await syWrap(r.key,SY.dek)});syShowCode(code,false)})}
+function sySignOut(){sheet(`<h2>Sign out?</h2><p>Your things stay saved in your account. On this phone:</p><div class="row"><button class="pri" id="soKeep">Sign out, keep them on this phone</button><button id="soWipe">Sign out and remove them from this phone</button></div><div class="row"><button data-close>Cancel</button></div>`);
+  const out=async wipe=>{try{await syCall("/logout",{token:SY.token})}catch(e){}syForget();if(wipe){SY.applying=true;lists=[];marks={hl:{},bm:{},nt:{}};journal=[];hist=[];["lists","marks","journal","hist"].forEach(k=>store.set(k,k==="marks"?marks:[]));SY.applying=false}closeSheet();renderLists();showChapter(cur[0],cur[1]);toast("Signed out")};
+  $("#soKeep").onclick=()=>out(false);$("#soWipe").onclick=()=>out(true)}
+function syDelete(){syAsk("Delete your account?","<p>This permanently deletes your account and everything saved in it online. It can't be undone. The copy on this phone stays until you remove it.</p>","Delete my account",`<label>Your password<input type="password" id="da0" autocomplete="current-password" required></label>`,async()=>{
+  const o=await syDerive($("#da0").value,SY.user,PW_ITER);await syCall("/delete",{token:SY.token,auth:o.auth});syForget();SY.user="";store.set("syUser","");closeSheet();renderLists();toast("Account deleted")})}
+syRestore();
+if(store.get("syUrlTest",""))window.__wa=c=>eval(c); // test builds only
+document.addEventListener("visibilitychange",()=>{if(SY.token)sySync()});
+setInterval(()=>{if(SY.token&&document.visibilityState==="visible")sySync()},120000);
+window.addEventListener("online",()=>{if(SY.token)sySync()});
+
 /* ---------- tabs & boot ---------- */
 function tab(t){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));["read","topics","search","lists","study"].forEach(x=>$("#p-"+x).hidden=x!==t);store.set("tab",t);if(t==="study"&&!$("#stBody").innerHTML)stHome()}
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
@@ -1234,7 +1380,7 @@ $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verB
 renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
 $("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
 tab(/[?&]today/.test(location.search)?"read":store.get("tab","read"));
-loadVersion(ver).then(async()=>{renderToday();wsUI();if(ST.on&&ver==="kjv")stLoad().then(()=>showChapter(cur[0],cur[1])).catch(()=>{});if(!store.get("welcomed",false))welcome();if(/[?&]today/.test(location.search)){history.replaceState(null,"",location.pathname);$("#today").scrollIntoView({block:"start"})}try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
+loadVersion(ver).then(async()=>{renderToday();if(SY.token)setTimeout(sySync,1500);wsUI();if(ST.on&&ver==="kjv")stLoad().then(()=>showChapter(cur[0],cur[1])).catch(()=>{});if(!store.get("welcomed",false))welcome();if(/[?&]today/.test(location.search)){history.replaceState(null,"",location.pathname);$("#today").scrollIntoView({block:"start"})}try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
 renderTopicHome("");
 }
 </script>
