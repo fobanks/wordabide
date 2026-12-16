@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.0",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="4.1",APP_DATE="16 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -408,16 +408,25 @@ function renderQueue(){
   $("#qList").innerHTML=queue.map((r,i)=>`<li><span>${esc(label(r))}</span><button data-qd="${i}" aria-label="Remove">Remove</button></li>`).join("")||"<li class='muted'>Empty</li>";
 }
 $("#qList").onclick=e=>{const i=e.target.dataset.qd;if(i==null)return;queue.splice(+i,1);store.set("queue",queue);stop();buildFlat();renderQueue();showNow()};
-async function setQueue(refs,start=true,mode=null){if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:mode&&typeof mode==="object"?mode:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
+// Where the current queue came from (e.g. "Teachings of Jesus › Parables of Jesus"), shown while playing.
+let qSrc=store.get("qsrc",""),ctxTop="";
+const srcPath=(...a)=>a.filter((x,i)=>x&&a.indexOf(x)===i).join(" › ");
+const secOf=g=>{const x=SECT.find(y=>(y.g||[]).includes(g));return x?x.n:""};
+function srcOfEl(b){if(b.closest(".promday"))return "Promise for today";const sub=b.closest(".promsub");if(sub&&b.closest("#topBody"))return srcPath(ctxTop,sub.querySelector("h3").textContent);
+  if(b.closest("#topBody"))return ctxTop;if(b.closest("#sBody"))return "Search";if(b.closest("#lBody"))return $("#lBody h2")?srcPath("Playlist",$("#lBody h2").textContent):"Saved";return ""}
+async function setQueue(refs,start=true,mode=null,src=""){qSrc=src||"";store.set("qsrc",qSrc);if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:mode&&typeof mode==="object"?mode:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
+function voiceOf(f){if(mvFor(f))return "My voice";if(nrOn()&&nrFor(f))return "Human narrator";
+  return aiOn()?(useCloud()?"Google HD voice":"Natural voice"):"Phone voice"}
 function showNow(){
   const f=flat[pos];
-  if(!f){$("#nowRefT").textContent="Nothing playing yet";$("#nowText").textContent="Choose a passage, promise or topic, then press Play.";$("#nowMeta").textContent="";return}
+  if(!f){if($("#nowSrc"))$("#nowSrc").innerHTML="";$("#nowRefT").textContent="Nothing playing yet";$("#nowText").textContent="Choose a passage, promise or topic, then press Play.";$("#nowMeta").textContent="";return}
   if(playing)histNote(f);
   const pt=f.part&&f.part.v===ver;
   $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v}${pt?" (part)":""} · ${ver.toUpperCase()}${mvFor(f)?" · your voice":""}`;
   $("#nowText").textContent=f.part?partText(B[f.b][f.c-1][f.v-1],f.part):(psSplit(f.b,f.c,f.v,B[f.b][f.c-1][f.v-1])||[,B[f.b][f.c-1][f.v-1]])[1];
   const need=+eff("rep");
   $("#nowMeta").textContent=`Verse ${pos+1} of ${flat.length}`+(playing?` · ${eff("by")==="passage"?"passage":"verse"} reading ${rep+1}${need?` of ${need}`:""}`:"");
+  const ns=$("#nowSrc");if(ns){ns.innerHTML=(qSrc?`<span><b>From:</b> ${esc(qSrc)}</span>`:"")+`<span><b>Voice:</b> ${esc(voiceOf(f))}</span>`}
 }
 // Split a verse into short pieces: long single utterances get cut off on some phones.
 function chunks(t){
@@ -548,11 +557,11 @@ function renderPlaylists(){
     ${l.refs.length?`<ul class="res">${l.refs.map((r,i)=>`<li><div class="r">${esc(label(r))}</div><div class="t scrip">${esc(textOf(r))}</div><div class="acts"><button data-a="play" data-i="${i}">Play</button><button data-a="up" data-i="${i}" aria-label="Move up">↑</button><button data-a="down" data-i="${i}" aria-label="Move down">↓</button><button data-a="rm" data-i="${i}">Remove</button></div></li>`).join("")}</ul>`:`<div class="empty muted">This playlist is empty. Add verses from Read, Topics or Search.</div>`}`;
     $("#lBack").onclick=()=>{openList=-1;renderLists()};
     if(l.refs.length&&!$("#p-lists").hidden)prepareRefs(l.refs,true,1,"#prepStat");
-    $("#lPlay").onclick=()=>l.refs.length&&setQueue(l.refs,true,"story");
+    $("#lPlay").onclick=()=>l.refs.length&&setQueue(l.refs,true,"story",srcPath("Playlist",l.name));
     $("#lRen").onclick=()=>{sheet(`<h2>Rename</h2><div class="row"><input id="rn" value="${esc(l.name)}" aria-label="Name"><button class="pri" id="rnOk">Save</button><button data-close>Cancel</button></div>`);$("#rnOk").onclick=()=>{l.name=$("#rn").value.trim()||l.name;saveLists();closeSheet();renderLists()}};
     $("#lDel").onclick=()=>{sheet(`<h2>Delete “${esc(l.name)}”?</h2><p class="muted">This can't be undone.</p><div class="row"><button class="pri" id="dOk">Delete</button><button data-close>Keep it</button></div>`);$("#dOk").onclick=()=>{lists.splice(openList,1);openList=-1;saveLists();closeSheet();renderLists()}};
     el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const i=+b.dataset.i,a=b.dataset.a;
-      if(a==="play")setQueue([l.refs[i]],true,"story");
+      if(a==="play")setQueue([l.refs[i]],true,"story",srcPath("Playlist",l.name));
       if(a==="rm")l.refs.splice(i,1);
       if(a==="up"&&i>0)[l.refs[i-1],l.refs[i]]=[l.refs[i],l.refs[i-1]];
       if(a==="down"&&i<l.refs.length-1)[l.refs[i+1],l.refs[i]]=[l.refs[i],l.refs[i+1]];
@@ -561,7 +570,7 @@ function renderPlaylists(){
   }
   el.innerHTML=`<h2>Your playlists</h2>`+(lists.length?`<ul class="res">${lists.map((l,i)=>`<li style="display:flex;gap:8px;align-items:center;justify-content:space-between"><button data-o="${i}" style="flex:1;text-align:left;border:0;background:none;padding:0"><b>${esc(l.name)}</b><br><span class="muted" style="font-size:14px">${l.refs.length} passages</span></button><button class="pri" data-p="${i}">Play</button></li>`).join("")}</ul>`:`<div class="empty"><p style="margin-top:0">No playlists yet.</p><p class="muted" style="margin-bottom:0">Open a topic and press “Save as playlist”, or choose verses in Read and add them. Playlists stay on this phone.</p></div>`);
   el.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{openList=+b.dataset.o;renderLists()});
-  el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const l=lists[+b.dataset.p];l.refs.length?setQueue(l.refs,true,"story"):toast("That playlist is empty")});
+  el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const l=lists[+b.dataset.p];l.refs.length?setQueue(l.refs,true,"story",srcPath("Playlist",l.name)):toast("That playlist is empty")});
 }
 
 /* ---------- results list (topics, search, related) ---------- */
@@ -570,7 +579,7 @@ function resultList(refs,hl,titles){
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-r]");if(!b)return;const r=b.dataset.r,a=b.dataset.a;
-  if(a==="play"){closeSheet();setQueue([r],true,"story")}
+  if(a==="play"){const sr=srcOfEl(b);closeSheet();setQueue([r],true,"story",sr)}
   if(a==="add")pickList([r]);
   if(a==="rel")related(r);
   if(a==="read"){closeSheet();const s=P(startOf(r));tab("read");showChapter(s[0],s[1],s[2])}
@@ -581,7 +590,7 @@ async function related(r){
   const first=r.split("-")[0];const refs=(XR[first]||[]).filter(x=>expand(x).length);
   if(isApi(ver)){try{await ensureRefs([first,...refs])}catch(e){sheet(`<p>${esc(e.message)}</p><button data-close>Close</button>`);return}}
   sheet(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Related to ${esc(label(first))}</h2><button data-close>Close</button></div>`+(refs.length?`<div class="row"><button class="pri" id="relPlay">Play all</button><button id="relSave">Save as playlist</button></div>`+resultList(refs):`<div class="empty muted">No related verses listed for this one.</div>`));
-  if(refs.length){$("#relPlay").onclick=()=>{closeSheet();setQueue([first,...refs],true,"story")};$("#relSave").onclick=()=>pickList([first,...refs])}
+  if(refs.length){$("#relPlay").onclick=()=>{closeSheet();setQueue([first,...refs],true,"story",srcPath("Related to "+label(first)))};$("#relSave").onclick=()=>pickList([first,...refs])}
 }
 
 /* ---------- topics ---------- */
@@ -644,7 +653,7 @@ const promCount=c=>c.s.reduce((n,x)=>n+x.r.length,0);
 function promToday(){const all=[];PROM.forEach((c,ci)=>c.s.forEach((x,si)=>x.r.forEach(r=>all.push([ci,si,r]))));
   const d=new Date(),day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);return all[(day*7919)%all.length]}
 const promHero=()=>`<button class="promhero" data-prom="home"><b>Promises of God</b><span>${PROM?PROM.reduce((a,c)=>a+promCount(c),0)+" promises in "+PROM.length+" groups, such as provision, protection, healing and peace":"Promises from Scripture, by subject"}</span></button>`;
-async function renderPromises(){collView=true;const el=$("#topBody");el.innerHTML='<p class="muted">Loading the promises…</p>';
+async function renderPromises(){collView=true;ctxTop="Promises";const el=$("#topBody");el.innerHTML='<p class="muted">Loading the promises…</p>';
   try{await promLoad()}catch(e){el.innerHTML='<div class="row"><button id="tBack">‹ Explore</button></div><div class="empty muted">Couldn\'t load the promises. Check your connection and try again.</div>';$("#tBack").onclick=()=>renderTopicHome($("#topIn").value);return}
   const n=PROM.reduce((a,c)=>a+promCount(c),0),[tci,,tr]=promToday();
   if(isApi(ver)&&!loadedRefs([tr]))try{await ensureRefs([tr])}catch(e){}
@@ -662,9 +671,9 @@ async function openPromCat(ci,si){await promLoad();const c=PROM[ci];if(!c)return
   (PROM[ci+1]?`<div class="row" style="margin-top:18px"><button data-pc="${ci+1}">Next: ${esc(PROM[ci+1].c)} ›</button></div>`:"");
   const save=(name,refs)=>{lists.push({name,refs:refs.slice()});saveLists();renderLists();toast(`Saved “${name}” to your playlists`)};
   $("#pBack").onclick=()=>renderPromises();
-  $("#pcPlay").onclick=()=>setQueue(all,true);$("#pcSave").onclick=()=>save("Promises: "+c.c,all);
+  ctxTop=srcPath("Promises",c.c);$("#pcPlay").onclick=()=>setQueue(all,true,null,ctxTop);$("#pcSave").onclick=()=>save("Promises: "+c.c,all);
   el.querySelectorAll("[data-psj]").forEach(b=>b.onclick=()=>{const t=$("#ps"+b.dataset.psj);t&&window.scrollTo({top:t.offsetTop-80,behavior:"smooth"})});
-  el.querySelectorAll("[data-psp]").forEach(b=>b.onclick=()=>setQueue(c.s[+b.dataset.psp].r,true));
+  el.querySelectorAll("[data-psp]").forEach(b=>b.onclick=()=>setQueue(c.s[+b.dataset.psp].r,true,null,srcPath("Promises",c.c,c.s[+b.dataset.psp].t)));
   el.querySelectorAll("[data-pss]").forEach(b=>b.onclick=()=>save("Promises: "+c.s[+b.dataset.pss].t,c.s[+b.dataset.pss].r));
   warmRef(all[0],true);prepareRefs(all,true,1,"#prepStat");
   const t=si!=null&&$("#ps"+si);window.scrollTo({top:(t?t.offsetTop:$("#topBody").offsetTop)-80})}
@@ -692,13 +701,13 @@ function exBack(){const q=$("#topIn").value.trim();if(EXSEC&&!q)renderSection(EX
 function renderSection(id){const x=SECT.find(y=>y.id===id);if(!x)return renderTopicHome("");
   if(id==="promises"){EXSEC=null;return renderPromises()}
   const gs=sectGroups(x);if(gs.length===1){EXSEC=null;openGroup(gs[0]);return}
-  EXSEC=id;collView=true;const el=$("#topBody");
+  EXSEC=id;collView=true;ctxTop="";const el=$("#topBody");
   if(id==="topics"){el.innerHTML=`<div class="row"><button id="sxBack">‹ Explore</button></div><h2>Popular topics</h2><p class="muted" style="margin-top:0">${TOP?`Tap a topic, or type any subject in the box above to search all ${Object.keys(TOP).length.toLocaleString("en-GB")} topics.`:"Loading topics…"}</p><div class="chips">${FEAT.filter(t=>!TOP||TOP[t]).map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
   else el.innerHTML=`<div class="row"><button id="sxBack">‹ Explore</button></div><h2>${esc(x.n)}</h2><p class="muted" style="margin-top:0">${esc(x.d)}</p><div class="promgrid">${gs.map(gi=>{const g=COLL[gi];return `<button class="promcat" data-grp="${gi}"><b>${esc(groupName(g.g))}</b><span class="muted">${g.items.length} passages · ${g.items.slice(0,4).map(i=>esc(i[0])).join(" · ")}${g.items.length>4?" …":""}</span></button>`}).join("")}</div>`;
   $("#sxBack").onclick=()=>{EXSEC=null;renderTopicHome("")};window.scrollTo({top:$("#topBody").offsetTop-80})}
 function promDayHTML(){if(!PROM)return"";const[tci,,tr]=promToday();if(isApi(ver)&&!loadedRefs([tr]))return"";
   return `<div class="promday small"><div class="muted" style="font-size:13px">Promise for today · ${esc(PROM[tci].c)}</div><div class="r">${esc(label(tr))}</div><div class="t scrip">${esc(textOf(tr))}</div><div class="acts"><button class="pri" data-a="play" data-r="${tr}">Play</button><button data-prom="home">All promises</button></div></div>`}
-function renderTopicHome(q){collView=false;EXSEC=null;if(!PROM)promLoad().then(()=>{if(!collView)renderTopicHome($("#topIn").value)}).catch(()=>{});
+function renderTopicHome(q){collView=false;EXSEC=null;ctxTop="";if(!PROM)promLoad().then(()=>{if(!collView)renderTopicHome($("#topIn").value)}).catch(()=>{});
   const el=$("#topBody");q=(q||"").trim().toLowerCase();
   if(!q){el.innerHTML=promDayHTML()+`<div class="exgrid">${SECT.map(x=>`<button class="extile" data-sec="${x.id}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span><span class="muted">${sectCount(x)}</span></button>`).join("")}</div><p class="muted" style="font-size:14px">Or type above to search every promise, prayer, story and topic.</p>`;if(!TOP)getJSON("topics").then(t=>{TOP=t;if(!collView&&!$("#topIn").value.trim())renderTopicHome("")}).catch(()=>{});return}
   const m=collMatches(q);
@@ -714,7 +723,8 @@ async function openRefs(title,sub,refs,titles){
   if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}
   $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Explore</button></div><h2>${esc(title)}</h2><p class="muted" style="margin-top:0">${esc(sub)}</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs,null,titles);
   $("#tBack").onclick=exBack;if(EXSEC)$("#tBack").textContent="‹ "+SECT.find(y=>y.id===EXSEC).n;
-  $("#tPlay").onclick=()=>setQueue(refs,true,"story");
+  ctxTop=/ passages$/.test(sub)?srcPath(secOf(title)||(EXSEC&&SECT.find(y=>y.id===EXSEC).n),title):srcPath(secOf(sub),sub,title);
+  $("#tPlay").onclick=()=>setQueue(refs,true,"story",ctxTop);
   $("#tSave").onclick=()=>{lists.push({name:title,refs});saveLists();renderLists();toast("Saved as a playlist")};
   collView=true;warmRef(refs[0],true);prepareRefs(refs,true,1,"#prepStat");window.scrollTo({top:$("#topBody").offsetTop-80});
 }
@@ -725,7 +735,7 @@ async function openTopic(t){collView=true;
   if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}window.scrollTo({top:$("#topBody").offsetTop-80});
   $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Topics</button></div><h2>${esc(t[0].toUpperCase()+t.slice(1))}</h2><p class="muted" style="margin-top:0">${refs.length} passages, most helpful first.</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs);
   $("#tBack").onclick=exBack;if(EXSEC)$("#tBack").textContent="‹ "+SECT.find(y=>y.id===EXSEC).n;
-  $("#tPlay").onclick=()=>setQueue(refs,true,"story");
+  ctxTop=srcPath("Popular topics",t[0].toUpperCase()+t.slice(1));$("#tPlay").onclick=()=>setQueue(refs,true,"story",ctxTop);
   $("#tSave").onclick=()=>{lists.push({name:t[0].toUpperCase()+t.slice(1),refs});saveLists();renderLists();toast("Saved as a playlist")};
   prepareRefs(refs,true,1,"#prepStat");
 }
@@ -746,7 +756,7 @@ $("#sForm").onsubmit=async e=>{
   const cm=collMatches(q);const cmH=cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div><h2>Verses</h2>`:"";
   let ph=[];if(!out.length){try{ph=await phraseFind(q);if(api&&ph.length)await ensureRefs(ph)}catch(err){ph=[]}}
   $("#sBody").innerHTML=(ph.length?cmH.replace("<h2>Verses</h2>",""):cmH)+phraseHTML(ph)+(ph.length&&cmH?"<h2>Verses</h2>":"")+(out.length?`<p class="muted">${api?`Searched the KJV wording; showing the first ${shown.length} of ${out.length.toLocaleString("en-GB")} matching verses in the ${ver.toUpperCase()}.`:`${out.length.toLocaleString("en-GB")} verses${out.length>150?", first 150 shown":""}.`}</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown,t=>t.replace(re,"<mark>$1</mark>")):`<div class="empty muted">No verses contain that in the ${ver.toUpperCase()}. Different translations word things differently, so try another translation or fewer words.<p><button data-smean>Search by meaning instead</button></p></div>`);
-  if(out.length){$("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown)}
+  if(out.length){$("#sPlay").onclick=()=>setQueue(shown,true,"story",srcPath("Search","“"+q+"”"));$("#sSave").onclick=()=>pickList(shown)}
 };
 
 // ---- Closest wording: finds a well-known Bible phrase even when it's quoted from memory or a modern translation ----
@@ -825,7 +835,7 @@ async function semSearch(q,go){
   el.innerHTML=(cm.groups.length||cm.items.length?`<h2>Prayers and stories</h2><div class="chips">${collChips(cm)}</div>`:"")+phH
     +(r.topics.length?`<h2>Related topics</h2><div class="chips">${r.topics.map(t=>`<button data-stop="${esc(t)}">${esc(t[0].toUpperCase()+t.slice(1))}</button>`).join("")}</div>`:"")
     +`<h2>${ph.length?"Similar in meaning":"Verses"}</h2><p class="muted">The ${shown.length} verses closest in meaning, best first.</p><div class="row"><button class="pri" id="sPlay">Play these</button><button id="sSave">Save as playlist</button></div>`+resultList(shown);
-  $("#sPlay").onclick=()=>setQueue(shown,true,"story");$("#sSave").onclick=()=>pickList(shown,q[0].toUpperCase()+q.slice(1));
+  $("#sPlay").onclick=()=>setQueue(shown,true,"story",srcPath("Search by meaning","“"+q+"”"));$("#sSave").onclick=()=>pickList(shown,q[0].toUpperCase()+q.slice(1));
 }
 idbGet("ort-wasm-1.22").then(w=>{SEM.wasm=!!w});
 $("#sBody").addEventListener("click",e=>{const b=e.target.closest("[data-stop],[data-smean]");if(!b)return;if(b.dataset.smean!=null){$("#sMode").value="mean";$("#sForm").requestSubmit();return}tab("topics");openTopic(b.dataset.stop)});
@@ -854,7 +864,7 @@ function paintSel(){
 }
 $("#verses").onclick=e=>{const nb=e.target.closest("[data-note]");if(nb){e.stopPropagation();editNote(nb.dataset.note);return}const p=e.target.closest("p[data-v]");if(!p)return;const v=+p.dataset.v;
   if(!selA||selB)selA=v,selB=null;else if(v===selA)selA=null;else selB=v;paintSel();clearTimeout(warmSel.t);warmSel.t=setTimeout(warmSel,600)};
-$("#selPlay").onclick=()=>setQueue([selRef()]);
+$("#selPlay").onclick=()=>setQueue([selRef()],true,null,"Read");
 $("#selPart").onclick=()=>partSheet(selRef());
 $("#selRec").onclick=()=>mvSheet(selRef());
 $("#offOpen").onclick=()=>{savedView="off";store.set("savedView","off");tab("lists");renderLists()};
@@ -883,9 +893,9 @@ function partSheet(ref,pre){
   $("#sheetIn").querySelectorAll("[data-pa]").forEach(el=>el.onclick=()=>{a=+el.dataset.pa;z=+el.dataset.pz;picking=false;paint()});
   const pref=()=>a===1&&z===w.length?base:`${base}~${a+off}~${z+off}~${ver}`;
   $("#ptRep").onchange=e=>store.set("partRep",e.target.value);
-  $("#ptPlay").onclick=()=>{if(!a)return;const r=pref(),rp=$("#ptRep").value;store.set("partRep",rp);closeSheet();setQueue([r],true,{by:"verse",rep:rp,loop:"0"})};
+  $("#ptPlay").onclick=()=>{if(!a)return;const r=pref(),rp=$("#ptRep").value;store.set("partRep",rp);closeSheet();setQueue([r],true,{by:"verse",rep:rp,loop:"0"},"Play part")};
   $("#ptAdd").onclick=()=>{if(!a)return;pickList([pref()])};
-  $("#ptAll").onclick=()=>{closeSheet();setQueue([base])};
+  $("#ptAll").onclick=()=>{closeSheet();setQueue([base],true,null,"Read")};
   $("#ptRec").onclick=()=>{if(!a){toast("Choose the words first");return}mvSheet(pref())};
   paint()}
 $("#selAdd").onclick=()=>pickList([selRef()]);
@@ -980,7 +990,7 @@ function renderLists(){
   if(isApi(ver)&&!loadedRefs(refs)){el.innerHTML=loadingHTML;ensureRefs(refs).then(renderLists).catch(e=>apiErr(e,el));return}
   const hg=savedView==="hl"?hlGroups():null;
   el.innerHTML=`<h2>${title}</h2><div class="row"><button class="pri" id="mPlay">Play all</button><button id="mSave">Save as playlist</button></div><ul class="res">${refs.map((r,i)=>`<li${hg?` class="hl-${hg[i].k}" style="padding-left:10px;border-radius:10px"`:""}><div class="r">${esc(label(r))}${savedView!=="hl"?" · "+esc(fmtDate((marks[savedView][r]||{}).t||0)):""}</div>${savedView==="nt"?`<div style="white-space:pre-wrap;margin:4px 0">${esc(marks.nt[r].x)}</div>`:""}<div class="t scrip">${esc(textOf(r))}</div><div class="acts"><button data-a="play" data-r="${r}">Play</button><button data-a="read" data-r="${r}">Open chapter</button>${savedView==="nt"?`<button data-ne="${r}">Edit note</button>`:`<button data-mx="${r}">Remove</button>`}</div></li>`).join("")}</ul>`;
-  $("#mPlay").onclick=()=>setQueue(refs,true,"story");$("#mSave").onclick=()=>pickList(refs);
+  $("#mPlay").onclick=()=>setQueue(refs,true,"story",srcPath("Saved",title));$("#mSave").onclick=()=>pickList(refs);
   el.querySelectorAll("[data-ne]").forEach(b=>b.onclick=()=>editNote(b.dataset.ne));
   el.querySelectorAll("[data-mx]").forEach(b=>b.onclick=()=>{const r=b.dataset.mx;if(savedView==="bm")delete marks.bm[r];else expand(r).forEach(([bb,c,v])=>delete marks.hl[vkey(bb,c,v)]);saveMarks();renderLists();showChapter(cur[0],cur[1])});
 }
@@ -1017,7 +1027,7 @@ async function renderToday(){const el=$("#today");if(!el)return;
   if(isApi(ver)&&!loadedRefs([ref])){el.innerHTML=`<div class="tcard"><div class="r">Today</div><p class="muted">Loading…</p></div>`;try{await ensureRefs([ref])}catch(e){el.innerHTML="";return}}
   const f=flat[pos],cont=f&&queue.length?(queue[f.qi]?label(queue[f.qi]):""):"";
   el.innerHTML=`<div class="tcard"><div class="r">Today · ${esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}))}</div><div class="tref">${esc(label(ref))}</div><p class="scrip tt">${esc(textOf(ref))}</p><div class="row" style="margin:0"><button class="pri" id="tdPlay">Play today's verse</button><button id="tdRem">Daily reminder</button>${cont?`<button id="tdCont">Carry on: ${esc(cont)}</button>`:""}</div></div>`;
-  $("#tdPlay").onclick=()=>setQueue([ref],true);$("#tdRem").onclick=reminderSheet;if(cont)$("#tdCont").onclick=()=>play();}
+  $("#tdPlay").onclick=()=>setQueue([ref],true,null,"Verse for today");$("#tdRem").onclick=reminderSheet;if(cont)$("#tdCont").onclick=()=>play();}
 function reminderSheet(){const t=store.get("remTime","07:00");
   sheet(`<h2>Daily reminder</h2><p>Choose a time and WordAbide will add a daily reminder to your Google Calendar. Tapping the reminder opens WordAbide on today's verse.</p><div class="row"><label class="muted" style="display:grid;gap:4px;font-size:13px">Time<input type="time" id="remT" value="${esc(t)}"></label></div><div class="row"><button class="pri" id="remG">Add to Google Calendar</button><button id="remI">Other calendar app</button><button data-close>Cancel</button></div><p class="muted" style="font-size:13px">Your calendar app then sends the reminder, even when WordAbide is closed. To change or stop it, edit the “WordAbide” event in your calendar.</p>`);
   const parts=()=>{const v=$("#remT").value||"07:00";store.set("remTime",v);const[h,m]=v.split(":").map(Number);const d=new Date();d.setHours(h,m,0,0);if(d<new Date())d.setDate(d.getDate()+1);const e=new Date(d.getTime()+10*6e4);const f=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,"0")}${String(x.getDate()).padStart(2,"0")}T${String(x.getHours()).padStart(2,"0")}${String(x.getMinutes()).padStart(2,"0")}00`;return{s:f(d),e:f(e)}};
@@ -1090,7 +1100,7 @@ async function stShow(k,more){const el=$("#stBody");el.innerHTML=`<p class="mute
   stIndex();if(!ST.dict[k]){el.innerHTML=`<div class="empty muted">There's no Strong's entry ${esc(k)}. Hebrew numbers run H1 to H8674 and Greek G1 to G5624.</div>`;return}
   stRemember(k);ST.view=k;$("#stIn").value=k;const refs=ST.idx[k]||[],lim=more||60;
   el.innerHTML=stEntryHTML(k)+`<div class="row"><button class="pri" id="stPlay">Play all ${refs.length}</button><button id="stSave">Save as playlist</button><button id="stNote2">Write a study note</button></div><p class="muted" style="font-size:14px">Verses are shown in the KJV, with the word that translates ${esc(k)} highlighted.</p><ul class="res">${refs.slice(0,lim).map(r=>`<li><div class="r">${esc(label(r))}</div><div class="t scrip">${stMark(r,k)}</div><div class="acts"><button data-a="play" data-r="${r}">Play</button><button data-a="add" data-r="${r}">Add to playlist</button><button data-a="read" data-r="${r}">Open chapter</button></div></li>`).join("")}</ul>`+(refs.length>lim?`<div class="row"><button id="stMore">Show more (${refs.length-lim} left)</button></div>`:"");
-  $("#stPlay").onclick=()=>setQueue(refs,true,"story");$("#stSave").onclick=()=>pickList(refs);$("#stNote2").onclick=()=>stNote(k);
+  $("#stPlay").onclick=()=>setQueue(refs,true,"story",srcPath("Word study",k));$("#stSave").onclick=()=>pickList(refs);$("#stNote2").onclick=()=>stNote(k);
   const mb=$("#stMore");if(mb)mb.onclick=()=>stShow(k,lim+100);window.scrollTo({top:$("#p-study").offsetTop-60})}
 async function stSearch(q){q=q.trim();const el=$("#stBody");if(!q){stHome();return}
   const num=q.replace(/\s+/g,"").match(/^([GgHh])0*(\d{1,4})$/);if(num){stShow(num[1].toUpperCase()+num[2]);return}
@@ -1324,7 +1334,7 @@ async function mvRender(el){
   (all.length?`<ul class="res">${all.map(([k,v])=>`<li><div class="r">${esc(label(v.ref))} · ${esc(String(v.ver||"").toUpperCase())} · ${esc((+v.dur||0).toFixed(1))} s</div><div class="acts"><button data-mvp="${esc(k)}">▶ Listen</button><button data-mvq="${esc(v.ref)}">Play on repeat</button><button data-mvr="${esc(v.ref)}">Record again</button><button data-mvd="${esc(k)}">Delete</button></div></li>`).join("")}</ul>`:`<div class="empty muted">No recordings yet.</div>`);
   $("#mvUse").onchange=e=>{opt.mv=e.target.checked?"on":"off";store.set("opt",opt);showChapter(cur[0],cur[1])};
   el.querySelectorAll("[data-mvp]").forEach(b=>b.onclick=async()=>{const r=await idbGet(b.dataset.mvp,"mv");if(!r||!r.blob)return;try{MV.audio&&MV.audio.pause()}catch(e){}MV.audio=new Audio(URL.createObjectURL(r.blob));MV.audio.play().catch(()=>{})});
-  el.querySelectorAll("[data-mvq]").forEach(b=>b.onclick=()=>setQueue([b.dataset.mvq],true,{by:"verse",rep:"0",loop:"0"}));
+  el.querySelectorAll("[data-mvq]").forEach(b=>b.onclick=()=>setQueue([b.dataset.mvq],true,{by:"verse",rep:"0",loop:"0"},"My voice recordings"));
   el.querySelectorAll("[data-mvr]").forEach(b=>b.onclick=()=>mvSheet(b.dataset.mvr));
   el.querySelectorAll("[data-mvd]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this recording?"))return;await mvDel(b.dataset.mvd);renderLists();showChapter(cur[0],cur[1])});
 }
