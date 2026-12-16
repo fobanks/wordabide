@@ -26,13 +26,15 @@ nav.toc li{break-inside:avoid;margin:2px 0}
 b.ui{font-weight:700;color:var(--acc)}
 ol li,ul li{margin:4px 0}
 @media(max-width:520px){nav.toc ol{columns:1}}
+/* Older Safari (before iOS 17.5) has no light-dark(): the same colours, set the old way. */
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:#ffffff;--ink:#1d1520;--mut:#6d6172;--acc:#6e1d5a;--pan:#f3ebf4;--line:#e2d6e5}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--pan:#22172a;--line:#3a2b40}}:root[data-theme=dark]{color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--pan:#22172a;--line:#3a2b40}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <a class="back" href="./">‹ Back to WordAbide</a>
 <h1>WordAbide user manual</h1>
-<p class="muted">For WordAbide version 3.8 and later · December 2026</p>
+<p class="muted">For WordAbide version 3.9 and later · December 2026</p>
 <p>WordAbide is a place to read and listen to Scripture slowly: one verse or passage at a time, repeated as often as you like, so the words can sink in. This manual explains everything it can do.</p>
 
 <nav class="toc" aria-label="Contents"><ol>
@@ -91,6 +93,7 @@ ol li,ul li{margin:4px 0}
 <li><b class="ui">Write a reflection</b> under the player opens your journal. See <a href="#saved">Saved</a>.</li>
 </ul>
 
+<p><b>On a computer</b>, you can also use the keyboard: <b>Space</b> plays or pauses, the <b>left and right arrow keys</b> go to the previous or next verse, and <b>Esc</b> closes a window or clears your selection.</p>
 <h3 id="part">Listening to part of a verse</h3>
 <p>Long verses often have a phrase you want to dwell on, such as “I will fear no evil” in Psalm 23:4. To repeat just that part:</p>
 <ol>

@@ -2,10 +2,10 @@
 // App files live in a cache named for the version (replaced on each update). Data files (Bible text, topics,
 // Strong's, related verses) live in a separate cache that survives updates; when a data file changes, raise its
 // number in DV so phones fetch the new copy once.
-const C = "wordabide-v34";
+const C = "wordabide-v35";
 const D = "wordabide-data";
 const DV = { kjv: 1, topics: 2, daily: 1, promises: 1, xref: 2, kjvs: 1, strongs: 1 };
-const CORE = ["./", "index.html", "app.js?v=3.8", "manifest.webmanifest", "icons/icon-192.png", "data/keep.mp3", "manual.html"];
+const CORE = ["./", "index.html", "app.js?v=3.9", "manifest.webmanifest", "icons/icon-192.png", "data/keep.mp3", "manual.html"];
 const PRE = ["kjv", "topics", "daily", "promises"];
 const dname = u => { const m = u.pathname.match(/\/data\/([a-z]+)\.json$/); return m && DV[m[1]] ? m[1] : null; };
 const dkey = (u, n) => u.origin + u.pathname + "?dv=" + DV[n];

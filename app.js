@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="3.8",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="3.9",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -42,7 +42,7 @@ async function apiCopyright(v){
   try{const id=await apiBibleId(v);const j=await apiGet("/bibles/"+id);const c=String(j.data&&j.data.copyright||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();apiCopy[v]={t:Date.now(),c};store.set("apiCopy",apiCopy);renderCopyright()}catch(e){}
 }
 function renderCopyright(){
-  $("#licCopy").innerHTML=Object.keys(APIV).map(k=>{const a=APIV[k];const extra=apiCopy[k]&&apiCopy[k].c&&apiCopy[k].c!==a.cite?`<br><span>${esc(apiCopy[k].c)}</span>`:"";return `<p id="c-${k}">Scripture quotations marked (${a.abbr}) are taken from ${/^The /.test(a.name)?"":"the "}${esc(a.name)}. ${esc(a.cite)} The ${a.abbr} text may not be quoted in any publication made available to the public by a Creative Commons license and may not be translated into any other language. <a href="${a.url}" target="_blank" rel="noopener">${a.url.replace("https://","")}</a>${extra}</p>`}).join("");
+  $("#licCopy").innerHTML=Object.keys(APIV).map(k=>{const a=APIV[k];const extra=apiCopy[k]&&apiCopy[k].c&&apiCopy[k].c!==a.cite?` ${esc(apiCopy[k].c)}`:"";return `<p id="c-${k}">Scripture quotations marked (${a.abbr}) are taken from ${/^The /.test(a.name)?"":"the "}${esc(a.name)}. ${esc(a.cite)}${extra}</p>`}).join("");
 }
 function parseJsonContent(content){
   const out=[];let found=false;
@@ -401,14 +401,14 @@ $("#vPrev").onclick=()=>{
 let queue=store.get("queue",[]),flat=[],pos=0,rep=0,playing=false,timer=null,watch=null,sleepAt=0,wake=null,token=0;
 function buildFlat(){flat=[];queue.forEach((r,qi)=>{const part=partOf(r);expand(r).forEach((x,j)=>flat.push({b:x[0],c:x[1],v:x[2],qi,first:j===0,part}))})}
 function renderQueue(){
-  $("#qCount").textContent=queue.length;
+  $("#qCount").textContent=queue.length;$("#stage").classList.toggle("hasq",queue.length>0);
   $("#qList").innerHTML=queue.map((r,i)=>`<li><span>${esc(label(r))}</span><button data-qd="${i}" aria-label="Remove">Remove</button></li>`).join("")||"<li class='muted'>Empty</li>";
 }
 $("#qList").onclick=e=>{const i=e.target.dataset.qd;if(i==null)return;queue.splice(+i,1);store.set("queue",queue);stop();buildFlat();renderQueue();showNow()};
 async function setQueue(refs,start=true,mode=null){if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:mode&&typeof mode==="object"?mode:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
 function showNow(){
   const f=flat[pos];
-  if(!f){$("#nowRefT").textContent="Nothing playing yet";return}
+  if(!f){$("#nowRefT").textContent="Nothing playing yet";$("#nowText").textContent="Choose a passage, promise or topic, then press Play.";$("#nowMeta").textContent="";return}
   if(playing)histNote(f);
   const pt=f.part&&f.part.v===ver;
   $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v}${pt?" (part)":""} · ${ver.toUpperCase()}${mvFor(f)?" · your voice":""}`;
@@ -888,6 +888,17 @@ $("#selAdd").onclick=()=>pickList([selRef()]);
 $("#selRel").onclick=()=>related(selRef());
 $("#selHL").onclick=()=>markHL(selRef());$("#selBM").onclick=()=>{markBM(selRef())};$("#selNote").onclick=()=>editNote(selRef());
 $("#selClear").onclick=()=>{selA=selB=null;paintSel()};
+// "Copyright" links open the folded copyright section
+document.addEventListener("click",e=>{const a=e.target.closest('a[href="#copyright"]');if(a){const d=$("#copyDet");if(d)d.open=true}});
+if(location.hash==="#copyright"&&$("#copyDet"))$("#copyDet").open=true;
+// On wide screens the Now playing list is open by default
+if(matchMedia("(min-width:760px)").matches&&$("#queue"))$("#queue").open=true;
+// Keyboard on computers: Space play/pause, arrows previous/next, Esc closes a sheet or clears the selection
+document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target,typing=t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable);
+  if(e.key==="Escape"){if($("#sheet").classList.contains("show"))closeSheet();else if(selA){selA=selB=null;paintSel()}return}
+  if(typing||$("#sheet").classList.contains("show"))return;
+  if(e.key===" "&&!(t&&t.tagName==="BUTTON")){e.preventDefault();$("#playBtn").click()}
+  else if(e.key==="ArrowRight"){e.preventDefault();$("#nextBtn").click()}else if(e.key==="ArrowLeft"){e.preventDefault();$("#prevBtn").click()}});
 $("#bookSel").onchange=e=>showChapter(+e.target.value,1);
 $("#chSel").onchange=e=>showChapter(cur[0],+e.target.value);
 $("#chNext").onclick=()=>{const[b,c]=cur;if(c<B[b].length)showChapter(b,c+1);else if(b<65)showChapter(b+1,1)};

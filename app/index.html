@@ -19,6 +19,8 @@ a{color:var(--acc)}
 .box{background:var(--pan);border-radius:14px;padding:12px 16px;margin:14px 0}
 .muted{color:var(--mut)}
 ol li{margin:6px 0}
+/* Older Safari (before iOS 17.5) has no light-dark(): the same colours, set the old way. */
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:#fff;--ink:#1d1520;--mut:#6d6172;--acc:#6e1d5a;--accInk:#fff;--pan:#f3ebf4}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--accInk:#1d0b18;--pan:#22172a}}:root[data-theme=dark]{color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--accInk:#1d0b18;--pan:#22172a}}
 </style>
 </head>
 <body><div class="wrap">

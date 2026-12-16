@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' https://pkg.api.bible; worker-src 'self' blob:; connect-src 'self' blob: data: https://fums.api.bible https://wordabide-bible.fobanks.workers.dev https://wordabide-sync.fobanks.workers.dev https://rest.api.bible https://texttospeech.googleapis.com; img-src 'self' data: blob: https://fums.api.bible; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="WordAbide">
+<meta name="format-detection" content="telephone=no">
 <title>WordAbide Scripture Meditation</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#6e1d5a">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Figtree:wght@400;600;700&display=swap">
 <style>
@@ -36,6 +41,43 @@ select,input{min-height:44px;border-radius:12px;border:1px solid var(--line);bac
 .exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:12px 0}.extile{display:grid;gap:4px;align-content:start;text-align:left;padding:14px;min-height:112px;border-radius:16px;background:var(--pan);border:1px solid var(--line);color:var(--ink);font:inherit}.extile b{font-size:17px;font-family:Literata,Georgia,serif;color:var(--acc)}.extile span{font-size:13.5px;line-height:1.35}.extile[data-sec="promises"]{background:var(--acc);border-color:var(--acc)}.extile[data-sec="promises"] b,.extile[data-sec="promises"] span{color:var(--accInk)}.promday.small .t{font-size:17px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .pstitle{font-style:italic;color:var(--mut);font-size:.82em;margin:4px 0 -2px}
 .offl .r{font-weight:600}
+/* layout refinements (v3.9) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,select{-webkit-tap-highlight-color:transparent}
+textarea{font-size:16px}
+.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+#repLine{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px}
+#repLine select{width:100%}
+#stage:not(.hasq) #qRow{display:none}
+.row.navrow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 44px 44px;gap:8px}
+.navrow button{padding:0}
+.hintrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
+#readHint{font-size:14px;margin:0}
+#wsBtn{min-height:36px;font-size:14px;padding:0 12px;border-radius:999px;flex:none}
+.bar{padding:8px 0 calc(10px + env(safe-area-inset-bottom));gap:6px}
+.bar>button{min-height:38px;padding:0 11px;font-size:15px}
+.selTop{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+#selLbl{font-weight:700;font-size:15px}
+#selClear{min-height:32px;width:36px;padding:0;border-radius:999px;border-color:transparent;background:var(--pan);font-size:14px}
+.row.sform{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.sform #sIn{grid-column:1/-1}
+#sheetIn{max-height:85vh;max-height:85dvh;padding-bottom:calc(26px + env(safe-area-inset-bottom))}
+#toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+footer details summary{cursor:pointer;font-weight:600;min-height:32px}
+kbd{font:600 12px Figtree,sans-serif;border:1px solid var(--line);border-radius:6px;padding:1px 5px;background:var(--pan)}
+.keys{display:none;font-size:13px;margin-top:10px}
+@media(max-width:759px){
+  #stage{padding:14px 14px 12px}
+  #stage:not(.on):not(.hasq) #nowText{font-size:19px;min-height:0;margin:6px 0 4px}
+  .transport{margin-top:10px}.transport button{min-height:58px}
+  #optBox,#queue{margin-top:8px}
+}
+@media(max-width:400px){nav.tabs .wrap{gap:2px}nav.tabs button{font-size:15px;padding:0 4px}.bar>button{font-size:14px;padding:0 9px;min-height:36px}}
+/* laptops and desktops: a wider reading column, hover and keyboard hints */
+@media(min-width:1200px){.wrap{max-width:900px}.verses p{font-size:19px}}
+@media(hover:hover) and (pointer:fine){.verses p:hover{background:var(--pan)}button:hover{border-color:var(--acc)}.keys{display:block}}
+/* Older Safari (before iOS 17.5) has no light-dark(): the same colours, set the old way. */
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:#ffffff;--ink:#1d1520;--mut:#6d6172;--acc:#6e1d5a;--accInk:#fff;--pan:#f3ebf4;--line:#e2d6e5;--hi:#fbe7b8}.hl-y{background:#fff1a8}.hl-g{background:#d6f2d0}.hl-b{background:#d5e8fb}.hl-p{background:#fbdbe9}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--accInk:#1d0b18;--pan:#22172a;--line:#3a2b40;--hi:#4a3520}:root:not([data-theme=light]) .hl-y{background:#4d4416}:root:not([data-theme=light]) .hl-g{background:#1f3d22}:root:not([data-theme=light]) .hl-b{background:#1b3049}:root:not([data-theme=light]) .hl-p{background:#4a2034}}:root[data-theme=dark]{color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--accInk:#1d0b18;--pan:#22172a;--line:#3a2b40;--hi:#4a3520}:root[data-theme=dark] .hl-y{background:#4d4416}:root[data-theme=dark] .hl-g{background:#1f3d22}:root[data-theme=dark] .hl-b{background:#1b3049}:root[data-theme=dark] .hl-p{background:#4a2034}}
 </style>
 </head>
 <body>
@@ -78,7 +120,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
 <p id="apiLine" class="muted" style="display:none;font-size:13px;margin:0 0 6px">Scripture text via <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a> · <a href="#copyright">Copyright</a></p>
 <section id="stage" aria-live="polite">
   <div id="nowRef"><span id="ring"></span><span id="nowRefT">Nothing playing yet</span></div>
-  <p id="nowText" class="scrip">Pick a chapter, a topic or a search result, then press Play. Each verse can repeat as many times as you like, with a pause between.</p>
+  <p id="nowText" class="scrip">Choose a passage, promise or topic, then press Play.</p>
   <div id="nowMeta" class="muted"></div>
   <div class="transport">
     <button id="prevBtn" aria-label="Previous verse"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg><span>Previous</span></button>
@@ -86,7 +128,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <button id="nextBtn" aria-label="Next verse"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg><span>Next</span></button>
     <button id="stopBtn" aria-label="Stop"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M6 6h12v12H6z"/></svg><span>Stop</span></button>
   </div>
-  <div class="ctrls" style="margin-top:6px">
+  <div class="ctrls" id="qRow" style="margin-top:6px">
     <button id="saveQ">Save as playlist</button><button id="reflectBtn">Write a reflection</button>
   </div>
   <div class="ctrls" id="repLine"><span style="font-weight:600">Repeat</span><select id="oBy" aria-label="What to repeat"><option value="verse">each verse</option><option value="passage">the whole passage</option></select><select id="oRep" aria-label="How many times"><option value="1">Once</option><option value="2">2 times</option><option value="3">3 times</option><option value="5">5 times</option><option value="7">7 times</option><option value="10">10 times</option><option value="0">Until I move on</option></select></div>
@@ -114,6 +156,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <button type="button" id="offOpen" style="grid-column:1/-1">Offline use: download everything once…</button>
     <p id="verNote" class="muted" style="grid-column:1/-1;font-size:12px;margin:4px 0 0"></p>
   </div></details>
+  <p class="keys muted">Keys: <kbd>Space</kbd> play or pause · <kbd>←</kbd> <kbd>→</kbd> previous or next · <kbd>Esc</kbd> close</p>
   <div id="chapNotes" class="wideOnly"></div>
   <details id="queue"><summary>Now playing list (<span id="qCount">0</span>)</summary><ul id="qList"></ul></details>
 </section>
@@ -186,10 +229,10 @@ footer{font-size:13px;padding:10px 0 40px}
 <section class="pane" id="p-read">
   <div id="today"></div>
   <form class="row" id="goForm"><input id="goIn" placeholder="Go to a passage, e.g. John 3:14-19 or Psalm 23" aria-label="Passage"><button class="pri">Go</button></form>
-  <div class="row"><select id="bookSel" aria-label="Book"></select><select id="chSel" aria-label="Chapter"></select><button id="chPrev" aria-label="Previous chapter">‹</button><button id="chNext" aria-label="Next chapter">›</button><button id="wsBtn" aria-pressed="false">Word study</button></div>
-  <p class="muted" id="readHint" style="font-size:14px;margin:0 0 8px">Tap a verse to choose it. Tap a second verse to choose everything between.</p>
+  <div class="row navrow"><select id="bookSel" aria-label="Book"></select><select id="chSel" aria-label="Chapter"></select><button id="chPrev" aria-label="Previous chapter">‹</button><button id="chNext" aria-label="Next chapter">›</button></div>
+  <div class="hintrow"><p class="muted" id="readHint">Tap a verse to choose it. Tap a second verse to choose everything between.</p><button id="wsBtn" aria-pressed="false">Word study</button></div>
   <div id="verses" class="verses scrip"><p class="muted">Loading…</p></div>
-  <div class="bar" id="selBar"><span id="selLbl" style="font-weight:700;align-self:center"></span><button class="pri" id="selPlay">Play</button><button id="selPart">Play part</button><button id="selRec">Record</button><button id="selAdd">Add to playlist</button><button id="selHL">Highlight</button><button id="selBM">Bookmark</button><button id="selNote">Note</button><button id="selStudy">Study</button><button id="selRel">Related verses</button><button id="selClear">Clear</button></div>
+  <div class="bar" id="selBar"><div class="selTop"><span id="selLbl"></span><button id="selClear" aria-label="Clear selection" title="Clear selection">✕</button></div><button class="pri" id="selPlay">Play</button><button id="selPart">Play part</button><button id="selRec">Record</button><button id="selAdd">Add to playlist</button><button id="selHL">Highlight</button><button id="selBM">Bookmark</button><button id="selNote">Note</button><button id="selStudy">Study</button><button id="selRel">Related</button></div>
 </section>
 
 <section class="pane" id="p-study" hidden>
@@ -203,7 +246,7 @@ footer{font-size:13px;padding:10px 0 40px}
 </section>
 
 <section class="pane" id="p-search" hidden>
-  <form class="row" id="sForm"><input id="sIn" placeholder="An idea or words, e.g. God is my source" aria-label="Search"><select id="sMode" aria-label="Match"><option value="mean">By meaning</option><option value="all">All words</option><option value="phrase">Exact phrase</option></select><button class="pri">Search</button></form>
+  <form class="row sform" id="sForm"><input id="sIn" placeholder="An idea or words, e.g. God is my source" aria-label="Search"><select id="sMode" aria-label="Match"><option value="mean">By meaning</option><option value="all">All words</option><option value="phrase">Exact phrase</option></select><button class="pri">Search</button></form>
   <div id="sBody"><div class="empty muted"><b>By meaning</b> finds verses about an idea, like “God is my source” or “peace when I’m anxious”. <b>All words</b> and <b>Exact phrase</b> look for the exact wording.</div></div>
 </section>
 
@@ -214,16 +257,17 @@ footer{font-size:13px;padding:10px 0 40px}
 
 <footer class="muted" id="copyright">
   <p><a href="manual.html">User manual</a> · <a href="#" id="privLink">Privacy: how WordAbide handles your data</a></p>
-  <h2 style="font-size:18px">Copyright</h2>
-  <p>Scripture quotations marked (KJV) are taken from the King James Version (Authorized Version), from eBible.org. Public domain outside the United Kingdom; in the UK, rights in the Authorized Version are vested in the Crown. Included here for personal devotional use.</p>
+  <details id="copyDet"><summary>Copyright and licences</summary>
+  <p>Scripture quotations marked (KJV) are from the King James Version, public domain (text from eBible.org); in the UK, rights are vested in the Crown.</p>
   <div id="licCopy"></div>
-  <p>Licensed translations are provided through <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a> (American Bible Society) for personal, non-commercial use. They are shown as text only; The Message may also be read aloud live, one chapter at a time, with no recording. Topics and related verses: <a href="https://www.openbible.info/topics/">OpenBible.info</a>, CC BY. Playlists and settings are kept on this device only.</p>
+  <p>The Message, Amplified and NKJV via <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a>, for personal, non-commercial use. Topics and related verses: <a href="https://www.openbible.info/topics/" target="_blank" rel="noopener">OpenBible.info</a> (CC BY). Strong's dictionaries: Open Scriptures (CC BY-SA).</p>
+  </details>
 </footer>
 </div>
 
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="app.js?v=3.8"></script>
+<script src="app.js?v=3.9"></script>
 </body>
 </html>
