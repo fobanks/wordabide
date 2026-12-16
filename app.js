@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="3.9",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="4.0",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -205,7 +205,7 @@ function renderAIVoices(){
   $("#oVoice").innerHTML=AIV.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join("");$("#oVoice").value=opt.aiv;
   $("#vNote").textContent="Natural voices are generated on your phone, so they work offline once downloaded. Emma and Heart sound the most natural. The first reading of each verse can take a few seconds; repeats play instantly.";
 }
-function engUI(){
+function engUI(){try{nrNote();const t=$("#eNew");if(t)t.hidden=!!store.get("narrTried",false)}catch(e){}
   const ai=opt.eng==="ai",cl=opt.eng==="cloud";
   $("#gBox").style.display=cl?"":"none";$("#aiBox").style.display=ai?"":"none";$("#lblPitch").style.display=ai||cl?"none":"";$("#lblLangs").style.display=ai||cl?"none":"";
   if(cl){renderCloudVoices();gStatus()}
@@ -213,8 +213,11 @@ function engUI(){
   $("#aiGet").style.display=ai&&!AI.ready&&!AI.loading?"":"none";$("#bgBox").style.display=ai&&AI.ready?"":"none";
 }
 function aiStatus(m){$("#aiStat").textContent=m}
-$("#oEng").onchange=async e=>{opt.eng=e.target.value;store.set("opt",opt);stop();engUI();
-  if((opt.eng==="ai"||opt.eng==="cloud")&&!AI.ready&&!AI.loading&&(AI.have||await idbGet("kokoro-q8"))){AI.have=true;loadAI()}};
+$("#oEng").onchange=async e=>{opt.eng=e.target.value;store.set("opt",opt);stop();engUI();if(opt.eng==="narr"){await nrIndex();store.set("narrTried",true);nrNote()}
+  if((opt.eng==="ai"||opt.eng==="cloud"||opt.eng==="narr")&&!AI.ready&&!AI.loading&&(AI.have||await idbGet("kokoro-q8"))){AI.have=true;loadAI()}};
+function nrNote(){const el=$("#nrNote");if(!el)return;el.style.display=opt.eng==="narr"?"":"none";if(opt.eng!=="narr")return;
+  const n=NR.ix?Object.keys(NR.ix.s).length:0;el.innerHTML=`Michael Armenta reads the King James Bible (LibriVox, public domain). It plays online; download books for offline in <a href="#" id="nrOff">Saved › Offline</a>.${n&&n<127?" Some books are still being added.":""} Other translations, Play part and books not yet available use the natural voice if it is on this phone, otherwise the phone voice.`;
+  const a=$("#nrOff");if(a)a.onclick=ev=>{ev.preventDefault();savedView="off";store.set("savedView","off");tab("lists");renderLists()}}
 // ---- Google HD voices (Chirp 3 HD). KJV only: each verse is fetched once, then kept on this phone. ----
 const CL={key:store.get("gkey",""),voices:null,jobs:[],active:0,use:store.get("gUse",{m:"",n:0}),warnAt:0};
 opt.gv=opt.gv||"en-GB-Chirp3-HD-Charon";
@@ -344,7 +347,7 @@ function playBuf(buf,my){return new Promise(res=>{if(my!==token||!ctx)return res
 function stopBuf(){if(src){try{src.onended=null;src.stop()}catch(e){}src=null}}
 // Android stops phone voices when you leave the app, so a natural voice takes over in the background (BGV).
 const BGV={on:false,missed:false,told:store.get("bgvTold",false)};
-const aiOn=()=>((opt.eng==="ai"||opt.eng==="cloud"||BGV.on)&&(AI.ready||AI.have)||useCloud())&&ctx;
+const aiOn=()=>((opt.eng==="ai"||opt.eng==="cloud"||opt.eng==="narr"||BGV.on)&&(AI.ready||AI.have)||useCloud())&&ctx;
 async function aiSpeak(text,done){
   const my=++token;const list=aiChunks(text);
   try{
@@ -454,6 +457,7 @@ function phoneSpeak(text,done){
 const sayable=t=>t.replace(/\b([A-Z])([A-Z]+)\b/g,(m,a,b)=>a+b.toLowerCase());
 function speak(text,done){
   text=sayable(text);
+  if(opt.eng==="narr"&&aiOn()){aiSpeak(text,done);return}
   if(opt.eng==="ai"||opt.eng==="cloud"||BGV.on){if(aiOn()){aiSpeak(text,done);prefetchNext();return}if(!speak.warned){speak.warned=1;toast(opt.eng==="cloud"&&!CL.key?"Add your Google key in Playback settings, using the phone voice for now":AI.loading?"Natural voices still loading, using the phone voice for now":opt.eng==="cloud"?"Using the phone voice for this translation":"Download the natural voices in Playback settings first")}}
   phoneSpeak(text,done);
 }
@@ -507,7 +511,7 @@ function play(){
   setPlayUI(true);$("#stage").classList.add("on");if(aiOn())step();else timer=setTimeout(step,80);
 }
 function stop(){
-  keepStop();if(NATIVE&&playing)try{WordAbideNative.playing(false,NTITLE,"")}catch(e){}playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();
+  keepStop();if(NATIVE&&playing)try{WordAbideNative.playing(false,NTITLE,"")}catch(e){}playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();nrStop();
   setPlayUI(false);$("#stage").classList.remove("on");try{wake&&wake.release()}catch(e){}wake=null;showNow();
 }
 function setPlayUI(on){$("#playLbl").textContent=on?"Pause":"Play";$("#playBtn").setAttribute("aria-label",on?"Pause":"Play");$("#playIco").innerHTML=on?'<path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z"/>':'<path d="M7 4.5v15L20 12z"/>'}
@@ -1050,7 +1054,8 @@ function privacy(){sheet(`<h2>Your privacy</h2>
   <li><b>API.Bible usage counts:</b> the publishers of those translations require an anonymous count of verses viewed, sent to API.Bible.</li>
   <li><b>Natural voices and meaning search</b> are downloaded once, then run entirely on your phone. What you search for or listen to isn't sent anywhere.</li>
   <li><b>Phone voices</b> are made by your phone. Some phone voices marked “online” use Google's or Samsung's servers.</li>
-  <li><b>Google HD voices</b> (only if you add your own Google key) send the KJV verses being read to Google.</li></ul>
+  <li><b>Google HD voices</b> (only if you add your own Google key) send the KJV verses being read to Google.</li>
+  <li><b>The human narrator</b> plays recordings from the Internet Archive (archive.org), which hosts LibriVox. Like any website, it sees your connection when it sends them; nothing about you is sent with them. Downloaded books play from your phone.</li></ul>
   <p class="muted" style="font-size:14px">Questions? Ask whoever shared WordAbide with you.</p><div class="row"><button class="pri" data-close>Close</button></div>`)}
 
 /* ---------- Bible study: Strong's concordance (KJV with Strong's numbers, eBible.org; Strong's dictionaries, Open Scriptures) ---------- */
@@ -1271,7 +1276,7 @@ async function mvAll(){try{const d=await idb();return await new Promise(res=>{co
 // The recording to use for this verse: an exact part first, then the whole verse.
 function mvFor(f){if(!f||!mvOn()||audioRule()!=="full"||!MV.keys.size)return null;const qr=queue[f.qi];
   if(qr&&partOf(qr)&&MV.keys.has(mvKey(qr)))return mvKey(qr);const k=mvKey(vkey(f.b,f.c,f.v));return MV.keys.has(k)?k:null}
-function sayOrPlay(f,t,done){const k=mvFor(f);if(k)mvPlay(k,t,done);else speak(t,done)}
+function sayOrPlay(f,t,done){const k=mvFor(f);if(k)return mvPlay(k,t,done);if(nrOn()){const x=nrFor(f);if(x)return nrPlay(x,t,done)}speak(t,done)}
 async function mvBuf(k){if(MV.cache.has(k))return MV.cache.get(k);const r=await idbGet(k,"mv");if(!r||!r.blob)throw new Error("recording missing");ensureCtx();
   const buf=await ctx.decodeAudioData(await r.blob.arrayBuffer());MV.cache.set(k,buf);if(MV.cache.size>40)MV.cache.delete(MV.cache.keys().next().value);return buf}
 async function mvPlay(k,t,done){const my=++token;KEEP.ttsAt=Date.now();
@@ -1332,6 +1337,57 @@ async function mvImport(list){let n=0;if(!Array.isArray(list))return 0;
     try{const bin=atob(x.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       await idbPut(x.k,{ref:x.ref,ver:ver2,mime,dur:Math.max(0,Math.min(600,+x.dur||0)),t:+x.t||Date.now(),blob:new Blob([u],{type:mime})},"mv");MV.keys.add(x.k);n++}catch(e){}}
   return n}
+/* ---------- Human narrator: the LibriVox KJV read by Michael Armenta (public domain) ----------
+   data/narrator.json (tools/narrator_index.py) says where each verse starts and ends in each recording.
+   Recordings stream from archive.org, or play from the phone once a book is downloaded (IndexedDB "nr:<section>"). */
+const NR={ix:null,el:null,url:null,sec:null,have:new Set(),timer:null};
+async function nrIndex(){if(!NR.ix)try{NR.ix=await getJSON("narrator")}catch(e){}return NR.ix}
+const nrOn=()=>opt.eng==="narr";
+function nrFor(f){if(!f||!NR.ix||ver!=="kjv"||f.part)return null;const c=NR.ix.v[f.b]&&NR.ix.v[f.b][f.c];return (c&&c[f.v-1])||null}
+async function nrLoadHave(){try{const d=await idb();const keys=await new Promise(r=>{const q=d.transaction("f").objectStore("f").getAllKeys();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])});NR.have=new Set(keys.filter(k=>typeof k==="string"&&k.startsWith("nr:")).map(k=>k.slice(3)))}catch(e){}}
+async function nrSrc(sec){if(NR.sec===sec&&NR.url)return NR.url;
+  if(NR.url&&NR.url.startsWith("blob:"))URL.revokeObjectURL(NR.url);
+  const blob=NR.have.has(sec)?await idbGet("nr:"+sec):null;
+  NR.url=blob?URL.createObjectURL(blob):NR.ix.base+NR.ix.s[sec][0];NR.sec=sec;return NR.url}
+// The human reading at the chosen speed, a little brisker or gentler than the recording.
+const nrRate=()=>Math.max(.8,Math.min(1.3,1+((+opt.rate||.85)-.85)*.8));
+async function nrPlay(x,t,done){const my=++token;KEEP.ttsAt=Date.now();
+  try{const sec=String(x[0]),s=x[1],e=x[2],a=NR.el||(NR.el=new Audio());a.preload="auto";
+    const u=await nrSrc(sec);if(my!==token)return;
+    if(a.src!==u){a.src=u;await new Promise((res,rej)=>{const cl=()=>{a.removeEventListener("loadedmetadata",ok);a.removeEventListener("error",bad)},ok=()=>{cl();res()},bad=()=>{cl();rej(new Error("narrator audio"))};a.addEventListener("loadedmetadata",ok);a.addEventListener("error",bad);setTimeout(()=>{cl();rej(new Error("narrator timeout"))},25000)})}
+    if(my!==token)return;
+    a.playbackRate=nrRate();a.currentTime=Math.max(0,s-.08);await a.play();if(my!==token){a.pause();return}
+    clearInterval(NR.timer);NR.timer=setInterval(()=>{if(my!==token){clearInterval(NR.timer);a.pause();return}
+      if(a.currentTime>=e+.12||a.ended){clearInterval(NR.timer);a.pause();done()}},30)}
+  catch(err){if(my!==token)return;console.warn(err);
+    if(!nrPlay.warned){nrPlay.warned=1;toast(navigator.onLine?"Couldn't play the narrator, using another voice":"Offline: download this book's narration in Saved › Offline")}
+    speak(t,done)}}
+function nrStop(){clearInterval(NR.timer);try{NR.el&&NR.el.pause()}catch(e){}}
+// Books with narration, each with its recordings (sections) and download size.
+function nrBooks(){const m=new Map();if(!NR.ix)return[];for(const[sec,x]of Object.entries(NR.ix.s)){const b=x[3];if(!m.has(b))m.set(b,{b,secs:[],bytes:0});const o=m.get(b);o.secs.push(sec);o.bytes+=x[1]}return[...m.values()].sort((a,b)=>a.b-b.b)}
+async function nrDownload(books,stat){let total=books.reduce((a,o)=>a+o.secs.filter(s=>!NR.have.has(s)).reduce((n,s)=>n+NR.ix.s[s][1],0),0)||1,done=0;
+  try{navigator.storage&&navigator.storage.persist&&await navigator.storage.persist()}catch(e){}
+  for(const o of books)for(const sec of o.secs){if(NR.have.has(sec))continue;const size=NR.ix.s[sec][1];
+    const blob=await fetchBytes([NR.ix.base+NR.ix.s[sec][0]],g=>stat(Math.min(99,Math.round((done+g)/total*100)),NAMES[o.b]));
+    await idbPut("nr:"+sec,blob);NR.have.add(sec);done+=size}
+  stat(100,"")}
+async function nrDelete(o){try{const d=await idb();await new Promise(r=>{const t=d.transaction("f","readwrite");o.secs.forEach(s=>t.objectStore("f").delete("nr:"+s));t.oncomplete=r;t.onerror=r})}catch(e){}o.secs.forEach(s=>NR.have.delete(s));if(o.secs.includes(NR.sec)){NR.sec=null}}
+function nrHTML(){const bs=nrBooks();if(!bs.length)return"";const gb=n=>n>=1073741824?(n/1073741824).toFixed(1)+" GB":Math.round(n/1048576)+" MB";
+  const left=bs.filter(o=>!o.secs.every(s=>NR.have.has(s)));
+  return `<h3 id="nrH">Human narrator <span class="newtag">New</span></h3>
+  <p class="muted" style="font-size:14px;margin-top:0">The King James Bible read by Michael Armenta for LibriVox (public domain). Choose <b>Human narrator</b> as the voice type in Playback settings. It plays online straight away; download a book to hear it offline.${Object.keys(NR.ix.s).length<127?" More books are being added.":""}</p>
+  ${left.length?`<div class="row"><button id="nrAll">Download all ${bs.length===66?"":"available "}(${gb(left.reduce((a,o)=>a+o.bytes,0))})</button></div>`:""}
+  <progress id="nrBar" max="100" value="0" style="width:100%;display:none"></progress><p id="nrStat" class="muted" style="min-height:1.2em;font-size:14px"></p>
+  <ul class="res nrlist">${bs.map(o=>{const has=o.secs.every(s=>NR.have.has(s));return `<li><div class="r">${has?"✓ ":""}${esc(NAMES[o.b])} <span class="muted">· ${gb(o.bytes)}</span></div><div class="acts">${has?`<button data-nrdel="${o.b}">Remove</button>`:`<button data-nrget="${o.b}">Download</button>`}</div></li>`}).join("")}</ul>`}
+function nrBind(el){const bar=$("#nrBar"),st=$("#nrStat");if(!bar)return;
+  const run=async list=>{el.querySelectorAll("[data-nrget],#nrAll").forEach(b=>b.disabled=true);bar.style.display="block";
+    try{OFF.lock=OFF.lock||(navigator.wakeLock&&await navigator.wakeLock.request("screen"))}catch(e){}
+    try{await nrDownload(list,(p,name)=>{bar.value=p;st.textContent=p<100?`Downloading ${name}… ${p}%`:"Done. The narrator plays offline for these books."})}
+    catch(e){st.textContent=`Stopped: ${navigator.onLine?"the download failed":"you're offline"}. Tap Download again to carry on.`}
+    try{OFF.lock&&OFF.lock.release()}catch(e){}OFF.lock=null;const keep=st.textContent;await offRender($("#lBody"));const s2=$("#nrStat");if(s2)s2.textContent=keep};
+  const all=$("#nrAll");if(all)all.onclick=()=>run(nrBooks());
+  el.querySelectorAll("[data-nrget]").forEach(b=>b.onclick=()=>run(nrBooks().filter(o=>o.b===+b.dataset.nrget)));
+  el.querySelectorAll("[data-nrdel]").forEach(b=>b.onclick=async()=>{if(!confirm(`Remove the narration of ${NAMES[+b.dataset.nrdel]} from this phone?`))return;await nrDelete(nrBooks().find(o=>o.b===+b.dataset.nrdel));offRender($("#lBody"))})}
 /* ---------- Offline use: one download for everything that otherwise loads on first use ---------- */
 const OFF={busy:false,lock:null,SEMB:34014426+711396+683+366+125+11943168+2577408,ST:6255098+2378630,XR:1378472};
 async function offStatus(){let keys=new Set();try{const d=await idb();keys=await new Promise(r=>{const q=d.transaction("f").objectStore("f").getAllKeys();q.onsuccess=()=>r(new Set(q.result));q.onerror=()=>r(new Set())})}catch(e){}
@@ -1345,7 +1401,7 @@ async function offStatus(){let keys=new Set();try{const d=await idb();keys=await
   return{ai,sem,st,xr,wasm,left}}
 const mb=n=>Math.max(1,Math.round(n/1048576))+" MB";
 async function offRender(el){
-  const x=await offStatus();let est="";try{const e=await navigator.storage.estimate();const per=navigator.storage.persisted?await navigator.storage.persisted():false;est=`WordAbide is using ${mb(e.usage||0)} on this phone${per?", kept safe from automatic clean-up":""}.`}catch(e){}
+  await nrIndex();const x=await offStatus();let est="";try{const e=await navigator.storage.estimate();const per=navigator.storage.persisted?await navigator.storage.persisted():false;est=`WordAbide is using ${mb(e.usage||0)} on this phone${per?", kept safe from automatic clean-up":""}.`}catch(e){}
   const row=(ok,name,what,size)=>`<li><div class="r">${ok?"✓":"○"} ${esc(name)}${ok?"":` <span class="muted">· ${size}</span>`}</div><div class="muted" style="font-size:14px">${esc(what)}</div></li>`;
   const cell=navigator.connection&&/cellular/.test(navigator.connection.type||"");
   el.innerHTML=`<h2>Offline use</h2><p>Download everything once, and WordAbide works with no internet: reading, listening in a natural voice, searching and word study.</p>
@@ -1360,10 +1416,11 @@ async function offRender(el){
   <p class="muted" style="font-size:14px">The natural voice can read any verse offline, but the first time takes a few seconds. Preparing makes these play instantly. It works on the phone itself and uses battery, so it's best while charging. It uses your current voice and speed.</p>
   <div class="row" style="gap:14px;flex-wrap:wrap"><label><input type="checkbox" id="opP" checked> Promises (355)</label><label><input type="checkbox" id="opC" checked> Prayers, stories and teachings</label><label><input type="checkbox" id="opL"> My playlists</label></div>
   <div class="row"><button id="offPrep"${x.ai?"":" disabled"}>Prepare voices</button></div><p id="offPrepStat" class="muted">${x.ai?"":"Download the natural voice first."}</p>
+  ${nrHTML()}
   <p class="muted" style="font-size:14px">${est}</p>
   <p class="muted" style="font-size:14px">Still need the internet: The Message, Amplified and NKJV (their licences don't allow keeping copies), Google HD voices, and account sync, which catches up when you're back online.</p>`;
   const g=$("#offGo");if(g)g.onclick=offDownload;
-  $("#offPrep").onclick=offPrepare;
+  $("#offPrep").onclick=offPrepare;nrBind(el);
 }
 async function offDownload(){if(OFF.busy)return;OFF.busy=true;
   try{navigator.storage&&navigator.storage.persist&&await navigator.storage.persist()}catch(e){}
@@ -1468,6 +1525,11 @@ $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verB
 renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
 $("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
 mvLoad().then(()=>{if(MV.keys.size&&B){showChapter(cur[0],cur[1]);showNow()}});
+nrLoadHave();if(opt.eng==="narr")nrIndex().then(nrNote);
+// What's new: shown once to people who already used WordAbide before the narrator arrived
+if(store.get("welcomed",false)&&!store.get("seenNarr",false)&&!store.get("narrTried",false))setTimeout(async()=>{if($("#sheet").classList.contains("show"))return;store.set("seenNarr",true);await nrIndex();if(!NR.ix)return;
+  sheet(`<h2>New: a human narrator <span class="newtag">New</span></h2><p>You can now hear the King James Bible read by a real person: Michael Armenta, for LibriVox (public domain). Verse repeat, playlists and Promises all work with it. It plays online, and you can download books to listen offline.</p><p class="muted" style="font-size:14px">Your other voices are all still there. New voices are marked <span class="newtag">New</span> in Playback settings.</p><div class="row"><button class="pri" id="nrTry">Try it with Psalm 23</button><button data-close>Later</button></div>`);
+  $("#nrTry").onclick=()=>{closeSheet();opt.eng="narr";store.set("opt",opt);store.set("narrTried",true);$("#oEng").value="narr";engUI();nrNote();if(ver!=="kjv"){toast("The narrator reads the KJV");}setQueue([parseRef("Psalm 23")],true)}},3500);
 if(NATIVE){let nv="1.0";try{nv=WordAbideNative.version()}catch(e){}if(nv<"1.2"&&!store.get("apkNote12",false))setTimeout(()=>{store.set("apkNote12",true);sheet(`<h2>Android app update</h2><p>WordAbide for Android version 1.2 is ready, with security fixes and recording in your own voice. Download it and tap Install; it replaces this version and keeps everything on your phone.</p><div class="row"><button class="pri" id="apkGo">Download update</button><button data-close>Later</button></div>`);$("#apkGo").onclick=()=>{WordAbideNative.openUrl("https://fobanks.github.io/wordabide/app/WordAbide.apk");closeSheet()}},4000)}
 {const before=JSON.stringify([lists,marks,journal,hist,queue,ST.recent]);cleanData();if(JSON.stringify([lists,marks,journal,hist,queue,ST.recent])!==before){set0Store("lists",lists);set0Store("marks",marks);set0Store("journal",journal);set0Store("hist",hist);set0Store("queue",queue);set0Store("stRecent",ST.recent)}}
 tab(/[?&]today/.test(location.search)?"read":store.get("tab","read"));

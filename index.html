@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' https://pkg.api.bible; worker-src 'self' blob:; connect-src 'self' blob: data: https://fums.api.bible https://wordabide-bible.fobanks.workers.dev https://wordabide-sync.fobanks.workers.dev https://rest.api.bible https://texttospeech.googleapis.com; img-src 'self' data: blob: https://fums.api.bible; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' https://pkg.api.bible; worker-src 'self' blob:; connect-src 'self' blob: data: https://fums.api.bible https://archive.org https://*.archive.org https://wordabide-bible.fobanks.workers.dev https://wordabide-sync.fobanks.workers.dev https://rest.api.bible https://texttospeech.googleapis.com; img-src 'self' data: blob: https://fums.api.bible; media-src 'self' data: blob: https://archive.org https://*.archive.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -78,6 +78,7 @@ kbd{font:600 12px Figtree,sans-serif;border:1px solid var(--line);border-radius:
 @media(hover:hover) and (pointer:fine){.verses p:hover{background:var(--pan)}button:hover{border-color:var(--acc)}.keys{display:block}}
 /* Older Safari (before iOS 17.5) has no light-dark(): the same colours, set the old way. */
 @supports not (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:#ffffff;--ink:#1d1520;--mut:#6d6172;--acc:#6e1d5a;--accInk:#fff;--pan:#f3ebf4;--line:#e2d6e5;--hi:#fbe7b8}.hl-y{background:#fff1a8}.hl-g{background:#d6f2d0}.hl-b{background:#d5e8fb}.hl-p{background:#fbdbe9}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--accInk:#1d0b18;--pan:#22172a;--line:#3a2b40;--hi:#4a3520}:root:not([data-theme=light]) .hl-y{background:#4d4416}:root:not([data-theme=light]) .hl-g{background:#1f3d22}:root:not([data-theme=light]) .hl-b{background:#1b3049}:root:not([data-theme=light]) .hl-p{background:#4a2034}}:root[data-theme=dark]{color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--accInk:#1d0b18;--pan:#22172a;--line:#3a2b40;--hi:#4a3520}:root[data-theme=dark] .hl-y{background:#4d4416}:root[data-theme=dark] .hl-g{background:#1f3d22}:root[data-theme=dark] .hl-b{background:#1b3049}:root[data-theme=dark] .hl-p{background:#4a2034}}
+.newtag{display:inline-block;font:700 11px Figtree,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accInk);background:var(--acc);border-radius:999px;padding:2px 7px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -143,7 +144,8 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <label>When a call or other sound starts<select id="oFocus"><option value="pause">Pause WordAbide</option><option value="off">Keep playing</option></select></label>
     <label>When the list ends<select id="oLoop"><option value="1">Start again</option><option value="0">Stop</option></select></label>
     <label>Reading speed<select id="oRate"><option value="0.7">Slow</option><option value="0.85">Gentle</option><option value="1">Normal</option><option value="1.15">Brisk</option></select></label>
-    <label>Voice type<select id="oEng"><option value="phone">Phone voices</option><option value="ai">Natural voices</option><option value="cloud">Google HD voices (online)</option></select></label>
+    <label>Voice type <span class="newtag" id="eNew" hidden>New voice</span><select id="oEng"><option value="phone">Phone voices</option><option value="ai">Natural voices</option><option value="cloud">Google HD voices (online)</option><option value="narr">Human narrator (KJV) · New</option></select></label>
+    <p id="nrNote" class="muted" style="grid-column:1/-1;font-size:13px;margin:0;display:none"></p>
     <div id="gBox" style="grid-column:1/-1;display:none;font-size:13px"><p class="muted" style="margin:0 0 6px">Very human-sounding voices from Google, for the KJV. Other translations can't be sent to Google, so they use the natural or phone voice.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="gKey" type="password" autocomplete="off" style="flex:1 1 180px" aria-label="Google Cloud API key"><button type="button" id="gSave">Save key</button><button type="button" id="gDel">Remove</button></div><p id="gStat" class="muted" style="margin:6px 0 0"></p></div>
     <div id="aiBox" style="grid-column:1/-1;display:none;font-size:13px"><p id="aiStat" class="muted" style="margin:0 0 6px"></p><button type="button" id="aiGet">Download natural voices</button><div id="bgBox" style="display:none;margin-top:8px"><button type="button" id="bgAll">Prepare all prayers and stories</button><p id="bgStat" class="muted" style="margin:6px 0 0"></p></div></div>
     <label id="lblVoice" style="grid-column:1/-1">Voice<span style="display:flex;gap:8px"><select id="oVoice" style="flex:1"></select><button type="button" id="vPrev">Preview</button></span></label>
@@ -268,6 +270,6 @@ footer{font-size:13px;padding:10px 0 40px}
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="app.js?v=3.9"></script>
+<script src="app.js?v=4.0"></script>
 </body>
 </html>
