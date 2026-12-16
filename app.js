@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="3.5",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="3.6",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -588,8 +588,14 @@ const COLL=[
 ["Isaiah sees the Lord","Isaiah 6:1-8"],["The suffering servant","Isaiah 52:13-53:12"],["The fiery furnace","Daniel 3:1-30"],["Daniel in the lions' den","Daniel 6:1-28"],["Jonah runs from God","Jonah 1:1-17"],["The valley of dry bones","Ezekiel 37:1-14"]]},
 {g:"Stories: the life of Jesus",k:"stories gospels jesus miracles",items:[
 ["The birth of Jesus","Luke 2:1-20"],["The wise men","Matthew 2:1-12"],["The boy Jesus in the temple","Luke 2:41-52"],["The baptism of Jesus","Matthew 3:13-17"],["The temptation in the wilderness","Matthew 4:1-11"],["Water into wine","John 2:1-11"],["Nicodemus","John 3:1-21"],["The woman at the well","John 4:1-42"],["The Beatitudes","Matthew 5:1-12"],["Jesus calms the storm","Mark 4:35-41"],["Feeding the five thousand","John 6:1-14"],["Walking on water","Matthew 14:22-33"],["The transfiguration","Matthew 17:1-13"],["Lazarus raised from the dead","John 11:1-44"],["Zacchaeus","Luke 19:1-10"],["The triumphal entry","Matthew 21:1-11"],["Jesus washes the disciples' feet","John 13:1-17"],["The Last Supper","Luke 22:7-23"],["The crucifixion","Luke 23:26-49"],["The resurrection","John 20:1-18"],["The road to Emmaus","Luke 24:13-35"],["Thomas believes","John 20:24-29"],["Breakfast by the sea","John 21:1-19"],["The Great Commission","Matthew 28:16-20"]]},
-{g:"Parables of Jesus",k:"stories parables",items:[
-["The sower","Matthew 13:1-23"],["The good Samaritan","Luke 10:25-37"],["The lost sheep","Luke 15:1-7"],["The lost coin","Luke 15:8-10"],["The prodigal son","Luke 15:11-32"],["The wise and foolish builders","Matthew 7:24-27"],["The mustard seed","Matthew 13:31-32"],["The persistent widow","Luke 18:1-8"],["The Pharisee and the tax collector","Luke 18:9-14"],["The talents","Matthew 25:14-30"],["The ten virgins","Matthew 25:1-13"],["The unforgiving servant","Matthew 18:21-35"]]},
+{g:"Parables of Jesus",k:"stories parables teachings of jesus",items:[
+["The sower","Matthew 13:1-23"],["The good Samaritan","Luke 10:25-37"],["The lost sheep","Luke 15:1-7"],["The lost coin","Luke 15:8-10"],["The prodigal son","Luke 15:11-32"],["The wise and foolish builders","Matthew 7:24-27"],["The mustard seed","Matthew 13:31-32"],["The persistent widow","Luke 18:1-8"],["The Pharisee and the tax collector","Luke 18:9-14"],["The talents","Matthew 25:14-30"],["The ten virgins","Matthew 25:1-13"],["The unforgiving servant","Matthew 18:21-35"],["The wheat and the tares","Matthew 13:24-30"],["The hidden treasure and the pearl","Matthew 13:44-46"],["The workers in the vineyard","Matthew 20:1-16"],["The rich fool","Luke 12:13-21"],["The great supper","Luke 14:15-24"],["The rich man and Lazarus","Luke 16:19-31"],["The sheep and the goats","Matthew 25:31-46"]]},
+{g:"The Sermon on the Mount",k:"teachings of jesus sermon on the mount beatitudes matthew 5 6 7",items:[
+["The Beatitudes","Matthew 5:1-12"],["Salt and light","Matthew 5:13-16"],["Fulfilling the law","Matthew 5:17-20"],["Anger and making peace","Matthew 5:21-26"],["Turn the other cheek","Matthew 5:38-42"],["Love your enemies","Matthew 5:43-48"],["Giving in secret","Matthew 6:1-4"],["How to pray","Matthew 6:5-15"],["Fasting","Matthew 6:16-18"],["Treasures in heaven","Matthew 6:19-24"],["Do not worry","Matthew 6:25-34"],["Do not judge","Matthew 7:1-6"],["Ask, seek, knock","Matthew 7:7-12"],["The narrow gate","Matthew 7:13-14"],["Known by their fruits","Matthew 7:15-23"],["The wise and foolish builders","Matthew 7:24-29"]]},
+{g:"The “I am” sayings",k:"teachings of jesus i am sayings john bread light door shepherd resurrection way vine",items:[
+["I am the bread of life","John 6:35-40"],["I am the light of the world","John 8:12"],["Before Abraham was, I am","John 8:56-59"],["I am the door","John 10:7-10"],["I am the good shepherd","John 10:11-18"],["I am the resurrection and the life","John 11:25-27"],["I am the way, the truth and the life","John 14:6-7"],["I am the true vine","John 15:1-8"]]},
+{g:"Key teachings of Jesus",k:"teachings of jesus commandments love forgive serve discipleship born again",items:[
+["You must be born again","John 3:3-8"],["God so loved the world","John 3:16-21"],["Living water","John 4:13-14"],["The greatest commandment","Matthew 22:35-40"],["A new commandment: love one another","John 13:34-35"],["Love as I have loved you","John 15:9-17"],["Forgive seventy times seven","Matthew 18:21-22"],["The greatest is the servant","Mark 10:42-45"],["Take up your cross","Luke 9:23-26"],["Receive the kingdom like a child","Mark 10:13-16"],["Faith as a grain of mustard seed","Matthew 17:19-20"],["Count the cost","Luke 14:25-33"],["Render unto Caesar","Matthew 22:15-22"],["Watch and pray","Matthew 26:41"],["The Comforter will come","John 16:7-15"],["Peace I leave with you","John 14:25-27"]]},
 {g:"Stories: the early church",k:"stories acts apostles",items:[
 ["The ascension","Acts 1:6-11"],["Pentecost","Acts 2:1-41"],["The lame man healed","Acts 3:1-10"],["Saul meets Jesus","Acts 9:1-19"],["Peter and Cornelius","Acts 10:1-48"],["Peter freed from prison","Acts 12:1-19"],["Paul and Silas in prison","Acts 16:16-34"],["Shipwreck","Acts 27:13-44"]]},
 {g:"Prophecies about Jesus",k:"prophecy prophecies prophetic prophets messianic messiah fulfilled fulfilment fulfillment christ old testament",items:[
@@ -651,14 +657,39 @@ function promChips(q){if(!PROM||!q)return"";const w=q.split(/\s+/).filter(Boolea
   PROM.forEach((c,ci)=>{if(has(("promises "+c.c+" "+c.d).toLowerCase()))out.push(`<button data-pc="${ci}">${esc(c.c)} <span class="muted">· ${promCount(c)}</span></button>`);
     c.s.forEach((x,si)=>{if(has(("promise "+x.t).toLowerCase()))out.push(`<button data-pc="${ci}" data-ps="${si}">${esc(x.t)} <span class="muted">· ${esc(c.c)}</span></button>`)})});
   return out.length?`<h2>Promises of God</h2><div class="chips">${out.slice(0,30).join("")}</div>`:""}
-function renderTopicHome(q){collView=false;if(!PROM)promLoad().then(()=>{if(!collView)renderTopicHome($("#topIn").value)}).catch(()=>{});
+// Explore home: eight sections. Each lists its groups from COLL (by name); Promises and Popular topics are special.
+const SECT=[
+ {id:"promises",n:"Promises",d:"What God has promised, by subject"},
+ {id:"prayers",n:"Prayers",d:"Prayers of Jesus, Paul, the Old Testament and the early church",g:["Prayers of Jesus","Prayers of Paul","Prayers in the Old Testament","Prayers of the early church"]},
+ {id:"stories",n:"Stories",d:"From creation to the early church",g:["Stories: beginnings and patriarchs","Stories: Moses to the kings","Stories: prophets and exile","Stories: the life of Jesus","Stories: the early church"]},
+ {id:"teachings",n:"Teachings of Jesus",d:"The Sermon on the Mount, parables, the “I am” sayings and more",g:["The Sermon on the Mount","Parables of Jesus","The “I am” sayings","Key teachings of Jesus"]},
+ {id:"prophecy",n:"Prophecies",d:"About Jesus, fulfilled in Him, and of His return",g:["Prophecies about Jesus","Prophecies fulfilled in Jesus","Prophecies of Christ's return and the end"]},
+ {id:"worship",n:"Praise and worship",d:"Psalms of praise and thanksgiving, blessings and songs",g:["Psalms of praise","Psalms of thanksgiving","Blessings and songs"]},
+ {id:"known",n:"Well-known passages",d:"Psalm 23, the love chapter, the armour of God and more",g:["Well-known passages"]},
+ {id:"topics",n:"Popular topics",d:"Peace, fear, healing, guidance and thousands more"}];
+const sectGroups=x=>(x.g||[]).map(n=>COLL.findIndex(c=>c.g===n)).filter(i=>i>=0);
+const groupName=g=>{const t=g.replace(/^Stories: /,"");return t[0].toUpperCase()+t.slice(1)};
+let EXSEC=null;
+function sectCount(x){if(x.id==="promises")return PROM?PROM.reduce((a,c)=>a+promCount(c),0)+" promises":"";if(x.id==="topics")return TOP?Object.keys(TOP).length.toLocaleString("en-GB")+" topics":"";
+  const n=sectGroups(x).reduce((a,gi)=>a+COLL[gi].items.length,0);return n+" passages"}
+function exBack(){const q=$("#topIn").value.trim();if(EXSEC&&!q)renderSection(EXSEC);else renderTopicHome(q)}
+function renderSection(id){const x=SECT.find(y=>y.id===id);if(!x)return renderTopicHome("");
+  if(id==="promises"){EXSEC=null;return renderPromises()}
+  const gs=sectGroups(x);if(gs.length===1){EXSEC=null;openGroup(gs[0]);return}
+  EXSEC=id;collView=true;const el=$("#topBody");
+  if(id==="topics"){el.innerHTML=`<div class="row"><button id="sxBack">‹ Explore</button></div><h2>Popular topics</h2><p class="muted" style="margin-top:0">${TOP?`Tap a topic, or type any subject in the box above to search all ${Object.keys(TOP).length.toLocaleString("en-GB")} topics.`:"Loading topics…"}</p><div class="chips">${FEAT.filter(t=>!TOP||TOP[t]).map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
+  else el.innerHTML=`<div class="row"><button id="sxBack">‹ Explore</button></div><h2>${esc(x.n)}</h2><p class="muted" style="margin-top:0">${esc(x.d)}</p><div class="promgrid">${gs.map(gi=>{const g=COLL[gi];return `<button class="promcat" data-grp="${gi}"><b>${esc(groupName(g.g))}</b><span class="muted">${g.items.length} passages · ${g.items.slice(0,4).map(i=>esc(i[0])).join(" · ")}${g.items.length>4?" …":""}</span></button>`}).join("")}</div>`;
+  $("#sxBack").onclick=()=>{EXSEC=null;renderTopicHome("")};window.scrollTo({top:$("#topBody").offsetTop-80})}
+function promDayHTML(){if(!PROM)return"";const[tci,,tr]=promToday();if(isApi(ver)&&!loadedRefs([tr]))return"";
+  return `<div class="promday small"><div class="muted" style="font-size:13px">Promise for today · ${esc(PROM[tci].c)}</div><div class="r">${esc(label(tr))}</div><div class="t scrip">${esc(textOf(tr))}</div><div class="acts"><button class="pri" data-a="play" data-r="${tr}">Play</button><button data-prom="home">All promises</button></div></div>`}
+function renderTopicHome(q){collView=false;EXSEC=null;if(!PROM)promLoad().then(()=>{if(!collView)renderTopicHome($("#topIn").value)}).catch(()=>{});
   const el=$("#topBody");q=(q||"").trim().toLowerCase();
-  if(!q){el.innerHTML=promHero()+`<h2>Prayers and stories</h2><div class="chips">${COLL.map((g,gi)=>`<button data-grp="${gi}">${esc(g.g)} <span class="muted">· ${g.items.length}</span></button>`).join("")}</div>`+(TOP?`<h2>Popular topics</h2><div class="chips">${FEAT.filter(t=>TOP[t]).map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div><p class="muted">Or type above to search every story, prayer and ${Object.keys(TOP).length.toLocaleString("en-GB")} topics.</p>`:`<p class="muted">Loading topics…</p>`);return}
+  if(!q){el.innerHTML=promDayHTML()+`<div class="exgrid">${SECT.map(x=>`<button class="extile" data-sec="${x.id}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span><span class="muted">${sectCount(x)}</span></button>`).join("")}</div><p class="muted" style="font-size:14px">Or type above to search every promise, prayer, story and topic.</p>`;if(!TOP)getJSON("topics").then(t=>{TOP=t;if(!collView&&!$("#topIn").value.trim())renderTopicHome("")}).catch(()=>{});return}
   const m=collMatches(q);
   const keys=TOP?Object.keys(TOP):[];const hit=keys.filter(k=>k.includes(q)).sort((a,b)=>(b.startsWith(q)-a.startsWith(q))||a.length-b.length).slice(0,60);
   let h="";
   h+=promChips(q);
-  if(m.groups.length||m.items.length)h+=`<h2>Prayers and stories</h2><div class="chips">${collChips(m)}</div>`;
+  if(m.groups.length||m.items.length)h+=`<h2>Prayers, stories and teachings</h2><div class="chips">${collChips(m)}</div>`;
   if(hit.length)h+=`<h2>Topics</h2><div class="chips">${hit.map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
   el.innerHTML=h||`<div class="empty muted">Nothing matches “${esc(q)}”. Try a shorter word, or use Search to find it in the text.</div>`;
 }
@@ -666,7 +697,7 @@ async function openRefs(title,sub,refs,titles){
   refs=refs.filter(r=>r&&expand(r).length);
   if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}
   $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Explore</button></div><h2>${esc(title)}</h2><p class="muted" style="margin-top:0">${esc(sub)}</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs,null,titles);
-  $("#tBack").onclick=()=>renderTopicHome($("#topIn").value);
+  $("#tBack").onclick=exBack;if(EXSEC)$("#tBack").textContent="‹ "+SECT.find(y=>y.id===EXSEC).n;
   $("#tPlay").onclick=()=>setQueue(refs,true,"story");
   $("#tSave").onclick=()=>{lists.push({name:title,refs});saveLists();renderLists();toast("Saved as a playlist")};
   collView=true;warmRef(refs[0],true);prepareRefs(refs,true,1,"#prepStat");window.scrollTo({top:$("#topBody").offsetTop-80});
@@ -677,12 +708,12 @@ async function openTopic(t){collView=true;
   const refs=(TOP[t]||[]).filter(r=>expand(r).length);
   if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}window.scrollTo({top:$("#topBody").offsetTop-80});
   $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Topics</button></div><h2>${esc(t[0].toUpperCase()+t.slice(1))}</h2><p class="muted" style="margin-top:0">${refs.length} passages, most helpful first.</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs);
-  $("#tBack").onclick=()=>renderTopicHome($("#topIn").value);
+  $("#tBack").onclick=exBack;if(EXSEC)$("#tBack").textContent="‹ "+SECT.find(y=>y.id===EXSEC).n;
   $("#tPlay").onclick=()=>setQueue(refs,true,"story");
   $("#tSave").onclick=()=>{lists.push({name:t[0].toUpperCase()+t.slice(1),refs});saveLists();renderLists();toast("Saved as a playlist")};
   prepareRefs(refs,true,1,"#prepStat");
 }
-$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item],[data-prom],[data-pc]");if(!b)return;if(b.dataset.prom){renderPromises();return}if(b.dataset.pc!=null){openPromCat(+b.dataset.pc,b.dataset.ps!=null?+b.dataset.ps:null);return}if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
+$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item],[data-prom],[data-pc],[data-sec]");if(!b)return;if(b.dataset.sec){renderSection(b.dataset.sec);return}if(b.dataset.prom){renderPromises();return}if(b.dataset.pc!=null){openPromCat(+b.dataset.pc,b.dataset.ps!=null?+b.dataset.ps:null);return}if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
 $("#sBody").addEventListener("click",e=>{const b=e.target.closest("[data-grp],[data-item]");if(!b)return;tab("topics");if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}});
 $("#topIn").oninput=e=>renderTopicHome(e.target.value);
 
