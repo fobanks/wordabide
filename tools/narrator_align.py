@@ -34,7 +34,7 @@ def norm(t):
 def section_range(title):
     # e.g. "Psalms 1 - 32", "Genesis Ch. 1 - 14", "Jude Ch. 1", "Revelation Ch.1 - 17"
     m = re.match(r"(.+?)\s*(?:Ch\.?)?\s*(\d+)(?:\s*-\s*(\d+))?\s*$", title.strip())
-    name = m.group(1).strip().rstrip(".").replace("Ch", "").strip()
+    name = re.sub(r"\s*\bCh\.?$", "", m.group(1).strip()).strip().rstrip(".").strip()
     alias = {"Psalm": "Psalms", "Phillipians": "Philippians", "Song of Solomon": "Song of Songs", "Song of Songs": "Song of Songs"}
     name = alias.get(name, name)
     b = NAMES.index(name)
