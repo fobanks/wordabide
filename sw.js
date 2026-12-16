@@ -4,7 +4,7 @@
 // number in DV so phones fetch the new copy once.
 const C = "wordabide-v38";
 const D = "wordabide-data";
-const DV = { kjv: 1, topics: 2, daily: 1, promises: 1, xref: 2, kjvs: 1, strongs: 1, narrator: 10 };
+const DV = { kjv: 1, topics: 2, daily: 1, promises: 1, xref: 2, kjvs: 1, strongs: 1, narrator: 11 };
 const CORE = ["./", "index.html", "app.js?v=4.1", "manifest.webmanifest", "icons/icon-192.png", "data/keep.mp3", "manual.html"];
 const PRE = ["kjv", "topics", "daily", "promises"];
 const dname = u => { const m = u.pathname.match(/\/data\/([a-z]+)\.json$/); return m && DV[m[1]] ? m[1] : null; };
