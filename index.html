@@ -31,6 +31,7 @@ select,input{min-height:44px;border-radius:12px;border:1px solid var(--line);bac
 .muted{color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .ptw{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;font-family:Literata,Georgia,serif}.ptw button{min-height:40px;padding:4px 9px;border-radius:10px;background:var(--pan);border:1px solid transparent;font:inherit;font-size:18px;color:var(--ink)}.ptw button.on{background:var(--hi);border-color:var(--acc)}.ptw button.end{outline:2px solid var(--acc);outline-offset:-2px}.ptsug button{text-align:left;font-size:15px;max-width:100%}
+.promhero{display:grid;gap:4px;width:100%;text-align:left;padding:16px 18px;margin:4px 0 6px;border-radius:16px;border:0;background:var(--acc);color:var(--accInk);font:inherit}.promhero b{font-size:20px;font-family:Literata,Georgia,serif}.promhero span{font-size:14px;opacity:.9}.promgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:14px 0}.promcat{display:grid;gap:4px;align-content:start;text-align:left;padding:14px;border-radius:14px;background:var(--pan);border:1px solid var(--line);color:var(--ink);font:inherit}.promcat b{font-size:17px}.promcat span{font-size:14px;line-height:1.35}.promday{padding:14px 16px;border-radius:14px;background:var(--hi);margin:10px 0}.promday .r{font-weight:600;margin:4px 0}.promday .t{font-size:19px;line-height:1.5}.promsub h3{margin:22px 0 6px}
 </style>
 </head>
 <body>
@@ -191,7 +192,7 @@ footer{font-size:13px;padding:10px 0 40px}
 </section>
 
 <section class="pane" id="p-topics" hidden>
-  <div class="row"><input id="topIn" placeholder="Topic, story or prayer, e.g. Pauline prayers, prodigal son, peace" aria-label="Topic"></div>
+  <div class="row"><input id="topIn" placeholder="Topic, promise, story or prayer, e.g. healing, prodigal son, peace" aria-label="Topic"></div>
   <div id="topBody"></div>
 </section>
 
@@ -217,6 +218,6 @@ footer{font-size:13px;padding:10px 0 40px}
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="app.js?v=3.4"></script>
+<script src="app.js?v=3.5"></script>
 </body>
 </html>

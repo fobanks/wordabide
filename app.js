@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="3.4",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="3.5",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -557,7 +557,7 @@ document.addEventListener("click",e=>{
   if(a==="play"){closeSheet();setQueue([r],true,"story")}
   if(a==="add")pickList([r]);
   if(a==="rel")related(r);
-  if(a==="read"){closeSheet();const s=P(r.split("-")[0]);tab("read");showChapter(s[0],s[1],s[2])}
+  if(a==="read"){closeSheet();const s=P(startOf(r));tab("read");showChapter(s[0],s[1],s[2])}
 });
 async function related(r){
   sheet(`<p class="muted">Loading related verses…</p>`);
@@ -615,12 +615,49 @@ function collMatches(q){
   return{groups,items};
 }
 const collChips=m=>m.groups.map(gi=>`<button data-grp="${gi}">${esc(COLL[gi].g)} <span class="muted">· ${COLL[gi].items.length}</span></button>`).join("")+m.items.slice(0,40).map(([gi,ii])=>`<button data-item="${gi}.${ii}">${esc(COLL[gi].items[ii][0])} <span class="muted">· ${esc(COLL[gi].items[ii][1])}</span></button>`).join("");
-function renderTopicHome(q){collView=false;
+/* ---------- Promises of God: data/promises.json, by category and subject (built by tools/build_promises.py) ---------- */
+let PROM=null;
+async function promLoad(){if(!PROM)PROM=await getJSON("promises");return PROM}
+const promCount=c=>c.s.reduce((n,x)=>n+x.r.length,0);
+function promToday(){const all=[];PROM.forEach((c,ci)=>c.s.forEach((x,si)=>x.r.forEach(r=>all.push([ci,si,r]))));
+  const d=new Date(),day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);return all[(day*7919)%all.length]}
+const promHero=()=>`<button class="promhero" data-prom="home"><b>Promises of God</b><span>${PROM?PROM.reduce((a,c)=>a+promCount(c),0)+" promises in "+PROM.length+" groups, such as provision, protection, healing and peace":"Promises from Scripture, by subject"}</span></button>`;
+async function renderPromises(){collView=true;const el=$("#topBody");el.innerHTML='<p class="muted">Loading the promises…</p>';
+  try{await promLoad()}catch(e){el.innerHTML='<div class="row"><button id="tBack">‹ Explore</button></div><div class="empty muted">Couldn\'t load the promises. Check your connection and try again.</div>';$("#tBack").onclick=()=>renderTopicHome($("#topIn").value);return}
+  const n=PROM.reduce((a,c)=>a+promCount(c),0),[tci,,tr]=promToday();
+  if(isApi(ver)&&!loadedRefs([tr]))try{await ensureRefs([tr])}catch(e){}
+  el.innerHTML=`<div class="row"><button id="tBack">‹ Explore</button></div><h2>Promises of God</h2>
+  <p class="muted" style="margin-top:0">${n} promises from Scripture, in ${PROM.length} groups. Open a group to hear its promises, or play one subject on repeat. “For all the promises of God in him are yea, and in him Amen.” (2 Corinthians 1:20)</p>
+  <div class="promday"><div class="muted" style="font-size:13px">Promise for today · ${esc(PROM[tci].c)}</div><div class="r">${esc(label(tr))}</div><div class="t scrip">${esc(textOf(tr))}</div><div class="acts"><button class="pri" data-a="play" data-r="${tr}">Play</button><button data-a="add" data-r="${tr}">Add to playlist</button><button data-pc="${tci}">More on ${esc(PROM[tci].c.toLowerCase())}</button></div></div>
+  <div class="promgrid">${PROM.map((c,ci)=>`<button class="promcat" data-pc="${ci}"><b>${esc(c.c)}</b><span>${esc(c.d)}</span><span class="muted">${promCount(c)} promises · ${c.s.map(x=>esc(x.t)).join(" · ")}</span></button>`).join("")}</div>`;
+  $("#tBack").onclick=()=>renderTopicHome($("#topIn").value);window.scrollTo({top:$("#topBody").offsetTop-80})}
+async function openPromCat(ci,si){await promLoad();const c=PROM[ci];if(!c)return;collView=true;const all=c.s.flatMap(x=>x.r),el=$("#topBody");
+  if(isApi(ver)&&!loadedRefs(all)){el.innerHTML=loadingHTML;try{await ensureRefs(all)}catch(e){return apiErr(e,el)}}
+  el.innerHTML=`<div class="row"><button id="pBack">‹ Promises</button></div><h2>${esc(c.c)}</h2><p class="muted" style="margin-top:0">${esc(c.d)} · ${all.length} promises</p><p id="prepStat" class="muted" style="font-size:13px"></p>
+  <div class="row"><button class="pri" id="pcPlay">Play all</button><button id="pcSave">Save as playlist</button></div>
+  <div class="chips">${c.s.map((x,i)=>`<button data-psj="${i}">${esc(x.t)} <span class="muted">· ${x.r.length}</span></button>`).join("")}</div>`+
+  c.s.map((x,i)=>`<section class="promsub" id="ps${i}"><h3>${esc(x.t)}</h3><div class="row"><button data-psp="${i}">Play these</button><button data-pss="${i}">Save as playlist</button></div>${resultList(x.r)}</section>`).join("")+
+  (PROM[ci+1]?`<div class="row" style="margin-top:18px"><button data-pc="${ci+1}">Next: ${esc(PROM[ci+1].c)} ›</button></div>`:"");
+  const save=(name,refs)=>{lists.push({name,refs:refs.slice()});saveLists();renderLists();toast(`Saved “${name}” to your playlists`)};
+  $("#pBack").onclick=()=>renderPromises();
+  $("#pcPlay").onclick=()=>setQueue(all,true);$("#pcSave").onclick=()=>save("Promises: "+c.c,all);
+  el.querySelectorAll("[data-psj]").forEach(b=>b.onclick=()=>{const t=$("#ps"+b.dataset.psj);t&&window.scrollTo({top:t.offsetTop-80,behavior:"smooth"})});
+  el.querySelectorAll("[data-psp]").forEach(b=>b.onclick=()=>setQueue(c.s[+b.dataset.psp].r,true));
+  el.querySelectorAll("[data-pss]").forEach(b=>b.onclick=()=>save("Promises: "+c.s[+b.dataset.pss].t,c.s[+b.dataset.pss].r));
+  warmRef(all[0],true);prepareRefs(all,true,1,"#prepStat");
+  const t=si!=null&&$("#ps"+si);window.scrollTo({top:(t?t.offsetTop:$("#topBody").offsetTop)-80})}
+// Explore search: matching promise groups and subjects
+function promChips(q){if(!PROM||!q)return"";const w=q.split(/\s+/).filter(Boolean),has=h=>w.every(x=>h.includes(x.replace(/s$/,"")));const out=[];
+  PROM.forEach((c,ci)=>{if(has(("promises "+c.c+" "+c.d).toLowerCase()))out.push(`<button data-pc="${ci}">${esc(c.c)} <span class="muted">· ${promCount(c)}</span></button>`);
+    c.s.forEach((x,si)=>{if(has(("promise "+x.t).toLowerCase()))out.push(`<button data-pc="${ci}" data-ps="${si}">${esc(x.t)} <span class="muted">· ${esc(c.c)}</span></button>`)})});
+  return out.length?`<h2>Promises of God</h2><div class="chips">${out.slice(0,30).join("")}</div>`:""}
+function renderTopicHome(q){collView=false;if(!PROM)promLoad().then(()=>{if(!collView)renderTopicHome($("#topIn").value)}).catch(()=>{});
   const el=$("#topBody");q=(q||"").trim().toLowerCase();
-  if(!q){el.innerHTML=`<h2>Prayers and stories</h2><div class="chips">${COLL.map((g,gi)=>`<button data-grp="${gi}">${esc(g.g)} <span class="muted">· ${g.items.length}</span></button>`).join("")}</div>`+(TOP?`<h2>Popular topics</h2><div class="chips">${FEAT.filter(t=>TOP[t]).map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div><p class="muted">Or type above to search every story, prayer and ${Object.keys(TOP).length.toLocaleString("en-GB")} topics.</p>`:`<p class="muted">Loading topics…</p>`);return}
+  if(!q){el.innerHTML=promHero()+`<h2>Prayers and stories</h2><div class="chips">${COLL.map((g,gi)=>`<button data-grp="${gi}">${esc(g.g)} <span class="muted">· ${g.items.length}</span></button>`).join("")}</div>`+(TOP?`<h2>Popular topics</h2><div class="chips">${FEAT.filter(t=>TOP[t]).map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div><p class="muted">Or type above to search every story, prayer and ${Object.keys(TOP).length.toLocaleString("en-GB")} topics.</p>`:`<p class="muted">Loading topics…</p>`);return}
   const m=collMatches(q);
   const keys=TOP?Object.keys(TOP):[];const hit=keys.filter(k=>k.includes(q)).sort((a,b)=>(b.startsWith(q)-a.startsWith(q))||a.length-b.length).slice(0,60);
   let h="";
+  h+=promChips(q);
   if(m.groups.length||m.items.length)h+=`<h2>Prayers and stories</h2><div class="chips">${collChips(m)}</div>`;
   if(hit.length)h+=`<h2>Topics</h2><div class="chips">${hit.map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
   el.innerHTML=h||`<div class="empty muted">Nothing matches “${esc(q)}”. Try a shorter word, or use Search to find it in the text.</div>`;
@@ -645,7 +682,7 @@ async function openTopic(t){collView=true;
   $("#tSave").onclick=()=>{lists.push({name:t[0].toUpperCase()+t.slice(1),refs});saveLists();renderLists();toast("Saved as a playlist")};
   prepareRefs(refs,true,1,"#prepStat");
 }
-$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item]");if(!b)return;if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
+$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item],[data-prom],[data-pc]");if(!b)return;if(b.dataset.prom){renderPromises();return}if(b.dataset.pc!=null){openPromCat(+b.dataset.pc,b.dataset.ps!=null?+b.dataset.ps:null);return}if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
 $("#sBody").addEventListener("click",e=>{const b=e.target.closest("[data-grp],[data-item]");if(!b)return;tab("topics");if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}});
 $("#topIn").oninput=e=>renderTopicHome(e.target.value);
 
