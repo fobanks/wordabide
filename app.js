@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="3.6",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="3.7",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -95,6 +95,12 @@ async function getJSON(name,label){
 }
 // refs: "b.c.v" or "b.c.v-b.c.v"
 const P=s=>s.split(".").map(Number);
+// Psalm titles: in this KJV text the title of a Psalm is joined to verse 1. PST gives, by chapter, how many
+// characters of verse 1 are the title (taken from the \d markers of the eBible.org source).
+const PST={"3":52,"4":52,"5":54,"6":67,"7":92,"8":53,"9":56,"11":40,"12":55,"13":40,"14":40,"15":17,"16":17,"17":18,"18":225,"19":40,"20":40,"21":40,"22":61,"23":17,"24":17,"25":17,"26":17,"27":17,"28":17,"29":17,"30":57,"31":40,"32":26,"34":102,"35":17,"36":64,"37":17,"38":42,"39":58,"40":40,"41":40,"42":54,"44":53,"45":87,"46":65,"47":53,"48":39,"49":53,"50":17,"51":115,"52":151,"53":63,"54":138,"55":61,"56":105,"57":89,"58":53,"59":109,"60":201,"61":53,"62":53,"63":57,"64":40,"65":49,"66":39,"67":51,"68":48,"69":56,"70":65,"72":20,"73":17,"74":17,"75":61,"76":60,"77":53,"78":17,"79":17,"80":62,"81":53,"82":17,"83":25,"84":66,"85":53,"86":18,"87":38,"88":115,"89":30,"90":33,"92":36,"98":8,"100":18,"101":17,"102":97,"103":17,"108":25,"109":40,"110":17,"120":18,"121":18,"122":27,"123":18,"124":27,"125":18,"126":18,"127":30,"128":18,"129":18,"130":18,"131":27,"132":18,"133":27,"134":18,"138":17,"139":40,"140":40,"141":17,"142":51,"143":17,"144":17,"145":24};
+function psSplit(b,c,v,t){if(ver!=="kjv"||b!==18||v!==1||!t)return null;const n=PST[c];return n&&t.length>n+1?[t.slice(0,n),t.slice(n).trim()]:null}
+// Verse text without the Psalm title, unless titles are to be read aloud.
+const noTitle=(b,c,v,t)=>{const x=psSplit(b,c,v,t);return x&&opt.pst!=="1"?x[1]:t};
 // Part of one verse: "b.c.v~first~last~ver", counting words in the translation it was chosen in.
 const PART_RE=/~(\d{1,3})~(\d{1,3})~([a-z]{2,6})$/;
 const baseRef=r=>String(r).replace(PART_RE,"");
@@ -120,7 +126,7 @@ function label(ref){
     t+=w.length?` · “${w.length>8?w.slice(0,4).join(" ")+" … "+w.slice(-3).join(" "):w.join(" ")}”`:` (part, ${part.v.toUpperCase()})`}
   return t;
 }
-const textOf=ref=>{const part=partOf(ref);return expand(ref).map(([b,c,v])=>partText(B[b][c-1][v-1],part)).join(" ")};
+const textOf=ref=>{const part=partOf(ref);return expand(ref).map(([b,c,v])=>part?partText(B[b][c-1][v-1],part):(psSplit(b,c,v,B[b][c-1][v-1])||[,B[b][c-1][v-1]])[1]).join(" ")};
 function parseRef(q){
   q=q.trim().toLowerCase().replace(/\s+/g," ");
   const m=q.match(/^([1-3]?\s?[a-z][a-z .]*?)\s*(\d+)?(?::(\d+))?(?:\s*[-–]\s*(?:(\d+):)?(\d+))?$/);if(!m)return null;
@@ -163,7 +169,8 @@ const S=NATIVE?NS:window.speechSynthesis;
 const opt=store.get("opt",{rep:"3",gap:"5",loop:"1",rate:"0.85",sleep:"0",say:"1",voice:""});
 const AIV=[["bf_emma","Emma · British, female"],["bf_isabella","Isabella · British, female"],["bm_george","George · British, male"],["bm_fable","Fable · British, male"],["af_heart","Heart · American, female"],["af_bella","Bella · American, female"],["am_michael","Michael · American, male"],["am_fenrir","Fenrir · American, male"]];
 opt.focus=opt.focus||"pause";
-const om={focus:"#oFocus",gap:"#oGap",loop:"#oLoop",rate:"#oRate",sleep:"#oSleep",say:"#oSay"};
+if(opt.pst==null)opt.pst="0";
+const om={focus:"#oFocus",gap:"#oGap",loop:"#oLoop",rate:"#oRate",sleep:"#oSleep",say:"#oSay",pst:"#oPst"};
 for(const k in om){$(om[k]).value=opt[k];$(om[k]).onchange=e=>{opt[k]=e.target.value;store.set("opt",opt);if(k==="sleep")armSleep();if(k==="focus"){if(opt.focus==="off")keepStop();else if(playing)keepStart()}}}
 let voices=[];
 const REG={GB:"United Kingdom",US:"United States",AU:"Australia",IN:"India",NG:"Nigeria",IE:"Ireland",ZA:"South Africa",CA:"Canada",NZ:"New Zealand",GH:"Ghana",KE:"Kenya",SG:"Singapore",PH:"Philippines",JM:"Jamaica"};
@@ -316,7 +323,7 @@ function aiGen(text,pri=1){
 }
 function pump(){if(AI.busy||!AI.jobs.length||!AI.worker||!AI.ready)return;AI.jobs.sort((a,b)=>b.pri-a.pri);const j=AI.jobs.shift();AI.busy=j;const id=++AI.id;AI.pend[id]=j;AI.worker.postMessage({type:"gen",id,text:j.text,voice:j.voice,speed:j.speed})}
 // The exact words that will be spoken for each verse of a passage.
-function refTexts(ref,story){const ps=expand(ref),part=partOf(ref);return ps.map(([b,c,v],i)=>{let t=partText(B[b][c-1][v-1],part);if(opt.say==="1"){if(story)t=(i===0?spokenRef(ref)+" ":"")+t;else t=`${spokenBook(b)} ${c}, verse ${v}. `+t}return sayable(t)})}
+function refTexts(ref,story){const ps=expand(ref),part=partOf(ref);return ps.map(([b,c,v],i)=>{let t=part?partText(B[b][c-1][v-1],part):noTitle(b,c,v,B[b][c-1][v-1]);if(opt.say==="1"){if(story)t=(i===0?spokenRef(ref)+" ":"")+t;else t=`${spokenBook(b)} ${c}, verse ${v}. `+t}return sayable(t)})}
 function prepareRefs(refs,story,pri,statSel){
   if(!aiWarm()||audioRule()!=="full")return;
   if(useCloud()&&pri<2)return; // only fetch from Google what is actually being played
@@ -359,12 +366,12 @@ function spokenRef(ref){const ps=expand(ref);if(!ps.length)return "";const a=ps[
   if(a[0]!==z[0])return `${bk} ${a[1]}, verse ${a[2]}, to ${spokenBook(z[0])} ${z[1]}, verse ${z[2]}.`;
   if(a[1]!==z[1])return `${bk} ${a[1]}, verse ${a[2]}, to chapter ${z[1]}, verse ${z[2]}.`;
   return `${bk} ${a[1]}, verses ${a[2]} to ${z[2]}.`}
-function verseSpeech(f,withRef,byP){let t=partText(B[f.b][f.c-1][f.v-1],f.part);if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
+function verseSpeech(f,withRef,byP){let t=f.part?partText(B[f.b][f.c-1][f.v-1],f.part):noTitle(f.b,f.c,f.v,B[f.b][f.c-1][f.v-1]);if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
 function textAt(i,r){const f=flat[i];if(!f)return "";const byP=eff("by")==="passage";return sayable(verseSpeech(f,byP?r===0&&f.first:r===0,byP))}
 const aiWarm=()=>(opt.eng==="ai"||opt.eng==="cloud"||BGV.on)&&(AI.ready||AI.have)||useCloud();
 function prefetchNext(){if(!aiWarm())return;const byP=eff("by")==="passage";if(!byP&&eff("rep")!=="1"&&flat[pos])aiChunks(textAt(pos,1)).forEach(c=>aiGen(c,2));for(let k=1;k<=Math.min(4,flat.length-1);k++){const i=(pos+k)%flat.length;if(flat[i])aiChunks(textAt(i,byP?rep:0)).forEach(c=>aiGen(c,2))}}
 // Prepare the opening words of a passage before Play is pressed.
-function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;const ps=expand(ref);if(!ps.length)return;const[b,c,v]=ps[0];let t=partText(B[b][c-1][v-1],partOf(ref));
+function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;const ps=expand(ref);if(!ps.length)return;const[b,c,v]=ps[0];const pt0=partOf(ref);let t=pt0?partText(B[b][c-1][v-1],pt0):noTitle(b,c,v,B[b][c-1][v-1]);
   if(opt.say==="1")t=((story||opt.by==="passage")?spokenRef(ref):`${spokenBook(b)} ${c}, verse ${v}.`)+" "+t;aiChunks(sayable(t)).slice(0,3).forEach(aiGen)}
 // Shorter first pieces so the natural voice can start sooner.
 function aiChunks(text){if(useCloud())return[text];const out=[];chunks(text).forEach((c,i)=>{if(i<3&&c.length>90){const k=c.indexOf(", ",30);if(k>0&&k<c.length-20){out.push(c.slice(0,k+1));out.push(c.slice(k+2));return}}out.push(c)});return out}
@@ -400,7 +407,7 @@ function showNow(){
   if(playing)histNote(f);
   const pt=f.part&&f.part.v===ver;
   $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v}${pt?" (part)":""} · ${ver.toUpperCase()}${mvFor(f)?" · your voice":""}`;
-  $("#nowText").textContent=partText(B[f.b][f.c-1][f.v-1],f.part);
+  $("#nowText").textContent=f.part?partText(B[f.b][f.c-1][f.v-1],f.part):(psSplit(f.b,f.c,f.v,B[f.b][f.c-1][f.v-1])||[,B[f.b][f.c-1][f.v-1]])[1];
   const need=+eff("rep");
   $("#nowMeta").textContent=`Verse ${pos+1} of ${flat.length}`+(playing?` · ${eff("by")==="passage"?"passage":"verse"} reading ${rep+1}${need?` of ${need}`:""}`:"");
 }
@@ -820,7 +827,7 @@ function showChapter(b,c,focusV){
   $("#bookSel").value=b;fillCh(b);$("#chSel").value=c;
   if(isApi(ver)&&!B[b][c-1].loaded){$("#verses").innerHTML=loadingHTML;const v=ver;ensureChapters([[b,c]]).then(()=>{if(ver===v&&cur[0]===b&&cur[1]===c)showChapter(b,c,focusV)}).catch(e=>apiErr(e,$("#verses")));return}
   wsUI();const bmS=new Set(chapRefs(marks.bm,b,c).map(r=>P(startOf(r))[2])),ntS={};chapRefs(marks.nt,b,c).forEach(r=>{ntS[P(startOf(r))[2]]=r});
-  $("#verses").innerHTML=B[b][c-1].map((t,i)=>{const v=i+1,hl=marks.hl[vkey(b,c,v)];return t?`<p data-v="${v}"${hl?` class="hl-${hl}"`:""}><sup>${v}</sup>${stVerseHTML(b,c,v,t)}${bmS.has(v)?'<span class="mk" title="Bookmarked" aria-label="Bookmarked"> 🔖</span>':""}${MV.keys.has(mvKey(vkey(b,c,v)))?'<span class="mk" title="Your recording" aria-label="Your recording"> 🎙</span>':""}${ntS[v]?`<button type="button" class="ntb" data-note="${ntS[v]}" aria-label="Read your note">✎ note</button>`:""}</p>`:""}).join("")+citeHTML();
+  $("#verses").innerHTML=B[b][c-1].map((t,i)=>{const v=i+1,hl=marks.hl[vkey(b,c,v)];const pt=!(ST.on&&ST.kjvs)&&psSplit(b,c,v,t);return t?`${pt?`<p class="pstitle">${esc(pt[0])}</p>`:""}<p data-v="${v}"${hl?` class="hl-${hl}"`:""}><sup>${v}</sup>${pt?esc(pt[1]):stVerseHTML(b,c,v,t)}${bmS.has(v)?'<span class="mk" title="Bookmarked" aria-label="Bookmarked"> 🔖</span>':""}${MV.keys.has(mvKey(vkey(b,c,v)))?'<span class="mk" title="Your recording" aria-label="Your recording"> 🎙</span>':""}${ntS[v]?`<button type="button" class="ntb" data-note="${ntS[v]}" aria-label="Read your note">✎ note</button>`:""}</p>`:""}).join("")+citeHTML();
   renderChapNotes();
   selA=selB=null;paintSel();
   if(focusV){selA=focusV;paintSel();const p=$(`#verses [data-v="${focusV}"]`);p&&p.scrollIntoView({block:"center"})}
@@ -842,7 +849,8 @@ $("#selRec").onclick=()=>mvSheet(selRef());
 function partSheet(ref,pre){
   const base=baseRef(ref);if(base.includes("-"))return;const[b,c,v]=P(base);const t=B[b]&&B[b][c-1]&&B[b][c-1][v-1];if(!t){toast("This verse isn't loaded yet");return}
   if(audioRule()==="none"){noAudio();return}
-  const w=vWords(t);let a=pre&&pre.v===ver?pre.a:0,z=pre&&pre.v===ver?pre.z:0,picking=false;
+  const sp=psSplit(b,c,v,t),off=sp?vWords(sp[0]).length:0;// a Psalm title is left out of the picker; word numbers still count it
+  const w=vWords(sp?sp[1]:t);let a=pre&&pre.v===ver?Math.max(0,pre.a-off):0,z=pre&&pre.v===ver?Math.max(0,pre.z-off):0,picking=false;
   // Suggested parts: the verse's own phrases, split at punctuation, with very short bits joined to the next.
   const sug=[];let st=1;
   w.forEach((x,i)=>{const n=i+1;if(/[,;:.?!)]["'”’)]*$/.test(x)||n===w.length){if(n-st+1<3&&n<w.length)return;sug.push([st,n]);st=n+1}});
@@ -860,7 +868,7 @@ function partSheet(ref,pre){
   $("#ptW").onclick=e=>{const el=e.target.closest("[data-w]");if(!el)return;const i=+el.dataset.w;
     if(!picking){a=z=i;picking=true}else{if(i<a){z=a;a=i}else z=i;picking=false}paint()};
   $("#sheetIn").querySelectorAll("[data-pa]").forEach(el=>el.onclick=()=>{a=+el.dataset.pa;z=+el.dataset.pz;picking=false;paint()});
-  const pref=()=>a===1&&z===w.length?base:`${base}~${a}~${z}~${ver}`;
+  const pref=()=>a===1&&z===w.length?base:`${base}~${a+off}~${z+off}~${ver}`;
   $("#ptRep").onchange=e=>store.set("partRep",e.target.value);
   $("#ptPlay").onclick=()=>{if(!a)return;const r=pref(),rp=$("#ptRep").value;store.set("partRep",rp);closeSheet();setQueue([r],true,{by:"verse",rep:rp,loop:"0"})};
   $("#ptAdd").onclick=()=>{if(!a)return;pickList([pref()])};
@@ -1091,7 +1099,7 @@ $("#selStudy").onclick=()=>{if(ver!=="kjv"){toast("Word study uses the KJV. Swit
 const SYNC_URL="https://wordabide-sync.fobanks.workers.dev";
 const LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const SY={url:(LOCALDEV&&store.get("syUrlTest",""))||SYNC_URL,user:store.get("syUser",""),token:store.get("syToken",""),dek:null,ver:store.get("syVer",0),base:store.get("syBase",null),busy:false,again:false,t:0,last:store.get("syLast",0),err:"",applying:false};
-const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv"];
+const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","pst"];
 const SY_KEYS=new Set(["lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
 const ENC=new TextEncoder();
 const hexOf=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");
