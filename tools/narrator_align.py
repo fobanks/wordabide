@@ -35,7 +35,7 @@ def section_range(title):
     # e.g. "Psalms 1 - 32", "Genesis Ch. 1 - 14", "Jude Ch. 1", "Revelation Ch.1 - 17"
     m = re.match(r"(.+?)\s*(?:Ch\.?)?\s*(\d+)(?:\s*-\s*(\d+))?\s*$", title.strip())
     name = m.group(1).strip().rstrip(".").replace("Ch", "").strip()
-    alias = {"Psalm": "Psalms", "Song of Solomon": "Song of Songs", "Song of Songs": "Song of Songs"}
+    alias = {"Psalm": "Psalms", "Phillipians": "Philippians", "Song of Solomon": "Song of Songs", "Song of Songs": "Song of Songs"}
     name = alias.get(name, name)
     b = NAMES.index(name)
     return b, int(m.group(2)), int(m.group(3) or m.group(2))
@@ -76,15 +76,47 @@ def align(sec_no):
             if b == 18 and v == 1 and c in PST:
                 text = text[PST[c]:]  # Michael Armenta doesn't read the Psalm titles
             utts.append(norm(text)); keys.append(("v", c, v))
-    cfg = CtcSegmentationParameters()
-    cfg.char_list = LABELS; cfg.blank = 0; cfg.space = "|"; cfg.index_duration = frame
-    cfg.min_window_size = 8000
-    toks = [np.array([IDX["|" if ch == " " else ch] for ch in u if ch in IDX or ch == " "]) for u in utts]
-    gt, begins = prepare_token_list(cfg, toks)
-    timings, char_probs, _ = ctc_segmentation(cfg, lpz, gt)
-    segs = determine_utterance_segments(cfg, begins, char_probs, timings, utts)
+    def seg(lp, us):
+        cfg = CtcSegmentationParameters()
+        cfg.char_list = LABELS; cfg.blank = 0; cfg.space = "|"; cfg.index_duration = frame
+        cfg.min_window_size = 8000
+        cfg.max_window_size = 32000  # fail instead of running out of memory when text and audio disagree
+        toks = [np.array([IDX["|" if ch == " " else ch] for ch in u if ch in IDX or ch == " "]) for u in us]
+        gt, begins = prepare_token_list(cfg, toks)
+        timings, char_probs, _ = ctc_segmentation(cfg, lp, gt)
+        return determine_utterance_segments(cfg, begins, char_probs, timings, us)
+    try:
+        segs = seg(lpz, utts)
+    except Exception as err:
+        # Somewhere the reading and the text disagree too much for one pass. Go chapter by chapter
+        # instead: each chapter is matched within a window of audio after the previous one, and a
+        # chapter that can't be matched is left out (the app reads it with another voice).
+        print(sec_no, "whole-section pass failed (", type(err).__name__, "); aligning chapter by chapter", flush=True)
+        per_char = len(x) / 16000 / max(1, sum(len(u) for u in utts))
+        segs = [(0.0, 0.0, -99.0)] * len(utts)
+        pos = 0.0
+        groups = []
+        for i, k in enumerate(keys):
+            if k[0] == "head": groups.append([i])
+            elif groups: groups[-1].append(i)
+        for g in groups:
+            us = [utts[i] for i in g]
+            est = sum(len(u) for u in us) * per_char
+            for start, span in ((pos, est * 1.6 + 40), (max(0, pos - 30), est * 2.5 + 120)):
+                a, z = int(start / frame), int(min(len(x) / 16000, start + span) / frame)
+                try:
+                    r = seg(lpz[a:z], us)
+                except Exception:
+                    continue
+                for i, (s0, e0, sc) in zip(g, r):
+                    segs[i] = (s0 + a * frame, e0 + a * frame, sc)
+                pos = segs[g[-1]][1]
+                break
+            else:
+                print(sec_no, "chapter", keys[g[0]][1], "could not be matched; left out", flush=True)
     out = {"f": fname, "dur": round(len(x) / 16000, 2), "v": {}, "t": {}, "q": {}}
     for k, (s, e, score) in zip(keys, segs):
+        if k[0] == "v" and score <= -99: continue
         if k[0] == "v":
             out["v"][f"{b}.{k[1]}.{k[2]}"] = [round(s, 2), round(e, 2)]
             out["q"][f"{b}.{k[1]}.{k[2]}"] = round(float(score), 2)
