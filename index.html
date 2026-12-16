@@ -35,6 +35,7 @@ select,input{min-height:44px;border-radius:12px;border:1px solid var(--line);bac
 .promhero{display:grid;gap:4px;width:100%;text-align:left;padding:16px 18px;margin:4px 0 6px;border-radius:16px;border:0;background:var(--acc);color:var(--accInk);font:inherit}.promhero b{font-size:20px;font-family:Literata,Georgia,serif}.promhero span{font-size:14px;opacity:.9}.promgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:14px 0}.promcat{display:grid;gap:4px;align-content:start;text-align:left;padding:14px;border-radius:14px;background:var(--pan);border:1px solid var(--line);color:var(--ink);font:inherit}.promcat b{font-size:17px}.promcat span{font-size:14px;line-height:1.35}.promday{padding:14px 16px;border-radius:14px;background:var(--hi);margin:10px 0}.promday .r{font-weight:600;margin:4px 0}.promday .t{font-size:19px;line-height:1.5}.promsub h3{margin:22px 0 6px}
 .exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:12px 0}.extile{display:grid;gap:4px;align-content:start;text-align:left;padding:14px;min-height:112px;border-radius:16px;background:var(--pan);border:1px solid var(--line);color:var(--ink);font:inherit}.extile b{font-size:17px;font-family:Literata,Georgia,serif;color:var(--acc)}.extile span{font-size:13.5px;line-height:1.35}.extile[data-sec="promises"]{background:var(--acc);border-color:var(--acc)}.extile[data-sec="promises"] b,.extile[data-sec="promises"] span{color:var(--accInk)}.promday.small .t{font-size:17px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .pstitle{font-style:italic;color:var(--mut);font-size:.82em;margin:4px 0 -2px}
+.offl .r{font-weight:600}
 </style>
 </head>
 <body>
@@ -110,6 +111,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <label>Sleep timer<select id="oSleep"><option value="0">Off</option><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
     <label>Say the reference<select id="oSay"><option value="1">Yes, first time</option><option value="0">No</option></select></label>
     <label>Read Psalm titles aloud<select id="oPst"><option value="0">No</option><option value="1">Yes</option></select></label>
+    <button type="button" id="offOpen" style="grid-column:1/-1">Offline use: download everything once…</button>
     <p id="verNote" class="muted" style="grid-column:1/-1;font-size:12px;margin:4px 0 0"></p>
   </div></details>
   <div id="chapNotes" class="wideOnly"></div>
@@ -222,6 +224,6 @@ footer{font-size:13px;padding:10px 0 40px}
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="app.js?v=3.7"></script>
+<script src="app.js?v=3.8"></script>
 </body>
 </html>

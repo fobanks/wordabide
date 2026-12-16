@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="3.7",APP_DATE="14 Dec 2026";let APPREG=null;
+const APP_VER="3.8",APP_DATE="14 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -209,11 +209,12 @@ function engUI(){
   const ai=opt.eng==="ai",cl=opt.eng==="cloud";
   $("#gBox").style.display=cl?"":"none";$("#aiBox").style.display=ai?"":"none";$("#lblPitch").style.display=ai||cl?"none":"";$("#lblLangs").style.display=ai||cl?"none":"";
   if(cl){renderCloudVoices();gStatus()}
-  else if(ai){renderAIVoices();if(AI.ready)aiStatus("Natural voices ready.");else if(!AI.loading)aiStatus("Natural voices need a one-time download of about 115 MB. Use Wi-Fi if you can.")}else loadVoices();
+  else if(ai){renderAIVoices();if(AI.ready)aiStatus("Natural voices ready.");else if(!AI.loading)aiStatus(AI.have?"Natural voices are on this phone. Starting…":"Natural voices need a one-time download of about 115 MB. Use Wi-Fi if you can.")}else loadVoices();
   $("#aiGet").style.display=ai&&!AI.ready&&!AI.loading?"":"none";$("#bgBox").style.display=ai&&AI.ready?"":"none";
 }
 function aiStatus(m){$("#aiStat").textContent=m}
-$("#oEng").onchange=e=>{opt.eng=e.target.value;store.set("opt",opt);stop();engUI()};
+$("#oEng").onchange=async e=>{opt.eng=e.target.value;store.set("opt",opt);stop();engUI();
+  if((opt.eng==="ai"||opt.eng==="cloud")&&!AI.ready&&!AI.loading&&(AI.have||await idbGet("kokoro-q8"))){AI.have=true;loadAI()}};
 // ---- Google HD voices (Chirp 3 HD). KJV only: each verse is fetched once, then kept on this phone. ----
 const CL={key:store.get("gkey",""),voices:null,jobs:[],active:0,use:store.get("gUse",{m:"",n:0}),warnAt:0};
 opt.gv=opt.gv||"en-GB-Chirp3-HD-Charon";
@@ -272,22 +273,26 @@ async function idbPut(k,v,st="f"){try{const d=await idb();await new Promise(r=>{
 function b64(s){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
 async function fetchB64Parts(urls,onp){const out=[];let got=0;for(const u of urls){const b=await fetchBytes([u],g=>onp(got+g));got+=b.size;out.push(b64(await b.text()))}return new Blob(out)}
 async function fetchBytes(urls,onp){const parts=[];let got=0;for(const u of urls){const r=await fetch(u);if(!r.ok)throw new Error("download failed ("+r.status+")");const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(got)}}return new Blob(parts)}
+// Downloads (once) everything the natural voice needs into IndexedDB, so it also starts offline. onp(percent, bytes needed).
+async function aiFiles(onp=()=>{}){
+  let wasm=await idbGet("ort-wasm-1.22"),model=await idbGet("kokoro-q8"),vo=await idbGet("kokoro-voices");
+  const need=(wasm?0:WASM_SIZE)+(model?0:MODEL_CHARS)+(vo?0:VOICES_CHARS);let base=0;
+  const prog=got=>onp(need?Math.min(99,Math.round((base+got)/need*100)):100,need);
+  if(!wasm){wasm=await fetchBytes([BASE+"kk/ort/ort-wasm-simd-threaded.jsep.wasm"],prog);base+=WASM_SIZE;await idbPut("ort-wasm-1.22",wasm)}
+  if(!vo){const t=await fetchBytes([BASE+"kk/voices.json"],prog);base+=VOICES_CHARS;vo=JSON.parse(await t.text());await idbPut("kokoro-voices",vo)}
+  if(!model){model=await fetchBytes([BASE+"kk/kokoro/onnx/model_quantized.onnx"],prog);await idbPut("kokoro-q8",model)}
+  // The small engine files are saved alongside the model so natural voices also start offline.
+  let eng=await idbGet("engine-v1");
+  if(!eng){const get=async f=>{const r=await fetch(BASE+"kk/"+f);if(!r.ok)throw new Error("download failed ("+r.status+")");return r.text()};
+    eng={worker:await get("aiworker.js"),kokoro:await get("kokoro.web.js"),mjs:await get("ort/ort-wasm-simd-threaded.jsep.mjs"),cfg:await get("kokoro/config.json"),tok:await get("kokoro/tokenizer.json"),tokcfg:await get("kokoro/tokenizer_config.json")};
+    await idbPut("engine-v1",eng)}
+  onp(100,0);return{wasm,model,vo,eng}}
 function loadAI(){
   if(AI.loading)return AI.loading;
   AI.loading=(async()=>{
     $("#aiGet").style.display="none";
-    let wasm=await idbGet("ort-wasm-1.22"),model=await idbGet("kokoro-q8"),vo=await idbGet("kokoro-voices");
-    const need=(wasm?0:WASM_SIZE)+(model?0:MODEL_CHARS)+(vo?0:VOICES_CHARS);let base=0;
-    const prog=got=>aiStatus(`Downloading natural voices… ${Math.min(99,Math.round((base+got)/need*100))}% of ${Math.round(need/1048576)} MB`);
-    if(!wasm){wasm=await fetchBytes([BASE+"kk/ort/ort-wasm-simd-threaded.jsep.wasm"],prog);base+=WASM_SIZE;await idbPut("ort-wasm-1.22",wasm)}
-    if(!vo){const t=await fetchBytes([BASE+"kk/voices.json"],prog);base+=VOICES_CHARS;vo=JSON.parse(await t.text());await idbPut("kokoro-voices",vo)}
-    if(!model){model=await fetchBytes([BASE+"kk/kokoro/onnx/model_quantized.onnx"],prog);await idbPut("kokoro-q8",model)}
+    const{wasm,model,vo,eng}=await aiFiles((pct,need)=>aiStatus(`Downloading natural voices… ${pct}% of ${Math.round(need/1048576)} MB`));
     aiStatus("Starting natural voices…");
-    // The small engine files are saved alongside the model so natural voices also start offline.
-    let eng=await idbGet("engine-v1");
-    if(!eng){const get=async f=>{const r=await fetch(BASE+"kk/"+f);if(!r.ok)throw new Error("download failed ("+r.status+")");return r.text()};
-      eng={worker:await get("aiworker.js"),kokoro:await get("kokoro.web.js"),mjs:await get("ort/ort-wasm-simd-threaded.jsep.mjs"),cfg:await get("kokoro/config.json"),tok:await get("kokoro/tokenizer.json"),tokcfg:await get("kokoro/tokenizer_config.json")};
-      await idbPut("engine-v1",eng)}
     const w=new Worker(URL.createObjectURL(new Blob([eng.worker],{type:"text/javascript"})),{type:"module"});AI.worker=w;
     await new Promise((res,rej)=>{
       w.onmessage=e=>{const m=e.data;
@@ -766,21 +771,24 @@ async function phraseFind(q){const P=await phraseIndex(),qw=q.split(/\s+/).map(p
 function phraseHTML(refs){return refs.length?`<h2>Closest wording</h2><p class="muted">Verses that read most like what you typed.</p>`+resultList(refs):""}
 // ---- Meaning search: finds verses about an idea, even when the Bible words it differently ----
 const SEM={files:["config.json","tokenizer.json","tokenizer_config.json","special_tokens_map.json","model_quantized.onnx"],size:34014426+711396+683+366+125+11943168+2577408,ok:store.get("semOk",false),ready:null,w:null,pend:{},n:0};
+// Downloads (once) the meaning-search model and verse index into IndexedDB. onp(percent, bytes needed).
+async function semFiles(onp=()=>{}){
+  let wasm=await idbGet("ort-wasm-1.22");const got={};for(const n of SEM.files)got[n]=await idbGet("sem:"+n);let Eb=await idbGet("sem:E"),TEb=await idbGet("sem:TE");
+  const miss=SEM.files.filter(n=>!got[n]),need=(wasm?0:WASM_SIZE)+(miss.length||!Eb||!TEb?SEM.size:0);let base=0;
+  const prog=g=>onp(need?Math.min(99,Math.round((base+g)/need*100)):100,need);
+  if(!wasm){wasm=await fetchBytes([BASE+"kk/ort/ort-wasm-simd-threaded.jsep.wasm"],prog);base+=WASM_SIZE;await idbPut("ort-wasm-1.22",wasm)}
+  for(const n of miss){const b=await fetchBytes([BASE+"kk/sem/"+(n.endsWith(".onnx")?"onnx/":"")+n],prog);base+=b.size;await idbPut("sem:"+n,b);got[n]=b}
+  if(!Eb){Eb=await fetchBytes([BASE+"data/meaning.bin"],prog);base+=Eb.size;await idbPut("sem:E",Eb)}
+  if(!TEb){TEb=await fetchBytes([BASE+"data/topicmeaning.bin"],prog);base+=TEb.size;await idbPut("sem:TE",TEb)}
+  let eng=await idbGet("sem-eng-1");
+  if(!eng){const get=async f=>{const r=await fetch(BASE+"kk/"+f);if(!r.ok)throw new Error("download failed ("+r.status+")");return r.text()};
+    eng={worker:await get("semworker.js"),tf:await get("transformers.min.js"),mjs:await get("ort/ort-wasm-simd-threaded.jsep.mjs")};await idbPut("sem-eng-1",eng)}
+  SEM.ok=true;store.set("semOk",true);try{navigator.storage.persist()}catch(e){}
+  onp(100,0);return{wasm,got,Eb,TEb,eng}}
 function semLoad(onp=()=>{}){
   if(SEM.ready)return SEM.ready;
   SEM.ready=(async()=>{
-    let wasm=await idbGet("ort-wasm-1.22");const got={};for(const n of SEM.files)got[n]=await idbGet("sem:"+n);let Eb=await idbGet("sem:E"),TEb=await idbGet("sem:TE");
-    const miss=SEM.files.filter(n=>!got[n]),need=(wasm?0:WASM_SIZE)+(miss.length||!Eb||!TEb?SEM.size:0);let base=0;
-    const prog=g=>onp(need?Math.min(99,Math.round((base+g)/need*100)):100,need);
-    if(!wasm){wasm=await fetchBytes([BASE+"kk/ort/ort-wasm-simd-threaded.jsep.wasm"],prog);base+=WASM_SIZE;await idbPut("ort-wasm-1.22",wasm)}
-    for(const n of miss){const b=await fetchBytes([BASE+"kk/sem/"+(n.endsWith(".onnx")?"onnx/":"")+n],prog);base+=b.size;await idbPut("sem:"+n,b);got[n]=b}
-    if(!Eb){Eb=await fetchBytes([BASE+"data/meaning.bin"],prog);base+=Eb.size;await idbPut("sem:E",Eb)}
-    if(!TEb){TEb=await fetchBytes([BASE+"data/topicmeaning.bin"],prog);base+=TEb.size;await idbPut("sem:TE",TEb)}
-    let eng=await idbGet("sem-eng-1");
-    if(!eng){const get=async f=>{const r=await fetch(BASE+"kk/"+f);if(!r.ok)throw new Error("download failed ("+r.status+")");return r.text()};
-      eng={worker:await get("semworker.js"),tf:await get("transformers.min.js"),mjs:await get("ort/ort-wasm-simd-threaded.jsep.mjs")};await idbPut("sem-eng-1",eng)}
-    SEM.ok=true;store.set("semOk",true);try{navigator.storage.persist()}catch(e){}
-    onp(100,0);
+    const{wasm,got,Eb,TEb,eng}=await semFiles(onp);
     const kjv=await getJSON("kjv","King James Version"),refs=[];for(let b=0;b<66;b++)kjv[b].forEach((ch,c)=>ch.forEach((t,v)=>refs.push(`${b}.${c+1}.${v+1}`)));
     if(!TOP)TOP=await getJSON("topics");
     const w=new Worker(URL.createObjectURL(new Blob([eng.worker],{type:"text/javascript"})),{type:"module"});SEM.w=w;
@@ -845,6 +853,7 @@ $("#verses").onclick=e=>{const nb=e.target.closest("[data-note]");if(nb){e.stopP
 $("#selPlay").onclick=()=>setQueue([selRef()]);
 $("#selPart").onclick=()=>partSheet(selRef());
 $("#selRec").onclick=()=>mvSheet(selRef());
+$("#offOpen").onclick=()=>{savedView="off";store.set("savedView","off");tab("lists");renderLists()};
 // Play part of a verse: tap the first and last word (or a suggested phrase), then play it on repeat.
 function partSheet(ref,pre){
   const base=baseRef(ref);if(base.includes("-"))return;const[b,c,v]=P(base);const t=B[b]&&B[b][c-1]&&B[b][c-1][v-1];if(!t){toast("This verse isn't loaded yet");return}
@@ -933,7 +942,7 @@ function renderHistory(el){const off=store.get("histOff",false);
   hist.forEach((x,i)=>{const dl=dayLabel(x.t);if(dl!==day){html+=(day?"</ul>":"")+`<h3 style="margin:14px 0 2px;font-size:15px;color:var(--mut)">${esc(dl)}</h3><ul class="res">`;day=dl}
     const tx=textOf(x.ref);html+=`<li><div class="r">${esc(label(x.ref))} · ${esc(new Date(x.t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}))}</div><div class="t scrip">${esc(tx.length>180?tx.slice(0,180)+"…":tx)}</div><div class="acts"><button data-a="play" data-r="${x.ref}">Play again</button><button data-a="read" data-r="${x.ref}">Open chapter</button><button data-hx="${i}" aria-label="Remove from history">Remove</button></div></li>`});
   el.innerHTML=html+"</ul>";wire()}
-const SAVED=[["lists","Playlists"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["mv","My voice"],["backup","Backup"],["acct","Account"]];
+const SAVED=[["lists","Playlists"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["mv","My voice"],["off","Offline"],["backup","Backup"],["acct","Account"]];
 function renderLists(){
   $("#savedNav").innerHTML=SAVED.map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}</button>`).join("");
   $("#savedNav").querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{savedView=b.dataset.sv;store.set("savedView",savedView);openList=-1;renderLists()});
@@ -942,6 +951,7 @@ function renderLists(){
   if(savedView==="hist")return renderHistory(el);
   if(savedView==="acct")return syRender(el);
   if(savedView==="mv")return mvRender(el);
+  if(savedView==="off")return offRender(el);
   if(savedView==="backup"){
     const n=`${lists.length} playlist${lists.length===1?"":"s"}, ${Object.keys(marks.bm).length} bookmark${Object.keys(marks.bm).length===1?"":"s"}, ${hlGroups().length} highlight${hlGroups().length===1?"":"s"}, ${Object.keys(marks.nt).length} note${Object.keys(marks.nt).length===1?"":"s"}, your history and ${journal.length} journal entr${journal.length===1?"y":"ies"}`;
     el.innerHTML=`<h2>Backup and restore</h2><p>Save a backup file of your ${n}, plus your settings. Keep it somewhere safe, such as Google Drive or email it to yourself. You can restore it on a new phone, or if this one's storage is cleared.</p><p class="muted" style="font-size:14px">Your API.Bible and Google keys are not included, for safety. Your own recordings (My voice) are included. Computer voice readings aren't; they're made again as you listen.</p><div class="row"><button class="pri" id="bkSave">Save a backup</button><button id="bkLoad">Restore from a backup</button></div><input type="file" id="bkIn" accept=".json,application/json" hidden><p class="muted" style="font-size:14px">${store.get("lastBackup",0)?"Last backup: "+fmtDate(store.get("lastBackup",0)):"No backup saved on this phone yet."}</p>`;
@@ -1311,6 +1321,75 @@ async function mvImport(list){let n=0;if(!Array.isArray(list))return 0;
     try{const bin=atob(x.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       await idbPut(x.k,{ref:x.ref,ver:ver2,mime,dur:Math.max(0,Math.min(600,+x.dur||0)),t:+x.t||Date.now(),blob:new Blob([u],{type:mime})},"mv");MV.keys.add(x.k);n++}catch(e){}}
   return n}
+/* ---------- Offline use: one download for everything that otherwise loads on first use ---------- */
+const OFF={busy:false,lock:null,SEMB:34014426+711396+683+366+125+11943168+2577408,ST:6255098+2378630,XR:1378472};
+async function offStatus(){let keys=new Set();try{const d=await idb();keys=await new Promise(r=>{const q=d.transaction("f").objectStore("f").getAllKeys();q.onsuccess=()=>r(new Set(q.result));q.onerror=()=>r(new Set())})}catch(e){}
+  const has=async n=>{try{return !!(await caches.match(new URL("data/"+n+".json",location.href).href,{ignoreSearch:true}))}catch(e){return false}};
+  const wasm=keys.has("ort-wasm-1.22");
+  const ai=wasm&&keys.has("kokoro-q8")&&keys.has("kokoro-voices")&&keys.has("engine-v1");
+  const sem=wasm&&SEM.files.every(n=>keys.has("sem:"+n))&&keys.has("sem:E")&&keys.has("sem:TE")&&keys.has("sem-eng-1");
+  const st=await has("kjvs")&&await has("strongs"),xr=await has("xref");
+  // what is still to download, counting the shared engine file only once
+  let left=(ai?0:MODEL_CHARS+VOICES_CHARS)+(sem?0:OFF.SEMB)+(wasm?0:WASM_SIZE)+(st?0:OFF.ST)+(xr?0:OFF.XR);
+  return{ai,sem,st,xr,wasm,left}}
+const mb=n=>Math.max(1,Math.round(n/1048576))+" MB";
+async function offRender(el){
+  const x=await offStatus();let est="";try{const e=await navigator.storage.estimate();const per=navigator.storage.persisted?await navigator.storage.persisted():false;est=`WordAbide is using ${mb(e.usage||0)} on this phone${per?", kept safe from automatic clean-up":""}.`}catch(e){}
+  const row=(ok,name,what,size)=>`<li><div class="r">${ok?"✓":"○"} ${esc(name)}${ok?"":` <span class="muted">· ${size}</span>`}</div><div class="muted" style="font-size:14px">${esc(what)}</div></li>`;
+  const cell=navigator.connection&&/cellular/.test(navigator.connection.type||"");
+  el.innerHTML=`<h2>Offline use</h2><p>Download everything once, and WordAbide works with no internet: reading, listening in a natural voice, searching and word study.</p>
+  <ul class="res offl">${row(true,"The app and the KJV Bible","With Promises, Explore, topics, Today's verse, the manual and everything in Saved","")}
+  ${row(x.ai,"Natural voice","Reads any KJV verse aloud on this phone, even with no signal",mb(MODEL_CHARS+VOICES_CHARS+(x.wasm?0:WASM_SIZE)))}
+  ${row(x.sem,"Search by meaning","Finds verses about an idea, such as “God is my source”",mb(OFF.SEMB))}
+  ${row(x.st,"Word study (Strong's)","Hebrew and Greek meanings in the Study tab",mb(OFF.ST))}
+  ${row(x.xr,"Related verses","The Related button on any verse",mb(OFF.XR))}</ul>
+  ${x.left?`<div class="row"><button class="pri" id="offGo"${OFF.busy?" disabled":""}>Download everything (about ${mb(x.left)})</button></div>${cell?'<p class="muted" style="font-size:14px">You seem to be on mobile data. Wi-Fi is best for a download this size.</p>':'<p class="muted" style="font-size:14px">Best on Wi-Fi. Keep WordAbide open until it finishes; anything already downloaded is kept if it stops.</p>'}`:`<p><b>Everything is downloaded. WordAbide is ready to use offline. ✓</b></p>`}
+  <progress id="offBar" max="100" value="0" style="width:100%;display:${OFF.busy?"block":"none"}"></progress><p id="offStat" class="muted" style="min-height:1.2em"></p>
+  <h3>Prepare voices in advance (optional)</h3>
+  <p class="muted" style="font-size:14px">The natural voice can read any verse offline, but the first time takes a few seconds. Preparing makes these play instantly. It works on the phone itself and uses battery, so it's best while charging. It uses your current voice and speed.</p>
+  <div class="row" style="gap:14px;flex-wrap:wrap"><label><input type="checkbox" id="opP" checked> Promises (355)</label><label><input type="checkbox" id="opC" checked> Prayers, stories and teachings</label><label><input type="checkbox" id="opL"> My playlists</label></div>
+  <div class="row"><button id="offPrep"${x.ai?"":" disabled"}>Prepare voices</button></div><p id="offPrepStat" class="muted">${x.ai?"":"Download the natural voice first."}</p>
+  <p class="muted" style="font-size:14px">${est}</p>
+  <p class="muted" style="font-size:14px">Still need the internet: The Message, Amplified and NKJV (their licences don't allow keeping copies), Google HD voices, and account sync, which catches up when you're back online.</p>`;
+  const g=$("#offGo");if(g)g.onclick=offDownload;
+  $("#offPrep").onclick=offPrepare;
+}
+async function offDownload(){if(OFF.busy)return;OFF.busy=true;
+  try{navigator.storage&&navigator.storage.persist&&await navigator.storage.persist()}catch(e){}
+  try{OFF.lock=navigator.wakeLock&&await navigator.wakeLock.request("screen")}catch(e){}
+  const x=await offStatus(),bar=()=>$("#offBar"),stat=m=>{const el=$("#offStat");if(el)el.textContent=m};
+  const g=$("#offGo");if(g)g.disabled=true;if(bar())bar().style.display="block";
+  const steps=[];
+  if(!x.ai)steps.push(["the natural voice",MODEL_CHARS+VOICES_CHARS+(x.wasm?0:WASM_SIZE),p=>aiFiles(p)]);
+  if(!x.sem)steps.push(["search by meaning",OFF.SEMB,p=>semFiles(p)]);
+  if(!x.st)steps.push(["word study",OFF.ST,p=>offData(["kjvs","strongs"],OFF.ST,p)]);
+  if(!x.xr)steps.push(["related verses",OFF.XR,p=>offData(["xref"],OFF.XR,p)]);
+  const total=steps.reduce((a,s2)=>a+s2[1],0)||1;let done=0;
+  try{for(const[name,size,fn]of steps){
+      await fn(pct=>{const all=Math.min(99,Math.round((done+size*pct/100)/total*100));if(bar())bar().value=all;stat(`Downloading ${name}… ${all}% of ${mb(total)}`)});
+      done+=size}
+    if(bar())bar().value=100;stat("Done. WordAbide is ready to use offline.");toast("WordAbide is ready to use offline");
+    AI.have=true;if((opt.eng==="ai"||opt.eng==="cloud")&&!AI.ready&&!AI.loading)loadAI()}
+  catch(e){stat(`Stopped: ${navigator.onLine?"the download failed":"you're offline"}. Tap Download again to carry on; what's done is kept.`)}
+  finally{OFF.busy=false;try{OFF.lock&&OFF.lock.release()}catch(e){}OFF.lock=null;if(savedView==="off"&&!$("#p-lists").hidden){const keep=$("#offStat")?$("#offStat").textContent:"";await offRender($("#lBody"));const el=$("#offStat");if(el)el.textContent=keep}}}
+// Data files go through the service worker, which keeps them in its long-lived data cache.
+async function offData(names,size,onp){let got=0;for(const n of names){await fetchBytes([BASE+"data/"+n+".json"],g=>onp(Math.min(99,Math.round((got+g)/size*100))));got+=(n==="kjvs"?6255098:n==="strongs"?2378630:OFF.XR)}onp(100)}
+async function offPrepare(){
+  if(audioRule()!=="full"){toast("Switch the translation to KJV to prepare voices");return}
+  const refs=[];
+  if($("#opP").checked){await promLoad();PROM.forEach(c=>c.s.forEach(x=>refs.push(...x.r)))}
+  if($("#opC").checked)COLL.forEach(g=>g.items.forEach(([,r])=>{const x=parseRef(r);if(x)refs.push(x)}));
+  if($("#opL").checked)lists.forEach(l=>refs.push(...l.refs));
+  if(!refs.length){toast("Choose what to prepare");return}
+  const st=$("#offPrepStat");st.textContent="Starting the natural voice…";$("#offPrep").disabled=true;
+  try{await loadAI()}catch(e){}
+  if(!AI.ready){st.textContent="The natural voice couldn't start.";$("#offPrep").disabled=false;return}
+  try{OFF.lock=OFF.lock||(navigator.wakeLock&&await navigator.wakeLock.request("screen"))}catch(e){}
+  // Make each verse's natural-voice reading now (saved on the phone), whichever voice is currently selected.
+  const verses=[];[...new Set(refs)].forEach(r=>refTexts(r,false).forEach(t=>verses.push(Promise.all(aiChunks(t).map(c=>aiGen(c,0))))));
+  let done=0;const tot=verses.length,show=()=>{const el=$("#offPrepStat");if(el)el.textContent=done>=tot?`All ${tot} verses prepared. They play instantly, even offline.`:`Preparing: ${done} of ${tot} verses ready. Keep WordAbide open; you can still listen meanwhile.`};
+  show();verses.forEach(p=>p.then(()=>{done++;show();if(done>=tot){try{OFF.lock&&OFF.lock.release()}catch(e){}OFF.lock=null;$("#offPrep")&&($("#offPrep").disabled=false)}},()=>{done++;show()}));
+  toast("Preparing while WordAbide is open")}
 /* ---------- data hygiene: everything restored from a backup, synced, or already stored is checked before use ---------- */
 const REF_RE=/^\d{1,2}\.\d{1,3}\.\d{1,3}(-\d{1,2}\.\d{1,3}\.\d{1,3})?$/;
 const okRef=r=>{if(typeof r!=="string")return false;const pt=partOf(r);r=baseRef(r);if(pt&&(r.includes("-")||pt.a<1||pt.z<pt.a))return false;return REF_RE.test(r)&&r.split("-").every(x=>{const[b,c,v]=P(x);return b<66&&c>0&&v>0})};
