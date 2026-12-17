@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.1",APP_DATE="16 Dec 2026";let APPREG=null;
+const APP_VER="4.2",APP_DATE="17 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -160,6 +160,10 @@ window.WordAbideNativeEvent=(type,data)=>{try{
     if(type==="tts-start"){u.onstart&&u.onstart();return}
     delete NS.live[data];if(NS.cur===data)NS.cur=null;
     if(type==="tts-end")u.onend&&u.onend({});else u.onerror&&u.onerror({error:type==="tts-stop"?"interrupted":"synthesis-failed"});return}
+  if(type==="heard-part"){if(MEM.on&&$("#mmLive")){MEM.said=data;$("#mmLive").textContent="“"+data+"”"}return}
+  if(type==="heard"){if(MEM.fin)MEM.fin(data||MEM.said,data?null:"none");return}
+  if(type==="heard-err"){if(MEM.fin)MEM.fin(MEM.said,data);return}
+  if(type==="car-done"){carPull();return}
   if(type==="voices-ready"){NS._v=null;if(typeof loadVoices==="function")loadVoices();return}
   if(type==="focus"){if(playing&&opt.focus!=="off"){stop();toast("Paused for a call or another sound. Tap Play to carry on.")}return}
   if(type==="ctrl"){if(data==="pause"){if(playing)stop()}else if(data==="play"){if(!playing)play()}else if(data==="next")$("#nextBtn").click();else if(data==="prev")$("#prevBtn").click();return}
@@ -490,7 +494,7 @@ function step(){
       if(need===0||rep<need){pauseFor(+opt.gap,step);return}
       rep=0;pos++;
     }
-    if(pos>=flat.length){if((playMode&&playMode.loop!=null?playMode.loop:opt.loop)==="1")pos=0;else{stop();pos=0;showNow();return}}
+    if(pos>=flat.length){if((playMode&&playMode.loop!=null?playMode.loop:opt.loop)==="1")pos=0;else{try{plFinished()}catch(e){}stop();pos=0;showNow();return}}
     store.set("pos",pos);pauseFor(0.5,step);
   });
 }
@@ -532,7 +536,7 @@ document.addEventListener("visibilitychange",()=>{if(playing&&document.visibilit
 
 /* ---------- playlists ---------- */
 let lists=store.get("lists",[]);
-const saveLists=()=>store.set("lists",lists);
+const saveLists=()=>{store.set("lists",lists);try{carPush()}catch(e){}};
 function sheet(html){$("#sheetIn").innerHTML=html;$("#sheet").classList.add("show")}
 const closeSheet=()=>{$("#sheet").classList.remove("show");mvRelease()};
 $("#sheet").onclick=e=>{if(e.target.id==="sheet"||e.target.dataset.close!=null)closeSheet()};
@@ -685,6 +689,7 @@ function promChips(q){if(!PROM||!q)return"";const w=q.split(/\s+/).filter(Boolea
 // Explore home: eight sections. Each lists its groups from COLL (by name); Promises and Popular topics are special.
 const SECT=[
  {id:"promises",n:"Promises",d:"What God has promised, by subject"},
+ {id:"plans",n:"Reading plans",d:"Bible in a year and more, read aloud day by day"},
  {id:"prayers",n:"Prayers",d:"Prayers of Jesus, Paul, the Old Testament and the early church",g:["Prayers of Jesus","Prayers of Paul","Prayers in the Old Testament","Prayers of the early church"]},
  {id:"stories",n:"Stories",d:"From creation to the early church",g:["Stories: beginnings and patriarchs","Stories: Moses to the kings","Stories: prophets and exile","Stories: the life of Jesus","Stories: the early church"]},
  {id:"teachings",n:"Teachings of Jesus",d:"The Sermon on the Mount, parables, the “I am” sayings and more",g:["The Sermon on the Mount","Parables of Jesus","The “I am” sayings","Key teachings of Jesus"]},
@@ -695,11 +700,12 @@ const SECT=[
 const sectGroups=x=>(x.g||[]).map(n=>COLL.findIndex(c=>c.g===n)).filter(i=>i>=0);
 const groupName=g=>{const t=g.replace(/^Stories: /,"");return t[0].toUpperCase()+t.slice(1)};
 let EXSEC=null;
-function sectCount(x){if(x.id==="promises")return PROM?PROM.reduce((a,c)=>a+promCount(c),0)+" promises":"";if(x.id==="topics")return TOP?Object.keys(TOP).length.toLocaleString("en-GB")+" topics":"";
+function sectCount(x){if(x.id==="plans")return PLANS.length+" plans";if(x.id==="promises")return PROM?PROM.reduce((a,c)=>a+promCount(c),0)+" promises":"";if(x.id==="topics")return TOP?Object.keys(TOP).length.toLocaleString("en-GB")+" topics":"";
   const n=sectGroups(x).reduce((a,gi)=>a+COLL[gi].items.length,0);return n+" passages"}
 function exBack(){const q=$("#topIn").value.trim();if(EXSEC&&!q)renderSection(EXSEC);else renderTopicHome(q)}
 function renderSection(id){const x=SECT.find(y=>y.id===id);if(!x)return renderTopicHome("");
   if(id==="promises"){EXSEC=null;return renderPromises()}
+  if(id==="plans")return renderPlans();
   const gs=sectGroups(x);if(gs.length===1){EXSEC=null;openGroup(gs[0]);return}
   EXSEC=id;collView=true;ctxTop="";const el=$("#topBody");
   if(id==="topics"){el.innerHTML=`<div class="row"><button id="sxBack">‹ Explore</button></div><h2>Popular topics</h2><p class="muted" style="margin-top:0">${TOP?`Tap a topic, or type any subject in the box above to search all ${Object.keys(TOP).length.toLocaleString("en-GB")} topics.`:"Loading topics…"}</p><div class="chips">${FEAT.filter(t=>!TOP||TOP[t]).map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
@@ -709,7 +715,7 @@ function promDayHTML(){if(!PROM)return"";const[tci,,tr]=promToday();if(isApi(ver
   return `<div class="promday small"><div class="muted" style="font-size:13px">Promise for today · ${esc(PROM[tci].c)}</div><div class="r">${esc(label(tr))}</div><div class="t scrip">${esc(textOf(tr))}</div><div class="acts"><button class="pri" data-a="play" data-r="${tr}">Play</button><button data-prom="home">All promises</button></div></div>`}
 function renderTopicHome(q){collView=false;EXSEC=null;ctxTop="";if(!PROM)promLoad().then(()=>{if(!collView)renderTopicHome($("#topIn").value)}).catch(()=>{});
   const el=$("#topBody");q=(q||"").trim().toLowerCase();
-  if(!q){el.innerHTML=promDayHTML()+`<div class="exgrid">${SECT.map(x=>`<button class="extile" data-sec="${x.id}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span><span class="muted">${sectCount(x)}</span></button>`).join("")}</div><p class="muted" style="font-size:14px">Or type above to search every promise, prayer, story and topic.</p>`;if(!TOP)getJSON("topics").then(t=>{TOP=t;if(!collView&&!$("#topIn").value.trim())renderTopicHome("")}).catch(()=>{});return}
+  if(!q){el.innerHTML=planHomeHTML()+promDayHTML()+`<div class="exgrid">${SECT.map(x=>`<button class="extile" data-sec="${x.id}"><b>${esc(x.n)}${x.id==="plans"&&!store.get("seenPlans",false)?' <span class="newtag">New</span>':""}</b><span>${esc(x.d)}</span><span class="muted">${sectCount(x)}</span></button>`).join("")}</div><p class="muted" style="font-size:14px">Or type above to search every promise, prayer, story and topic.</p>`;if(!TOP)getJSON("topics").then(t=>{TOP=t;if(!collView&&!$("#topIn").value.trim())renderTopicHome("")}).catch(()=>{});return}
   const m=collMatches(q);
   const keys=TOP?Object.keys(TOP):[];const hit=keys.filter(k=>k.includes(q)).sort((a,b)=>(b.startsWith(q)-a.startsWith(q))||a.length-b.length).slice(0,60);
   let h="";
@@ -739,7 +745,7 @@ async function openTopic(t){collView=true;
   $("#tSave").onclick=()=>{lists.push({name:t[0].toUpperCase()+t.slice(1),refs});saveLists();renderLists();toast("Saved as a playlist")};
   prepareRefs(refs,true,1,"#prepStat");
 }
-$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item],[data-prom],[data-pc],[data-sec]");if(!b)return;if(b.dataset.sec){renderSection(b.dataset.sec);return}if(b.dataset.prom){renderPromises();return}if(b.dataset.pc!=null){openPromCat(+b.dataset.pc,b.dataset.ps!=null?+b.dataset.ps:null);return}if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
+$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item],[data-prom],[data-pc],[data-sec],[data-plp]");if(!b)return;if(b.dataset.plp){plPlay(b.dataset.plp,+b.dataset.pld);return}if(b.dataset.sec){renderSection(b.dataset.sec);return}if(b.dataset.prom){renderPromises();return}if(b.dataset.pc!=null){openPromCat(+b.dataset.pc,b.dataset.ps!=null?+b.dataset.ps:null);return}if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
 $("#sBody").addEventListener("click",e=>{const b=e.target.closest("[data-grp],[data-item]");if(!b)return;tab("topics");if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}});
 $("#topIn").oninput=e=>renderTopicHome(e.target.value);
 
@@ -900,7 +906,7 @@ function partSheet(ref,pre){
   paint()}
 $("#selAdd").onclick=()=>pickList([selRef()]);
 $("#selRel").onclick=()=>related(selRef());
-$("#selHL").onclick=()=>markHL(selRef());$("#selBM").onclick=()=>{markBM(selRef())};$("#selNote").onclick=()=>editNote(selRef());
+$("#selMem").onclick=()=>{const r=selRef();if(r)memAdd(r)};$("#selHL").onclick=()=>markHL(selRef());$("#selBM").onclick=()=>{markBM(selRef())};$("#selNote").onclick=()=>editNote(selRef());
 $("#selClear").onclick=()=>{selA=selB=null;paintSel()};
 // "Copyright" links open the folded copyright section
 document.addEventListener("click",e=>{const a=e.target.closest('a[href="#copyright"]');if(a){const d=$("#copyDet");if(d)d.open=true}});
@@ -967,12 +973,13 @@ function renderHistory(el){const off=store.get("histOff",false);
   hist.forEach((x,i)=>{const dl=dayLabel(x.t);if(dl!==day){html+=(day?"</ul>":"")+`<h3 style="margin:14px 0 2px;font-size:15px;color:var(--mut)">${esc(dl)}</h3><ul class="res">`;day=dl}
     const tx=textOf(x.ref);html+=`<li><div class="r">${esc(label(x.ref))} · ${esc(new Date(x.t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}))}</div><div class="t scrip">${esc(tx.length>180?tx.slice(0,180)+"…":tx)}</div><div class="acts"><button data-a="play" data-r="${x.ref}">Play again</button><button data-a="read" data-r="${x.ref}">Open chapter</button><button data-hx="${i}" aria-label="Remove from history">Remove</button></div></li>`});
   el.innerHTML=html+"</ul>";wire()}
-const SAVED=[["lists","Playlists"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["mv","My voice"],["off","Offline"],["backup","Backup"],["acct","Account"]];
+const SAVED=[["lists","Playlists"],["mem","Memorise"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["mv","My voice"],["off","Offline"],["backup","Backup"],["acct","Account"]];
 function renderLists(){
-  $("#savedNav").innerHTML=SAVED.map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}</button>`).join("");
+  $("#savedNav").innerHTML=SAVED.map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}${k==="mem"&&memDueN()?` · ${memDueN()}`:""}</button>`).join("");
   $("#savedNav").querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{savedView=b.dataset.sv;store.set("savedView",savedView);openList=-1;renderLists()});
   if(savedView==="lists")return renderPlaylists();
   const el=$("#lBody");
+  if(savedView==="mem")return memRender(el);
   if(savedView==="hist")return renderHistory(el);
   if(savedView==="acct")return syRender(el);
   if(savedView==="mv")return mvRender(el);
@@ -1000,7 +1007,7 @@ function hlGroups(){const ks=Object.keys(marks.hl).map(k=>P(k)).sort((x,y)=>x[0]
   return out.map(g=>({k:g.k,ref:g.s.join(".")+(g.e[2]!==g.s[2]?"-"+g.e.join("."):"")}))}
 
 /* ---------- backup and restore ---------- */
-async function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,history:hist,settings:keep,translation:ver,where:cur,recordings:await mvExport()};
+async function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,history:hist,plans:PL.st,memorise:MEM.st,settings:keep,translation:ver,where:cur,recordings:await mvExport()};
   const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"}),name=`WordAbide backup ${new Date().toISOString().slice(0,10)}.json`;
   const done=()=>{store.set("lastBackup",Date.now());if(savedView==="backup")renderLists()};
   if(NATIVE){let u="";try{u=WordAbideNative.saveFile(name,"application/json",JSON.stringify(data,null,1))}catch(e){}if(u){done();toast("Backup saved to your Downloads folder")}else toast("Couldn't save the backup");return}
@@ -1013,10 +1020,11 @@ async function backupLoad(f){let d;try{d=JSON.parse(await f.text())}catch(e){toa
   sheet(`<h2>Restore this backup?</h2><p>Saved ${esc(d.saved?fmtDate(Date.parse(d.saved)):"")}: ${nl} playlist${nl===1?"":"s"} and ${nj} journal entr${nj===1?"y":"ies"}${nr?`, ${nr} recording${nr===1?"":"s"} in your voice`:""}, plus bookmarks, highlights, notes and settings.</p><p class="muted" style="font-size:14px">It's added to what's already on this phone. Nothing here is deleted; where both have the same item, the backup's version is kept.</p><div class="row"><button class="pri" id="rsOk">Restore</button><button data-close>Cancel</button></div>`);
   $("#rsOk").onclick=async()=>{if(Array.isArray(d.recordings))await mvImport(d.recordings);
     for(const l of d.lists||[]){if(!l||!Array.isArray(l.refs))continue;const ex=lists.find(x=>x.name===l.name);if(ex)l.refs.forEach(r=>{if(!ex.refs.includes(r))ex.refs.push(r)});else lists.push({name:String(l.name||"Playlist"),refs:l.refs.slice()})}
+    if(d.plans&&typeof d.plans==="object")for(const k in d.plans)if(!PL.st[k])PL.st[k]=d.plans[k];if(d.memorise&&typeof d.memorise==="object")for(const k in d.memorise)if(!MEM.st[k])MEM.st[k]=d.memorise[k];
     const m=d.marks||{};Object.assign(marks.hl,m.hl||{});Object.assign(marks.bm,m.bm||{});Object.assign(marks.nt,m.nt||{});
     const ids=new Set(journal.map(j=>j.id));const hk=new Set(hist.map(x=>x.ref+"|"+x.t));for(const x of d.history||[])if(x&&x.ref&&!hk.has(x.ref+"|"+x.t))hist.push(x);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);store.set("hist",hist);for(const j of d.journal||[])if(j&&j.id&&!ids.has(j.id))journal.push(j);journal.sort((a,b)=>b.t-a.t);
     if(d.settings&&typeof d.settings==="object"){for(const k of Object.keys(opt))if(d.settings[k]!=null&&typeof d.settings[k]===typeof opt[k])opt[k]=d.settings[k];store.set("opt",opt)}
-    cleanData();store.set("hist",hist);store.set("stRecent",ST.recent);saveLists();saveMarks();saveJournal();closeSheet();toast("Backup restored");setTimeout(()=>location.reload(),900)}}
+    cleanData();store.set("hist",hist);store.set("stRecent",ST.recent);store.set("plans",PL.st);store.set("mem",MEM.st);saveLists();saveMarks();saveJournal();closeSheet();toast("Backup restored");setTimeout(()=>location.reload(),900)}}
 
 /* ---------- verse of the day and reminder ---------- */
 let DAILY=null;
@@ -1136,7 +1144,7 @@ const SYNC_URL="https://wordabide-sync.fobanks.workers.dev";
 const LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const SY={url:(LOCALDEV&&store.get("syUrlTest",""))||SYNC_URL,user:store.get("syUser",""),token:store.get("syToken",""),dek:null,ver:store.get("syVer",0),base:store.get("syBase",null),busy:false,again:false,t:0,last:store.get("syLast",0),err:"",applying:false};
 const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","pst"];
-const SY_KEYS=new Set(["lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
+const SY_KEYS=new Set(["plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
 const ENC=new TextEncoder();
 const hexOf=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");
 function b64(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
@@ -1164,6 +1172,7 @@ function syFlat(){const m={};
   journal.forEach(j=>{m["j:"+j.id]=JSON.stringify(j)});hist.forEach(h=>{m["h:"+h.t+"|"+h.ref]=JSON.stringify(h)});
   for(const k of SY_OPT)if(opt[k]!==undefined)m["o:"+k]=JSON.stringify(opt[k]);
   m.histOff=JSON.stringify(store.get("histOff",false));m.stRecent=JSON.stringify(ST.recent);m.remTime=JSON.stringify(store.get("remTime","07:00"));
+  for(const k in PL.st)m["pl:"+k]=JSON.stringify(PL.st[k]);for(const k in MEM.st)m["mm:"+k]=JSON.stringify(MEM.st[k]);
   if(queue.length)m.pos=JSON.stringify({q:queue,p:pos});return m}
 // Combines this device's changes and the account's, using the last synced copy to tell additions from deletions.
 function syMerge(base,loc,rem){const first=!Object.keys(base).length,out={};for(const k of new Set([...Object.keys(base),...Object.keys(loc),...Object.keys(rem)])){const b=base[k],l=loc[k],r=rem[k];
@@ -1174,13 +1183,13 @@ const syEq=(a,b)=>{const ka=Object.keys(a),kb=Object.keys(b);return ka.length===
 function syApply(m){SY.applying=true;try{
   const order=JSON.parse(m.lo||"[]"),names=Object.keys(m).filter(k=>k.startsWith("l:")).map(k=>k.slice(2));
   lists=[...order.filter(n=>m["l:"+n]!==undefined),...names.filter(n=>!order.includes(n))].map(n=>({name:n,refs:JSON.parse(m["l:"+n])}));
-  marks={hl:{},bm:{},nt:{}};journal=[];hist=[];
+  marks={hl:{},bm:{},nt:{}};journal=[];hist=[];PL.st={};MEM.st={};
   for(const k in m){const v=m[k];if(k.startsWith("hl:"))marks.hl[k.slice(3)]=v;else if(k.startsWith("bm:"))marks.bm[k.slice(3)]=JSON.parse(v);else if(k.startsWith("nt:"))marks.nt[k.slice(3)]=JSON.parse(v);
-    else if(k.startsWith("j:"))journal.push(JSON.parse(v));else if(k.startsWith("h:"))hist.push(JSON.parse(v));else if(k.startsWith("o:")&&SY_OPT.includes(k.slice(2)))opt[k.slice(2)]=JSON.parse(v)}
+    else if(k.startsWith("j:"))journal.push(JSON.parse(v));else if(k.startsWith("h:"))hist.push(JSON.parse(v));else if(k.startsWith("pl:"))PL.st[k.slice(3)]=JSON.parse(v);else if(k.startsWith("mm:"))MEM.st[k.slice(3)]=JSON.parse(v);else if(k.startsWith("o:")&&SY_OPT.includes(k.slice(2)))opt[k.slice(2)]=JSON.parse(v)}
   journal.sort((a,b)=>b.t-a.t);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);
   if(m.stRecent)ST.recent=JSON.parse(m.stRecent);
   cleanData();
-  store.set("lists",lists);store.set("marks",marks);store.set("journal",journal);store.set("hist",hist);store.set("opt",opt);store.set("stRecent",ST.recent);
+  store.set("lists",lists);store.set("marks",marks);store.set("journal",journal);store.set("hist",hist);store.set("opt",opt);store.set("stRecent",ST.recent);store.set("plans",PL.st);store.set("mem",MEM.st);try{carPush()}catch(e){}
   if(m.histOff)store.set("histOff",JSON.parse(m.histOff));if(m.remTime){const rt=JSON.parse(m.remTime);if(typeof rt==="string"&&/^\d{2}:\d{2}$/.test(rt))store.set("remTime",rt)}
   if(m.pos&&!playing){const p=JSON.parse(m.pos);p.q=(Array.isArray(p.q)?p.q:[]).filter(okRef);p.p=Math.max(0,cNum(p.p)|0);if(JSON.stringify(p.q)!==JSON.stringify(queue)||p.p!==pos){queue=p.q;store.set("queue",queue);buildFlat();pos=Math.min(p.p,Math.max(0,flat.length-1));store.set("pos",pos);renderQueue();showNow()}}
   for(const k in om)if(opt[k]!==undefined&&$(om[k]))$(om[k]).value=opt[k];if(opt.rep&&$("#oRep"))$("#oRep").value=opt.rep;if(opt.by&&$("#oBy"))$("#oBy").value=opt.by;
@@ -1350,6 +1359,160 @@ async function mvImport(list){let n=0;if(!Array.isArray(list))return 0;
 /* ---------- Human narrator: the LibriVox KJV read by Michael Armenta (public domain) ----------
    data/narrator.json (tools/narrator_index.py) says where each verse starts and ends in each recording.
    Recordings stream from archive.org, or play from the phone once a book is downloaded (IndexedDB "nr:<section>"). */
+/* ---------- Reading plans: a passage a day, read aloud, ticked off when it finishes ---------- */
+const PLANS=[
+ {id:"year",n:"Bible in a year",d:"Genesis to Revelation in 365 days",days:365,b:[0,65]},
+ {id:"nt90",n:"New Testament in 90 days",d:"Matthew to Revelation in three months",days:90,b:[39,65]},
+ {id:"gos30",n:"The Gospels in 30 days",d:"Matthew, Mark, Luke and John",days:30,b:[39,42]},
+ {id:"pp31",n:"Psalms and Proverbs in a month",d:"A few psalms and a chapter of Proverbs each day",days:31,pp:true}];
+const MIN_PER_V=100.75*60/31102; // the narrator reads the whole Bible in about 100 hours
+const PL={st:store.get("plans",{}),cache:{},cur:null};
+const today0=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+// Splits whole chapters into days of about the same length.
+function plChunk(chs,days){const tot=chs.reduce((a,x)=>a+x[2],0),out=[];let i=0,acc=0;
+  for(let d=0;d<days;d++){const day=[];if(d===days-1){while(i<chs.length){acc+=chs[i][2];day.push(chs[i++])}out.push(day);break}
+    const goal=tot*(d+1)/days;
+    while(i<chs.length&&(!day.length||acc+chs[i][2]/2<=goal)&&chs.length-i-1>=days-d-1){acc+=chs[i][2];day.push(chs[i++])}
+    out.push(day)}
+  return out}
+const chRef=([b,c,n])=>`${b}.${c}.1-${b}.${c}.${n}`;
+async function planDays(p){if(PL.cache[p.id])return PL.cache[p.id];const K=await getJSON("kjv");
+  const chs=(a,z)=>{const o=[];for(let b=a;b<=z;b++)K[b].forEach((ch,ci)=>o.push([b,ci+1,ch.length]));return o};
+  let days;
+  if(p.pp){const ps=plChunk(chs(18,18),31);days=ps.map((d,i)=>[...d,[19,i+1,K[19][i].length]])}
+  else days=plChunk(chs(p.b[0],p.b[1]),p.days);
+  return PL.cache[p.id]=days.map(d=>d.map(chRef))}
+// "Genesis 1–3", "Genesis 50; Exodus 1–2"
+function plLabel(refs){const g=[];refs.forEach(r=>{const[b,c]=P(r.split("-")[0]);const l=g[g.length-1];if(l&&l.b===b&&l.z===c-1)l.z=c;else g.push({b,a:c,z:c})});
+  return g.map(x=>`${NAMES[x.b]} ${x.a}${x.z>x.a?"–"+x.z:""}`).join("; ")}
+const plMin=refs=>Math.max(1,Math.round(refs.reduce((a,r)=>a+expand(r).length,0)*MIN_PER_V));
+const plDone=id=>new Set((PL.st[id]||{}).d||[]);
+function plNext(id,days){const d=plDone(id);for(let i=0;i<days.length;i++)if(!d.has(i))return i;return null}
+function plSave(){store.set("plans",PL.st);carPush()}
+function plMark(id,day,on){const st=PL.st[id];if(!st)return;const d=new Set(st.d);if(on)d.add(day);else d.delete(day);st.d=[...d].sort((a,b)=>a-b);plSave()}
+function plStatus(id,days){const st=PL.st[id],done=plDone(id).size,el=Math.min(days.length,today0()-st.s+1),k=el-1-done;
+  if(done>=days.length)return"Finished — well done!";return k>0?`${k} day${k===1?"":"s"} behind`:done>el?`${done-el} day${done-el===1?"":"s"} ahead`:"On track"}
+async function plPlay(id,day){const p=PLANS.find(x=>x.id===id);if(!p)return;const days=await planDays(p);const refs=days[day];if(!refs)return;
+  if(!PL.st[id]){PL.st[id]={s:today0(),d:[]};plSave()}
+  if(isApi(ver)){try{await ensureRefs(refs)}catch(e){return apiErr(e)}}
+  PL.cur={id,day,q:JSON.stringify(refs)};setQueue(refs,true,{by:"passage",rep:"1",loop:"0"},srcPath("Reading plans",p.n,"Day "+(day+1)))}
+// Called when the list being read comes to its end.
+function plFinished(){const c=PL.cur;if(!c||JSON.stringify(queue)!==c.q)return;PL.cur=null;plMark(c.id,c.day,true);
+  toast(`Day ${c.day+1} done ✓`);if(!$("#p-topics").hidden&&EXSEC==="plans")renderPlans()}
+async function renderPlans(){EXSEC="plans";collView=true;ctxTop="Reading plans";store.set("seenPlans",true);const el=$("#topBody");
+  el.innerHTML=loadingHTML;let all;try{all=await Promise.all(PLANS.map(planDays))}catch(e){return apiErr(e,el)}
+  const act=PLANS.map((p,i)=>[p,all[i]]).filter(([p])=>PL.st[p.id]),rest=PLANS.map((p,i)=>[p,all[i]]).filter(([p])=>!PL.st[p.id]);
+  el.innerHTML=`<div class="row"><button id="sxBack">‹ Explore</button></div><h2>Reading plans</h2><p class="muted" style="margin-top:0">A passage a day, read aloud. It's ticked off when it finishes playing, or tap Mark as read.</p>`+
+   act.map(([p,days])=>{const nx=plNext(p.id,days),done=plDone(p.id).size;return`<div class="tcard plcard"><div class="r">${esc(p.n)}</div>
+    <div class="muted" style="font-size:13px">${done} of ${days.length} days · ${esc(plStatus(p.id,days))}</div><progress max="${days.length}" value="${done}"></progress>
+    ${nx!=null?`<div class="tref">Day ${nx+1}: ${esc(plLabel(days[nx]))}</div><div class="muted" style="font-size:13px">About ${plMin(days[nx])} min</div>
+    <div class="row" style="margin:6px 0 0"><button class="pri" data-plp="${p.id}" data-pld="${nx}">Play day ${nx+1}</button><button data-plm="${p.id}" data-pld="${nx}">Mark as read</button><button data-plo="${p.id}">All days</button></div>`
+    :`<div class="row" style="margin:6px 0 0"><button data-plo="${p.id}">All days</button><button data-plr="${p.id}">Start again</button></div>`}</div>`}).join("")+
+   (rest.length?`<h3>${act.length?"More plans":"Choose a plan"}</h3><div class="promgrid">${rest.map(([p,days])=>{const v=days.reduce((a,d)=>a+d.reduce((x,r)=>x+expand(r).length,0),0);
+    return`<button class="promcat" data-pls="${p.id}"><b>${esc(p.n)}</b><span class="muted">${esc(p.d)} · ${days.length} days · about ${Math.round(v*MIN_PER_V/days.length)} min a day</span></button>`}).join("")}</div>`:"");
+  $("#sxBack").onclick=()=>{EXSEC=null;renderTopicHome("")};plBind(el);window.scrollTo({top:$("#topBody").offsetTop-80})}
+function plBind(el){
+  el.querySelectorAll("[data-plm]").forEach(b=>b.onclick=()=>{plMark(b.dataset.plm,+b.dataset.pld,true);toast("Marked as read");renderPlans()});
+  el.querySelectorAll("[data-plo]").forEach(b=>b.onclick=()=>openPlan(b.dataset.plo));
+  el.querySelectorAll("[data-pls]").forEach(b=>b.onclick=()=>{PL.st[b.dataset.pls]={s:today0(),d:[]};plSave();toast("Plan started. Day 1 is ready.");renderPlans()});
+  el.querySelectorAll("[data-plr]").forEach(b=>b.onclick=()=>{PL.st[b.dataset.plr]={s:today0(),d:[]};plSave();renderPlans()})}
+async function openPlan(id){const p=PLANS.find(x=>x.id===id);if(!p)return;const days=await planDays(p),done=plDone(id),el=$("#topBody");ctxTop=srcPath("Reading plans",p.n);
+  const st=PL.st[id],nx=plNext(id,days);
+  el.innerHTML=`<div class="row"><button id="plBack">‹ Reading plans</button></div><h2>${esc(p.n)}</h2><p class="muted" style="margin-top:0">${esc(p.d)}${st?` · started ${esc(fmtDate(st.s*864e5))} · ${esc(plStatus(id,days))}`:""}</p>
+   <ul class="res pldays">${days.map((d,i)=>`<li id="pld${i}"${done.has(i)?' class="done"':""}><div class="r">Day ${i+1}${done.has(i)?" ✓":""}</div><div>${esc(plLabel(d))} <span class="muted">· ${plMin(d)} min</span></div>
+    <div class="acts"><button data-plp="${id}" data-pld="${i}">Play</button><button data-plt="${i}">${done.has(i)?"Mark as not read":"Mark as read"}</button></div></li>`).join("")}</ul>
+   ${st?`<div class="row"><button id="plStop">Stop this plan</button></div>`:""}`;
+  $("#plBack").onclick=renderPlans;plBind(el);
+  el.querySelectorAll("[data-plt]").forEach(b=>b.onclick=()=>{const i=+b.dataset.plt;if(!PL.st[id])PL.st[id]={s:today0(),d:[]};plMark(id,i,!plDone(id).has(i));openPlan(id)});
+  if($("#plStop"))$("#plStop").onclick=()=>{sheet(`<h2>Stop “${esc(p.n)}”?</h2><p>Your progress in this plan is removed.</p><div class="row"><button class="pri" id="plStopOk">Stop the plan</button><button data-close>Keep it</button></div>`);
+    $("#plStopOk").onclick=()=>{delete PL.st[id];plSave();closeSheet();renderPlans()}};
+  const t=nx!=null&&$("#pld"+nx);window.scrollTo({top:t?t.offsetTop-120:$("#topBody").offsetTop-80})}
+// A small card on the Explore page for the next reading of your plan.
+function planHomeHTML(){const p=PLANS.find(x=>PL.st[x.id]&&PL.cache[x.id]&&plNext(x.id,PL.cache[x.id])!=null);
+  if(!p){if(Object.keys(PL.st).length&&!PL.warm){PL.warm=1;Promise.all(PLANS.filter(x=>PL.st[x.id]).map(planDays)).then(()=>{if(!collView)renderTopicHome($("#topIn").value)}).catch(()=>{})}return""}
+  const days=PL.cache[p.id],nx=plNext(p.id,days);
+  return`<div class="promday small"><div class="muted" style="font-size:13px">Today's reading · ${esc(p.n)} · day ${nx+1}</div><div class="r">${esc(plLabel(days[nx]))}</div>
+   <div class="acts"><button class="pri" data-plp="${p.id}" data-pld="${nx}">Play</button><button data-sec="plans">Reading plans</button></div></div>`}
+
+/* ---------- Memorise a verse ---------- */
+const MEM={st:store.get("mem",{}),ref:null,said:""};
+const MEM_IV=[1,2,4,7,14,30,60];
+const MEM_LV=["Show all","Hide some","Hide most","First letters","Hide all"];
+function memSave(){store.set("mem",MEM.st)}
+const memWords=ref=>vWords(textOf(ref));
+const memNorm=w=>w.toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9]/g,"");
+function memMask(w,l){return w.map((x,i)=>{const hide=l===4||l===2&&i%3!==0||l===1&&i%3===1;
+  if(l===3)return`<span class="mw">${esc(x.match(/^\W*\w/)?x.match(/^\W*\w/)[0]:x)}<span class="mh">${"·".repeat(Math.max(1,Math.min(6,x.length-1)))}</span></span>`;
+  return hide?`<span class="mw mh">${"_".repeat(Math.max(2,Math.min(8,x.replace(/\W/g,"").length)))}</span>`:`<span class="mw">${esc(x)}</span>`}).join(" ")}
+// Lines up what you said with the verse: which of its words you got.
+function memMatch(w,said){const a=w.map(memNorm),b=vWords(said).map(memNorm).filter(Boolean),n=a.length,m=b.length;
+  const L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=a[i]&&a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const ok=new Array(n).fill(false);let i=0,j=0;while(i<n&&j<m){if(a[i]&&a[i]===b[j]){ok[i]=true;i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+  a.forEach((x,k)=>{if(!x)ok[k]=true});return ok}
+const memDueN=()=>Object.values(MEM.st).filter(x=>x.due<=today0()).length;
+function memAdd(ref){ref=baseRef(ref);if(!MEM.st[ref]){MEM.st[ref]={l:0,due:today0(),s:0,t:Date.now()};memSave();toast("Added to Memorise")}memOpen(ref)}
+function memWhen(x){const k=x.due-today0();return k<=0?"Due today":k===1?"Next: tomorrow":`Next: in ${k} days`}
+async function memOpen(ref){const x=MEM.st[ref];if(!x)return;MEM.ref=ref;MEM.said="";
+  if(isApi(ver)&&!loadedRefs([ref])){try{await ensureRefs([ref])}catch(e){return apiErr(e)}}
+  sheet(`<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Memorise</h2><button data-close>Close</button></div>
+   <div class="r" style="margin-top:6px">${esc(label(ref))} <span class="muted" style="font-size:13px">· ${esc(memWhen(x))}</span></div>
+   <div class="memlv" role="group" aria-label="How much to hide">${MEM_LV.map((n,i)=>`<button data-ml="${i}" aria-pressed="${x.l===i}">${n}</button>`).join("")}</div>
+   <p class="scrip memtxt" id="mmTxt"></p>
+   <div class="row"><button class="pri" id="mmSay">Say it</button><button id="mmType">Type it</button><button id="mmListen">Listen</button></div>
+   <p class="muted" id="mmLive" style="font-size:14px;min-height:1.2em"></p><div id="mmOut"></div>
+   <div class="row" style="margin-top:10px"><button id="mmDel">Remove from Memorise</button></div>`);
+  const draw=()=>{$("#mmTxt").innerHTML=memMask(memWords(ref),x.l);$("#sheetIn").querySelectorAll("[data-ml]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.ml===x.l))};draw();
+  $("#sheetIn").querySelectorAll("[data-ml]").forEach(b=>b.onclick=()=>{x.l=+b.dataset.ml;memSave();draw()});
+  $("#mmListen").onclick=()=>{memListenStop();setQueue([ref],true,{by:"verse",rep:"1",loop:"0"},"Memorise")};
+  $("#mmType").onclick=()=>{memListenStop();$("#mmOut").innerHTML=`<textarea id="mmTA" rows="4" style="width:100%" placeholder="Type the verse from memory"></textarea><div class="row"><button class="pri" id="mmTOk">Check</button></div>`;
+    $("#mmTA").focus();$("#mmTOk").onclick=()=>memCheck(ref,$("#mmTA").value)};
+  $("#mmSay").onclick=()=>{if(MEM.on){memListenStop();return}memSay(ref)};
+  $("#mmDel").onclick=()=>{delete MEM.st[ref];memSave();closeSheet();toast("Removed from Memorise");if(savedView==="mem"&&!$("#p-lists").hidden)renderLists()}}
+function memCheck(ref,said){const x=MEM.st[ref];if(!x||!said.trim()){$("#mmOut").innerHTML=`<p class="muted">Nothing heard. Try again.</p>`;return}
+  const w=memWords(ref),ok=memMatch(w,said),got=ok.filter(Boolean).length,sc=got/w.length,pc=Math.round(sc*100);let msg;
+  if(sc>=0.9){x.s=(x.s||0)+1;const iv=MEM_IV[Math.min(x.s-1,MEM_IV.length-1)];x.due=today0()+iv;const up=x.l<4;if(up)x.l++;
+    msg=`<b>${pc}% — well done!</b> Next review ${iv===1?"tomorrow":"in "+iv+" days"}.${up?` Now try “${MEM_LV[x.l]}”.`:""}`}
+  else{x.s=0;x.due=today0();msg=`<b>${pc}%.</b> The words in red were missed. Have another go${x.l>0?", or show more words":""}.`}
+  x.last=pc;x.r=Date.now();memSave();
+  $("#mmOut").innerHTML=`<p>${msg}</p><p class="scrip memres">${w.map((t,i)=>`<span class="${ok[i]?"mok":"mmiss"}">${esc(t)}</span>`).join(" ")}</p>`;
+  $("#mmTxt").innerHTML=memMask(w,x.l);$("#sheetIn").querySelectorAll("[data-ml]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.ml===x.l));
+  if(savedView==="mem"&&!$("#p-lists").hidden)renderLists()}
+// Speech recognition: the phone's own (Android app 1.3), or the browser's.
+const SRec=window.SpeechRecognition||window.webkitSpeechRecognition;
+const memCanHear=()=>NATIVE?typeof WordAbideNative.listen==="function":!!SRec;
+function memSay(ref){
+  if(NATIVE&&typeof WordAbideNative.listen!=="function"){sheet(`<h2>Update the Android app</h2><p>Saying a verse aloud needs WordAbide for Android version 1.3. Download it and tap Install; it replaces this version and keeps everything on your phone. Until then, use Type it.</p><div class="row"><button class="pri" id="apkGo3">Download update</button><button data-close>Later</button></div>`);$("#apkGo3").onclick=()=>{WordAbideNative.openUrl("https://fobanks.github.io/wordabide/app/WordAbide.apk");closeSheet()};return}
+  if(!memCanHear()){toast("This browser can't listen. Use Type it instead.");return}
+  if(playing)stop();MEM.on=true;MEM.said="";$("#mmSay").textContent="Done";$("#mmLive").textContent="Listening… say the verse, then tap Done.";
+  const fin=(t,err)=>{if(!MEM.on)return;MEM.on=false;if($("#mmSay"))$("#mmSay").textContent="Say it";
+    if(err&&!t){if($("#mmLive"))$("#mmLive").textContent=err==="not-allowed"||err==="perm"?"WordAbide needs permission to use the microphone.":"Didn't catch that. Try again, or use Type it.";return}
+    if($("#mmLive"))$("#mmLive").textContent="You said: “"+t+"”";if(MEM.ref===ref)memCheck(ref,t)};
+  MEM.fin=fin;
+  if(NATIVE){try{WordAbideNative.listen()}catch(e){fin("","err")}return}
+  try{const r=new SRec();MEM.rec=r;r.lang="en-GB";r.continuous=true;r.interimResults=true;
+    r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript+" ";MEM.said=t.trim();if($("#mmLive"))$("#mmLive").textContent="“"+MEM.said+"”"};
+    r.onerror=e=>{MEM.err=e.error};r.onend=()=>{MEM.rec=null;fin(MEM.said,MEM.err);MEM.err=null};r.start()}catch(e){fin("","err")}}
+function memListenStop(){if(!MEM.on)return;if(NATIVE){try{WordAbideNative.stopListen()}catch(e){}}else if(MEM.rec){try{MEM.rec.stop()}catch(e){}}}
+function memRender(el){const ks=Object.keys(MEM.st).sort((a,b)=>MEM.st[a].due-MEM.st[b].due||MEM.st[b].t-MEM.st[a].t),due=ks.filter(k=>MEM.st[k].due<=today0());
+  if(!ks.length){el.innerHTML=`<h2>Memorise</h2><div class="empty muted">Nothing here yet. In the Read tab, tap a verse, then choose Memorise. Words fade step by step, then you say it from memory and WordAbide checks it.</div>`;return}
+  el.innerHTML=`<h2>Memorise</h2><p class="muted" style="margin-top:0">${due.length?`${due.length} due today.`:"Nothing due today."} Verses come back after 1, 2, 4, 7, 14, 30 and 60 days as you get them right.</p>
+   ${due.length?`<div class="row"><button class="pri" id="memGo">Practise the first one due</button></div>`:""}
+   <ul class="res">${ks.map(k=>{const x=MEM.st[k];return`<li><div class="r">${esc(label(k))} <span class="muted" style="font-size:13px">· ${esc(memWhen(x))}${x.last!=null?` · last ${x.last}%`:""}</span></div>
+    <div class="t scrip">${memMask(memWords(k),Math.min(x.l,3))}</div><div class="acts"><button class="pri" data-mo="${esc(k)}">Practise</button></div></li>`}).join("")}</ul>`;
+  if($("#memGo"))$("#memGo").onclick=()=>memOpen(due[0]);el.querySelectorAll("[data-mo]").forEach(b=>b.onclick=()=>memOpen(b.dataset.mo))}
+
+/* ---------- Car mode: what Android Auto shows comes from here (Android app 1.3) ---------- */
+function carPush(){if(!NATIVE||typeof WordAbideNative.carData!=="function")return;clearTimeout(PL.ct);PL.ct=setTimeout(async()=>{try{
+  const plans=[];for(const p of PLANS){if(!PL.st[p.id])continue;const days=await planDays(p),nx=plNext(p.id,days);if(nx==null)continue;
+    plans.push({id:p.id,n:p.n,items:[nx,nx+1,nx+2].filter(d=>d<days.length).map(d=>({day:d,label:`Day ${d+1}: ${plLabel(days[d])}`,refs:days[d]}))})}
+  let pr=null;try{if(!PROM)await promLoad();const t=promToday();pr={label:label(t[2]),ref:baseRef(t[2])}}catch(e){}
+  WordAbideNative.carData(JSON.stringify({v:1,names:NAMES,plans,lists:lists.map(l=>({name:l.name,refs:l.refs.map(baseRef)})),promise:pr}))}catch(e){}},400)}
+// Readings finished in the car are ticked off here too.
+function carPull(){if(!NATIVE||typeof WordAbideNative.carDone!=="function")return;try{const a=JSON.parse(WordAbideNative.carDone()||"[]");
+  let n=0;for(const x of a)if(x&&PLANS.some(p=>p.id===x.p)&&Number.isInteger(x.d)&&PL.st[x.p]){plMark(x.p,x.d,true);n++}
+  if(n){toast(n===1?"A reading you finished in the car was ticked off":`${n} readings you finished in the car were ticked off`);if(EXSEC==="plans")renderPlans()}}catch(e){}}
+
 const NR={ix:null,el:null,url:null,sec:null,have:new Set(),timer:null};
 async function nrIndex(){if(!NR.ix)try{NR.ix=await getJSON("narrator")}catch(e){}return NR.ix}
 const nrOn=()=>opt.eng==="narr";
@@ -1474,6 +1637,8 @@ const okRef=r=>{if(typeof r!=="string")return false;const pt=partOf(r);r=baseRef
 const cStr=(s,n)=>typeof s==="string"?s.slice(0,n):"",cNum=t=>Number.isFinite(+t)?+t:0;
 const cObj=o=>o&&typeof o==="object"&&!Array.isArray(o)?o:{};
 function cleanData(){
+  try{const ps={};for(const p of PLANS){const v=cObj(PL.st[p.id]);if(!PL.st[p.id])continue;ps[p.id]={s:Math.floor(cNum(v.s))||today0(),d:(Array.isArray(v.d)?v.d:[]).filter(x=>Number.isInteger(x)&&x>=0&&x<400).slice(0,400)}}PL.st=ps;
+    const ms={};for(const k of Object.keys(cObj(MEM.st))){const v=cObj(MEM.st[k]);if(!okRef(k)||k.includes("~"))continue;ms[k]={l:Math.min(4,Math.max(0,cNum(v.l)|0)),due:Math.floor(cNum(v.due))||today0(),s:Math.max(0,cNum(v.s)|0),t:cNum(v.t)};if(v.last!=null)ms[k].last=Math.min(100,Math.max(0,cNum(v.last)|0));if(v.r!=null)ms[k].r=cNum(v.r)}MEM.st=ms}catch(e){}
   lists=(Array.isArray(lists)?lists:[]).filter(l=>l&&typeof l==="object").map(l=>({name:cStr(l.name,120)||"Playlist",refs:(Array.isArray(l.refs)?l.refs:[]).filter(okRef).slice(0,5000)}));
   const m=cObj(marks),hl={},bm={},nt={};
   for(const k of Object.keys(cObj(m.hl)))if(okRef(k)&&Object.hasOwn(HLC,m.hl[k]))hl[k]=m.hl[k];
@@ -1536,11 +1701,12 @@ renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have
 $("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
 mvLoad().then(()=>{if(MV.keys.size&&B){showChapter(cur[0],cur[1]);showNow()}});
 nrLoadHave();if(opt.eng==="narr")nrIndex().then(nrNote);
+carPull();carPush();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")carPull()});
 // What's new: shown once to people who already used WordAbide before the narrator arrived
 if(store.get("welcomed",false)&&!store.get("seenNarr",false)&&!store.get("narrTried",false))setTimeout(async()=>{if($("#sheet").classList.contains("show"))return;store.set("seenNarr",true);await nrIndex();if(!NR.ix)return;
   sheet(`<h2>New: a human narrator <span class="newtag">New</span></h2><p>You can now hear the King James Bible read by a real person: Michael Armenta, for LibriVox (public domain). Verse repeat, playlists and Promises all work with it. It plays online, and you can download books to listen offline.</p><p class="muted" style="font-size:14px">Your other voices are all still there. New voices are marked <span class="newtag">New</span> in Playback settings.</p><div class="row"><button class="pri" id="nrTry">Try it with Psalm 23</button><button data-close>Later</button></div>`);
   $("#nrTry").onclick=()=>{closeSheet();opt.eng="narr";store.set("opt",opt);store.set("narrTried",true);$("#oEng").value="narr";engUI();nrNote();if(ver!=="kjv"){toast("The narrator reads the KJV");}setQueue([parseRef("Psalm 23")],true)}},3500);
-if(NATIVE){let nv="1.0";try{nv=WordAbideNative.version()}catch(e){}if(nv<"1.2"&&!store.get("apkNote12",false))setTimeout(()=>{store.set("apkNote12",true);sheet(`<h2>Android app update</h2><p>WordAbide for Android version 1.2 is ready, with security fixes and recording in your own voice. Download it and tap Install; it replaces this version and keeps everything on your phone.</p><div class="row"><button class="pri" id="apkGo">Download update</button><button data-close>Later</button></div>`);$("#apkGo").onclick=()=>{WordAbideNative.openUrl("https://fobanks.github.io/wordabide/app/WordAbide.apk");closeSheet()}},4000)}
+if(NATIVE){let nv="1.0";try{nv=WordAbideNative.version()}catch(e){}if(nv<"1.3"&&!store.get("apkNote13",false))setTimeout(()=>{if($("#sheet").classList.contains("show"))return;store.set("apkNote13",true);sheet(`<h2>Android app update <span class="newtag">New</span></h2><p>WordAbide for Android version 1.3 is ready. It adds <b>car mode</b> (Android Auto: your reading plan, playlists and every chapter, read by the human narrator) and lets you <b>say a verse aloud</b> in Memorise. Download it and tap Install; it replaces this version and keeps everything on your phone.</p><div class="row"><button class="pri" id="apkGo">Download update</button><button data-close>Later</button></div>`);$("#apkGo").onclick=()=>{WordAbideNative.openUrl("https://fobanks.github.io/wordabide/app/WordAbide.apk");closeSheet()}},4500)}
 {const before=JSON.stringify([lists,marks,journal,hist,queue,ST.recent]);cleanData();if(JSON.stringify([lists,marks,journal,hist,queue,ST.recent])!==before){set0Store("lists",lists);set0Store("marks",marks);set0Store("journal",journal);set0Store("hist",hist);set0Store("queue",queue);set0Store("stRecent",ST.recent)}}
 tab(/[?&]today/.test(location.search)?"read":store.get("tab","read"));
 loadVersion(ver).then(async()=>{renderToday();if(SY.token)setTimeout(sySync,1500);wsUI();if(ST.on&&ver==="kjv")stLoad().then(()=>showChapter(cur[0],cur[1])).catch(()=>{});if(!store.get("welcomed",false))welcome();if(/[?&]today/.test(location.search)){history.replaceState(null,"",location.pathname);$("#today").scrollIntoView({block:"start"})}try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});

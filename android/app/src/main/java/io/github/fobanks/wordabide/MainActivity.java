@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " WordAbideApp/1.2");
+        s.setUserAgentString(s.getUserAgentString() + " WordAbideApp/1.3");
         // Keep the page running at full priority even when the app isn't on screen, so reading carries on.
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.addJavascriptInterface(new Bridge(), "WordAbideNative");
@@ -134,6 +134,11 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code == 3) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) Listen.start(this);
+            else event("heard-err", "perm");
+            return;
+        }
         if (code == 2 && micReq != null) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) micReq.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
             else micReq.deny();
@@ -148,6 +153,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         Speech.stop();
+        Listen.stop();
         PlayService.hide(this);
         if (inst == this) inst = null;
         if (web != null) { web.destroy(); web = null; }
@@ -163,7 +169,7 @@ public class MainActivity extends Activity {
     /** What the page can ask the app to do, as window.WordAbideNative. */
     final class Bridge {
         @JavascriptInterface public boolean available() { return true; }
-        @JavascriptInterface public String version() { return "1.2"; }
+        @JavascriptInterface public String version() { return "1.3"; }
         @JavascriptInterface public boolean voicesReady() { return Speech.isReady(); }
         @JavascriptInterface public String voices() { return Speech.voicesJson(); }
         @JavascriptInterface public void speak(String id, String text, String rate, String pitch, String voice) {
@@ -177,8 +183,23 @@ public class MainActivity extends Activity {
         /** Shows or removes the playback notification; while shown, the app keeps running in the background. */
         @JavascriptInterface public void playing(boolean on, String title, String sub) {
             if (!trusted) return;
+            if (on) CarService.pauseExternal();
             main.post(() -> PlayService.show(MainActivity.this, title, sub, on));
         }
+        /** What car mode (Android Auto) offers: reading plans, playlists, the promise for today. */
+        @JavascriptInterface public void carData(String json) { if (!trusted) return; CarData.save(MainActivity.this, json); }
+        /** Readings finished in the car since the page last asked, as [{"p":plan,"d":day}]. */
+        @JavascriptInterface public String carDone() { return trusted ? CarData.takeDone(MainActivity.this) : "[]"; }
+        /** Memorise: listen for a verse said aloud, with the phone's speech recognition. */
+        @JavascriptInterface public void listen() {
+            if (!trusted) return;
+            main.post(() -> {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) Listen.start(MainActivity.this);
+                else requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 3);
+            });
+        }
+        /** Done speaking: the words heard so far are checked. */
+        @JavascriptInterface public void stopListen() { main.post(Listen::finish); }
         /** Removes the notification altogether (the Stop button). */
         @JavascriptInterface public void idle() { main.post(() -> PlayService.hide(MainActivity.this)); }
         /** A timer that isn't slowed down in the background, for the pauses between verses. */

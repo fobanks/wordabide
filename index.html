@@ -78,6 +78,13 @@ kbd{font:600 12px Figtree,sans-serif;border:1px solid var(--line);border-radius:
 @media(hover:hover) and (pointer:fine){.verses p:hover{background:var(--pan)}button:hover{border-color:var(--acc)}.keys{display:block}}
 /* Older Safari (before iOS 17.5) has no light-dark(): the same colours, set the old way. */
 @supports not (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:#ffffff;--ink:#1d1520;--mut:#6d6172;--acc:#6e1d5a;--accInk:#fff;--pan:#f3ebf4;--line:#e2d6e5;--hi:#fbe7b8}.hl-y{background:#fff1a8}.hl-g{background:#d6f2d0}.hl-b{background:#d5e8fb}.hl-p{background:#fbdbe9}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--accInk:#1d0b18;--pan:#22172a;--line:#3a2b40;--hi:#4a3520}:root:not([data-theme=light]) .hl-y{background:#4d4416}:root:not([data-theme=light]) .hl-g{background:#1f3d22}:root:not([data-theme=light]) .hl-b{background:#1b3049}:root:not([data-theme=light]) .hl-p{background:#4a2034}}:root[data-theme=dark]{color-scheme:light dark;--bg:#140d16;--ink:#f1e9f3;--mut:#b3a6b8;--acc:#e7a6d4;--accInk:#1d0b18;--pan:#22172a;--line:#3a2b40;--hi:#4a3520}:root[data-theme=dark] .hl-y{background:#4d4416}:root[data-theme=dark] .hl-g{background:#1f3d22}:root[data-theme=dark] .hl-b{background:#1b3049}:root[data-theme=dark] .hl-p{background:#4a2034}}
+.plcard progress{width:100%;height:8px;accent-color:var(--acc);margin:6px 0}
+.pldays li.done .r{color:var(--mut)}
+.memlv{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.memlv button{font-size:13px;padding:6px 10px}
+.memlv button[aria-pressed="true"]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.memtxt{font-size:1.15em;line-height:1.9}.mh{color:var(--mut);letter-spacing:1px}
+.mok{color:#1a7f37}.mmiss{color:#c62828;text-decoration:underline;font-weight:600}
+@media (prefers-color-scheme:dark){.mok{color:#6fd08b}.mmiss{color:#ff8a80}}
 .newtag{display:inline-block;font:700 11px Figtree,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accInk);background:var(--acc);border-radius:999px;padding:2px 7px;vertical-align:middle}
 </style>
 </head>
@@ -236,7 +243,7 @@ footer{font-size:13px;padding:10px 0 40px}
   <div class="row navrow"><select id="bookSel" aria-label="Book"></select><select id="chSel" aria-label="Chapter"></select><button id="chPrev" aria-label="Previous chapter">‹</button><button id="chNext" aria-label="Next chapter">›</button></div>
   <div class="hintrow"><p class="muted" id="readHint">Tap a verse to choose it. Tap a second verse to choose everything between.</p><button id="wsBtn" aria-pressed="false">Word study</button></div>
   <div id="verses" class="verses scrip"><p class="muted">Loading…</p></div>
-  <div class="bar" id="selBar"><div class="selTop"><span id="selLbl"></span><button id="selClear" aria-label="Clear selection" title="Clear selection">✕</button></div><button class="pri" id="selPlay">Play</button><button id="selPart">Play part</button><button id="selRec">Record</button><button id="selAdd">Add to playlist</button><button id="selHL">Highlight</button><button id="selBM">Bookmark</button><button id="selNote">Note</button><button id="selStudy">Study</button><button id="selRel">Related</button></div>
+  <div class="bar" id="selBar"><div class="selTop"><span id="selLbl"></span><button id="selClear" aria-label="Clear selection" title="Clear selection">✕</button></div><button class="pri" id="selPlay">Play</button><button id="selPart">Play part</button><button id="selRec">Record</button><button id="selAdd">Add to playlist</button><button id="selHL">Highlight</button><button id="selBM">Bookmark</button><button id="selMem">Memorise</button><button id="selNote">Note</button><button id="selStudy">Study</button><button id="selRel">Related</button></div>
 </section>
 
 <section class="pane" id="p-study" hidden>
@@ -272,6 +279,6 @@ footer{font-size:13px;padding:10px 0 40px}
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="app.js?v=4.1"></script>
+<script src="app.js?v=4.2"></script>
 </body>
 </html>

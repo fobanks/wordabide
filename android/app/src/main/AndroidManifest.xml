@@ -11,6 +11,8 @@
     <!-- Needed on Android 11+ to reach the phone's text-to-speech engine -->
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <!-- and its speech recognition, for Memorise -->
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
 
     <application
@@ -44,5 +46,17 @@
             android:name=".PlayService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Car mode: WordAbide in Android Auto, read by the human narrator -->
+        <service
+            android:name=".CarService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="com.google.android.gms.car.notification.SmallIcon" android:resource="@mipmap/ic_launcher" />
     </application>
 </manifest>
