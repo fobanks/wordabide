@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.2",APP_DATE="17 Dec 2026";let APPREG=null;
+const APP_VER="4.3",APP_DATE="20 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -599,6 +599,22 @@ async function related(r){
 
 /* ---------- topics ---------- */
 const COLL=[
+{g:"Healing: God's promise to heal",k:"healing heal health sick sickness disease illness cure well jehovah rapha lord that healeth",items:[
+["The Lord who heals you","Exodus 15:26"],["He will take sickness away","Exodus 23:25"],["No evil diseases","Deuteronomy 7:15"],["Who heals all your diseases","Psalm 103:2-4"],["He sent His word and healed them","Psalm 107:19-20"],["I cried and You healed me","Psalm 30:2"],["Heal me, O Lord","Jeremiah 17:14"],["I will restore health to you","Jeremiah 30:17"],["I will bring health and cure","Jeremiah 33:6"],["Healing in His wings","Malachi 4:2"],["Your health shall spring forth","Isaiah 58:8"],["I have heard your prayer: I will heal you","2 Kings 20:5"],["I kill and I make alive; I wound and I heal","Deuteronomy 32:39"]]},
+{g:"Healing: by His stripes",k:"healing heal stripes cross atonement isaiah 53 bore our sicknesses",items:[
+["He bore our griefs; by His stripes we are healed","Isaiah 53:4-5"],["He took our infirmities","Matthew 8:16-17"],["By whose stripes ye were healed","1 Peter 2:24"],["Look and live","Numbers 21:8-9"]]},
+{g:"Healing: Jesus the healer",k:"healing heal miracles jesus heals sick blind lame leper",items:[
+["Healing all manner of sickness","Matthew 4:23-24"],["“I will; be thou clean”","Matthew 8:2-3"],["The centurion's servant","Matthew 8:5-13"],["Peter's mother-in-law","Matthew 8:14-15"],["Moved with compassion, He healed","Matthew 14:14"],["The lame walked, the blind saw","Matthew 15:30-31"],["The woman who touched His garment","Mark 5:25-34"],["Jairus' daughter","Mark 5:35-43"],["Blind Bartimaeus","Mark 10:46-52"],["Power went out from Him and healed them all","Luke 6:19"],["The woman bent over for eighteen years","Luke 13:10-13"],["Ten lepers","Luke 17:11-19"],["The man at the pool of Bethesda","John 5:2-9"],["The man born blind","John 9:1-7"],["He went about healing all","Acts 10:38"],["The same yesterday, today and for ever","Hebrews 13:8"]]},
+{g:"Healing: faith and healing",k:"healing heal faith believe thy faith hath made thee whole",items:[
+["According to your faith be it unto you","Matthew 9:27-30"],["All things are possible to him that believeth","Mark 9:23-24"],["Have faith in God","Mark 11:22-24"],["Thy faith hath made thee whole","Luke 17:19"],["Faith in His name made this man strong","Acts 3:6-8"],["He had faith to be healed","Acts 14:8-10"],["Whatsoever ye ask in prayer, believing","Matthew 21:21-22"],["O woman, great is thy faith","Matthew 15:22-28"]]},
+{g:"Healing: prayers for healing",k:"healing heal prayer pray for the sick anoint elders",items:[
+["Call for the elders, pray, anoint","James 5:14-16"],["Have mercy upon me, for I am weak","Psalm 6:2-4"],["Heal my soul","Psalm 41:4"],["I wish above all things that thou mayest prosper and be in health","3 John 1:2"],["They shall lay hands on the sick","Mark 16:17-18"],["Heal the sick, freely give","Matthew 10:7-8"],["They anointed with oil many that were sick","Mark 6:12-13"],["Hezekiah's prayer","Isaiah 38:1-5"],["Abraham prayed, and God healed","Genesis 20:17"],["If My people pray, I will heal their land","2 Chronicles 7:14"]]},
+{g:"Healing: strength and comfort in sickness",k:"healing sick sickness weak strength comfort suffering pain illness",items:[
+["He gives power to the faint","Isaiah 40:28-31"],["Fear not, I am with thee","Isaiah 41:10"],["My grace is sufficient","2 Corinthians 12:7-10"],["God is the strength of my heart","Psalm 73:26"],["A very present help in trouble","Psalm 46:1-3"],["The Lord will strengthen him upon the bed","Psalm 41:1-3"],["The inward man is renewed day by day","2 Corinthians 4:16-18"],["Through the waters, I will be with thee","Isaiah 43:2"],["He shall cover thee with His feathers","Psalm 91:1-11"],["The peace of God shall keep your hearts","Philippians 4:6-7"],["All things work together for good","Romans 8:28"]]},
+{g:"Healing: for the broken-hearted",k:"healing emotional inner healing broken heart grief sorrow mind peace",items:[
+["He healeth the broken in heart","Psalm 147:3"],["Sent to heal the brokenhearted","Luke 4:18-19"],["Near to the broken-hearted","Psalm 34:17-19"],["Beauty for ashes","Isaiah 61:1-3"],["Come unto me, and I will give you rest","Matthew 11:28-30"],["My peace I give unto you","John 14:27"],["Cast thy burden upon the Lord","Psalm 55:22"],["He restoreth my soul","Psalm 23:1-4"],["God shall wipe away all tears","Revelation 21:4"],["Not a spirit of fear, but of a sound mind","2 Timothy 1:7"]]},
+{g:"Healing: health and long life",k:"healing health long life wellbeing medicine merry heart",items:[
+["With long life will I satisfy him","Psalm 91:14-16"],["Health to thy navel, marrow to thy bones","Proverbs 3:7-8"],["Life and health to all their flesh","Proverbs 4:20-22"],["A merry heart doeth good like a medicine","Proverbs 17:22"],["Pleasant words: health to the bones","Proverbs 16:24"],["I shall not die, but live","Psalm 118:17"],["Even to your old age I am He","Isaiah 46:4"],["Your youth is renewed like the eagle's","Psalm 103:5"],["Bodily exercise and godliness","1 Timothy 4:8"],["Your body is the temple of the Holy Ghost","1 Corinthians 6:19-20"]]},
 {g:"Prayers of Paul",k:"pauline prayers paul's prayers apostle paul epistles",items:[
 ["For wisdom and revelation","Ephesians 1:15-23"],["To know the love of Christ","Ephesians 3:14-21"],["For love that abounds","Philippians 1:9-11"],["To be filled with knowledge of His will","Colossians 1:9-14"],["For love and holiness","1 Thessalonians 3:11-13"],["To be sanctified completely","1 Thessalonians 5:23-24"],["To be worthy of His calling","2 Thessalonians 1:11-12"],["For comfort and strength","2 Thessalonians 2:16-17"],["For the Lord's peace","2 Thessalonians 3:16"],["For unity and praise","Romans 15:5-6"],["For hope and joy","Romans 15:13"],["Thanksgiving for the church","1 Corinthians 1:4-9"],["For Israel's salvation","Romans 10:1"],["For partnership in the faith","Philemon 1:4-7"],["Grace, love and fellowship","2 Corinthians 13:14"]]},
 {g:"Prayers of Jesus",k:"jesus christ prayers lord's prayer our father",items:[
@@ -689,6 +705,7 @@ function promChips(q){if(!PROM||!q)return"";const w=q.split(/\s+/).filter(Boolea
 // Explore home: eight sections. Each lists its groups from COLL (by name); Promises and Popular topics are special.
 const SECT=[
  {id:"promises",n:"Promises",d:"What God has promised, by subject"},
+ {id:"healing",n:"Healing",d:"God's promises to heal, Jesus the healer, prayer and comfort in sickness",k:"heal healing health sick sickness illness disease cure whole",all:true,g:["Healing: God's promise to heal", "Healing: by His stripes", "Healing: Jesus the healer", "Healing: faith and healing", "Healing: prayers for healing", "Healing: strength and comfort in sickness", "Healing: for the broken-hearted", "Healing: health and long life"]},
  {id:"plans",n:"Reading plans",d:"Bible in a year and more, read aloud day by day"},
  {id:"prayers",n:"Prayers",d:"Prayers of Jesus, Paul, the Old Testament and the early church",g:["Prayers of Jesus","Prayers of Paul","Prayers in the Old Testament","Prayers of the early church"]},
  {id:"stories",n:"Stories",d:"From creation to the early church",g:["Stories: beginnings and patriarchs","Stories: Moses to the kings","Stories: prophets and exile","Stories: the life of Jesus","Stories: the early church"]},
@@ -698,27 +715,33 @@ const SECT=[
  {id:"known",n:"Well-known passages",d:"Psalm 23, the love chapter, the armour of God and more",g:["Well-known passages"]},
  {id:"topics",n:"Popular topics",d:"Peace, fear, healing, guidance and thousands more"}];
 const sectGroups=x=>(x.g||[]).map(n=>COLL.findIndex(c=>c.g===n)).filter(i=>i>=0);
-const groupName=g=>{const t=g.replace(/^Stories: /,"");return t[0].toUpperCase()+t.slice(1)};
+const groupName=g=>{const t=g.replace(/^(Stories|Healing): /,"");return t[0].toUpperCase()+t.slice(1)};
 let EXSEC=null;
 function sectCount(x){if(x.id==="plans")return PLANS.length+" plans";if(x.id==="promises")return PROM?PROM.reduce((a,c)=>a+promCount(c),0)+" promises":"";if(x.id==="topics")return TOP?Object.keys(TOP).length.toLocaleString("en-GB")+" topics":"";
   const n=sectGroups(x).reduce((a,gi)=>a+COLL[gi].items.length,0);return n+" passages"}
-function exBack(){const q=$("#topIn").value.trim();if(EXSEC&&!q)renderSection(EXSEC);else renderTopicHome(q)}
+function exBack(){const q=$("#topIn").value.trim();if(EXSEC)renderSection(EXSEC);else renderTopicHome(q)}
 function renderSection(id){const x=SECT.find(y=>y.id===id);if(!x)return renderTopicHome("");
   if(id==="promises"){EXSEC=null;return renderPromises()}
   if(id==="plans")return renderPlans();
   const gs=sectGroups(x);if(gs.length===1){EXSEC=null;openGroup(gs[0]);return}
-  EXSEC=id;collView=true;ctxTop="";const el=$("#topBody");
+  EXSEC=id;collView=true;ctxTop="";const el=$("#topBody");if(id==="healing")store.set("seenHealing",true);
   if(id==="topics"){el.innerHTML=`<div class="row"><button id="sxBack">‹ Explore</button></div><h2>Popular topics</h2><p class="muted" style="margin-top:0">${TOP?`Tap a topic, or type any subject in the box above to search all ${Object.keys(TOP).length.toLocaleString("en-GB")} topics.`:"Loading topics…"}</p><div class="chips">${FEAT.filter(t=>!TOP||TOP[t]).map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
-  else el.innerHTML=`<div class="row"><button id="sxBack">‹ Explore</button></div><h2>${esc(x.n)}</h2><p class="muted" style="margin-top:0">${esc(x.d)}</p><div class="promgrid">${gs.map(gi=>{const g=COLL[gi];return `<button class="promcat" data-grp="${gi}"><b>${esc(groupName(g.g))}</b><span class="muted">${g.items.length} passages · ${g.items.slice(0,4).map(i=>esc(i[0])).join(" · ")}${g.items.length>4?" …":""}</span></button>`}).join("")}</div>`;
-  $("#sxBack").onclick=()=>{EXSEC=null;renderTopicHome("")};window.scrollTo({top:$("#topBody").offsetTop-80})}
+  else el.innerHTML=`<div class="row"><button id="sxBack">‹ Explore</button></div><h2>${esc(x.n)}</h2><p class="muted" style="margin-top:0">${esc(x.d)}</p>${x.all?`<div class="row"><button class="pri" id="sxAll">Play all ${gs.reduce((a,gi)=>a+COLL[gi].items.length,0)}</button><button id="sxSave">Save as playlist</button></div>`:""}<div class="promgrid">${gs.map(gi=>{const g=COLL[gi];return `<button class="promcat" data-grp="${gi}"><b>${esc(groupName(g.g))}</b><span class="muted">${g.items.length} passages · ${g.items.slice(0,4).map(i=>esc(i[0])).join(" · ")}${g.items.length>4?" …":""}</span></button>`}).join("")}</div>`;
+  $("#sxBack").onclick=()=>{EXSEC=null;renderTopicHome("")};
+  if($("#sxAll")){const refs=gs.flatMap(gi=>COLL[gi].items.map(i=>parseRef(i[1]))).filter(Boolean);
+    $("#sxAll").onclick=async()=>{if(isApi(ver)){try{await ensureRefs(refs)}catch(e){return apiErr(e)}}setQueue(refs,true,"story",x.n)};
+    $("#sxSave").onclick=()=>{lists.push({name:x.n+" scriptures",refs});saveLists();toast("Saved to Playlists")}}
+  window.scrollTo({top:$("#topBody").offsetTop-80})}
 function promDayHTML(){if(!PROM)return"";const[tci,,tr]=promToday();if(isApi(ver)&&!loadedRefs([tr]))return"";
   return `<div class="promday small"><div class="muted" style="font-size:13px">Promise for today · ${esc(PROM[tci].c)}</div><div class="r">${esc(label(tr))}</div><div class="t scrip">${esc(textOf(tr))}</div><div class="acts"><button class="pri" data-a="play" data-r="${tr}">Play</button><button data-prom="home">All promises</button></div></div>`}
 function renderTopicHome(q){collView=false;EXSEC=null;ctxTop="";if(!PROM)promLoad().then(()=>{if(!collView)renderTopicHome($("#topIn").value)}).catch(()=>{});
   const el=$("#topBody");q=(q||"").trim().toLowerCase();
-  if(!q){el.innerHTML=planHomeHTML()+promDayHTML()+`<div class="exgrid">${SECT.map(x=>`<button class="extile" data-sec="${x.id}"><b>${esc(x.n)}${x.id==="plans"&&!store.get("seenPlans",false)?' <span class="newtag">New</span>':""}</b><span>${esc(x.d)}</span><span class="muted">${sectCount(x)}</span></button>`).join("")}</div><p class="muted" style="font-size:14px">Or type above to search every promise, prayer, story and topic.</p>`;if(!TOP)getJSON("topics").then(t=>{TOP=t;if(!collView&&!$("#topIn").value.trim())renderTopicHome("")}).catch(()=>{});return}
+  if(!q){el.innerHTML=planHomeHTML()+promDayHTML()+`<div class="exgrid">${SECT.map(x=>`<button class="extile" data-sec="${x.id}"><b>${esc(x.n)}${x.id==="healing"&&!store.get("seenHealing",false)||x.id==="plans"&&!store.get("seenPlans",false)?' <span class="newtag">New</span>':""}</b><span>${esc(x.d)}</span><span class="muted">${sectCount(x)}</span></button>`).join("")}</div><p class="muted" style="font-size:14px">Or type above to search every promise, prayer, story and topic.</p>`;if(!TOP)getJSON("topics").then(t=>{TOP=t;if(!collView&&!$("#topIn").value.trim())renderTopicHome("")}).catch(()=>{});return}
   const m=collMatches(q);
   const keys=TOP?Object.keys(TOP):[];const hit=keys.filter(k=>k.includes(q)).sort((a,b)=>(b.startsWith(q)-a.startsWith(q))||a.length-b.length).slice(0,60);
   let h="";
+  const sx=q.length>=3?SECT.filter(x=>x.n.toLowerCase().includes(q)||(x.k||"").split(" ").some(w=>w.startsWith(q))):[];
+  if(sx.length)h+=`<div class="exgrid">${sx.map(x=>`<button class="extile" data-sec="${x.id}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span><span class="muted">${sectCount(x)}</span></button>`).join("")}</div>`;
   h+=promChips(q);
   if(m.groups.length||m.items.length)h+=`<h2>Prayers, stories and teachings</h2><div class="chips">${collChips(m)}</div>`;
   if(hit.length)h+=`<h2>Topics</h2><div class="chips">${hit.map(t=>`<button data-top="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
@@ -734,7 +757,7 @@ async function openRefs(title,sub,refs,titles){
   $("#tSave").onclick=()=>{lists.push({name:title,refs});saveLists();renderLists();toast("Saved as a playlist")};
   collView=true;warmRef(refs[0],true);prepareRefs(refs,true,1,"#prepStat");window.scrollTo({top:$("#topBody").offsetTop-80});
 }
-function openGroup(gi){const g=COLL[gi];const it=g.items.map(([t,r])=>[t,parseRef(r)]).filter(x=>x[1]);openRefs(g.g,`${it.length} passages`,it.map(x=>x[1]),it.map(x=>x[0]))}
+function openGroup(gi){const g=COLL[gi];const it=g.items.map(([t,r])=>[t,parseRef(r)]).filter(x=>x[1]);openRefs(EXSEC?groupName(g.g):g.g,`${it.length} passages`,it.map(x=>x[1]),it.map(x=>x[0]))}
 function openItem(gi,ii){const[t,r]=COLL[gi].items[ii];const ref=parseRef(r);if(ref)openRefs(t,COLL[gi].g,[ref],[t])}
 async function openTopic(t){collView=true;
   const refs=(TOP[t]||[]).filter(r=>expand(r).length);
