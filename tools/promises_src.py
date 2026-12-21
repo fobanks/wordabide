@@ -79,6 +79,7 @@ P = [
  ("Blessing for obedience", "When you hear and do His word", [
    ("When you hear and obey", "Deuteronomy 28:1-2; Isaiah 1:19; John 14:21; John 14:23; James 1:25; Deuteronomy 5:33; Luke 11:28"),
    ("Delight in His word", "Psalm 1:1-3; Joshua 1:8; Proverbs 3:1-2; Psalm 119:165; John 8:31-32; Psalm 112:1"),
+   ("The blessings of the law", "Deuteronomy 28:3; Deuteronomy 28:4; Deuteronomy 28:5; Deuteronomy 28:6; Deuteronomy 28:7; Deuteronomy 28:8; Deuteronomy 28:11; Deuteronomy 28:12; Deuteronomy 28:13; Leviticus 26:4; Leviticus 26:6; Leviticus 26:9; Leviticus 26:11-12; Deuteronomy 7:13; Deuteronomy 7:14; Deuteronomy 7:15"),
  ]),
  ("Hope and restoration", "A future and a hope", [
    ("A future and a hope", "Jeremiah 29:11; Proverbs 23:18; Romans 15:13; Psalm 138:8; Habakkuk 2:3; Romans 8:18"),
