@@ -67,6 +67,7 @@ P = [
  ("God's love and faithfulness", "His word never fails", [
    ("His unfailing love", "Jeremiah 31:3; Lamentations 3:22-23; Isaiah 54:10; Psalm 103:17; Zephaniah 3:17; Hosea 14:4; Isaiah 49:15-16"),
    ("He keeps His word", "Numbers 23:19; Deuteronomy 7:9; 2 Timothy 2:13; 1 Corinthians 1:9; Joshua 21:45; Isaiah 55:11; 2 Corinthians 1:20; Matthew 24:35"),
+    ("The love of God in Christ", "John 3:16; Romans 5:8; Romans 8:38-39; 1 John 4:9-10; Ephesians 2:4-5; 1 John 3:1; Galatians 2:20; John 15:9; Ephesians 3:17-19; Zephaniah 3:17"),
  ]),
  ("Family and children", "Blessing on your household", [
    ("Your household saved", "Acts 16:31; Acts 2:39; Isaiah 49:25; Isaiah 59:21; Jeremiah 31:16-17"),
