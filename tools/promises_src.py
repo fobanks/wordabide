@@ -26,6 +26,7 @@ P = [
  ("Strength and help", "Power when you have none", [
    ("Strength when you are weak", "Isaiah 40:29; Isaiah 40:31; 2 Corinthians 12:9; Philippians 4:13; Deuteronomy 33:25; Psalm 73:26; Habakkuk 3:19"),
    ("Help in time of need", "Hebrews 4:16; Psalm 46:1; Psalm 121:1-2; Isaiah 41:14; Romans 8:26; Psalm 37:24"),
+    ("The power of God for you", "Isaiah 40:29; Acts 1:8; Ephesians 3:20; 2 Corinthians 12:9; Philippians 4:13; Colossians 1:11; 2 Timothy 1:7; 1 Peter 1:5; 2 Peter 1:3; Luke 10:19"),
  ]),
  ("Healing and long life", "The Lord who heals you", [
    ("Healing for the body", "Exodus 15:26; Exodus 23:25; Psalm 103:2-3; Isaiah 53:5; Jeremiah 30:17; Jeremiah 33:6; James 5:15; 1 Peter 2:24; Malachi 4:2; Psalm 41:3; Proverbs 4:20-22"),
