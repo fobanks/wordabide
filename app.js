@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.8",APP_DATE="22 Dec 2026";let APPREG=null;
+const APP_VER="4.9",APP_DATE="24 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -228,7 +228,7 @@ opt.gv=opt.gv||"en-GB-Chirp3-HD-Charon";
 const useCloud=()=>opt.eng==="cloud"&&!!CL.key&&ver==="kjv";
 const gMonth=()=>new Date().toISOString().slice(0,7);
 function gCount(n){const m=gMonth();if(CL.use.m!==m)CL.use={m,n:0};CL.use.n+=n;store.set("gUse",CL.use);gStatus()}
-function gStatus(){const el=$("#gStat");if(!el)return;$("#gDel").style.display=CL.key?"":"none";$("#gKey").placeholder=CL.key?"Key saved (paste a new one to replace it)":"Paste your Google Cloud API key";
+function gStatus(){const el=$("#gStat");if(!el)return;if($("#gSync")){$("#gSync").checked=store.get("gsync",false);$("#gSyncRow").style.display=CL.key||store.get("gsync",false)?"":"none"}$("#gDel").style.display=CL.key?"":"none";$("#gKey").placeholder=CL.key?"Key saved (paste a new one to replace it)":"Paste your Google Cloud API key";
   const n=CL.use.m===gMonth()?CL.use.n:0;
   el.textContent=CL.key?`Key saved on this phone only. Sent to Google this month from this phone: ${n.toLocaleString("en-GB")} characters (the first 1,000,000 a month are free).`+(ver!=="kjv"?` You're reading the ${ver.toUpperCase()}, which can't be sent to Google, so the ${AI.ready?"natural":"phone"} voice reads it instead.`:""):"Add your Google Cloud API key to use these voices."}
 function gLabel(v){const nm=v.name.split("-").pop(),loc=v.name.startsWith("en-GB")?"British":v.name.startsWith("en-US")?"American":v.name.slice(0,5),g=(v.ssmlGender||"").toLowerCase();return`${nm} · ${loc}${g&&g!=="ssml_voice_gender_unspecified"?", "+g:""}`}
@@ -258,7 +258,10 @@ $("#gSave").onclick=async()=>{const v=$("#gKey").value.trim();if(!v){toast("Past
   $("#gStat").textContent="Checking the key with Google…";
   try{const vs=await gVoices(v);if(!vs.length)throw new Error("no Chirp 3 HD voices were offered for this key");CL.key=v;CL.voices=vs;store.set("gkey",v);$("#gKey").value="";renderCloudVoices();gStatus();toast("Google key saved")}
   catch(e){$("#gStat").textContent="That key didn't work. Google said: "+e.message}};
-$("#gDel").onclick=()=>{if(!confirm("Remove your Google key from this phone? Verses already read stay saved."))return;CL.key="";CL.voices=null;store.set("gkey","");gStatus();renderCloudVoices()};
+$("#gDel").onclick=()=>{if(!confirm(store.get("gsync",false)?"Remove your Google key from this device and your other synced devices? Verses already read stay saved.":"Remove your Google key from this device? Verses already read stay saved."))return;CL.key="";CL.voices=null;store.set("gkey","");gStatus();renderCloudVoices()};
+// Optional: share the key with your other devices through your account (end-to-end encrypted).
+$("#gSync").onchange=e=>{if(e.target.checked&&!SY.token){e.target.checked=false;toast("Sign in to your WordAbide account first (Settings › Account)");return}
+  store.set("gsync",e.target.checked);toast(e.target.checked?"Your Google key will sync to your other devices":"Stopped syncing the Google key. Each device keeps the key it has.");gStatus();syLater(500)};
 window.__q=(r,m)=>setQueue(r,true,m);
 // The Bible Experience recording was removed in 1.8: free the space it used on the phone.
 async function idbClear(st){try{const d=await idb();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).clear();t.oncomplete=r;t.onerror=r})}catch(e){}}
@@ -1249,7 +1252,7 @@ const SYNC_URL="https://wordabide-sync.fobanks.workers.dev";
 const LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const SY={url:(LOCALDEV&&store.get("syUrlTest",""))||SYNC_URL,user:store.get("syUser",""),token:store.get("syToken",""),dek:null,ver:store.get("syVer",0),base:store.get("syBase",null),busy:false,again:false,t:0,last:store.get("syLast",0),err:"",applying:false};
 const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","pst"];
-const SY_KEYS=new Set(["plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
+const SY_KEYS=new Set(["gkey","gsync","plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
 const ENC=new TextEncoder();
 const hexOf=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");
 function b64(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
@@ -1271,6 +1274,15 @@ async function syCall(path,body){if(!SY.url)throw new Error("Accounts aren't ava
   try{r=await fetch(SY.url+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}catch(e){const x=new Error("No connection. Try again when you're online.");x.offline=true;throw x}
   const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||("Something went wrong ("+r.status+")"));e.status=r.status;throw e}return j}
 // Your saved things as a flat list of items, so two devices' changes can be combined item by item.
+// The Google key from your account: present only while "Sync this key" is on for the account.
+function gkApply(v){
+  if(v===undefined){if(store.get("gsync",false)){store.set("gsync",false);gStatus()}return}
+  let g;try{g=JSON.parse(v)}catch(e){return}if(!g||typeof g.k!=="string"||g.k.length>200||/[^\w\-]/.test(g.k))return;
+  store.set("gsync",true);
+  if(g.k!==CL.key){CL.key=g.k;CL.voices=null;store.set("gkey",g.k);
+    if(g.k&&g.e&&opt.eng!=="cloud"&&opt.eng!=="narr"){opt.eng="cloud";$("#oEng").value="cloud";store.set("opt",opt);try{engUI()}catch(e){}}
+    if(g.k)toast("Your Google key arrived from your other device");try{renderCloudVoices()}catch(e){}}
+  gStatus()}
 function syFlat(){const m={};
   lists.forEach(l=>{m["l:"+l.name]=JSON.stringify(l.refs)});m.lo=JSON.stringify(lists.map(l=>l.name));
   for(const k in marks.hl)m["hl:"+k]=marks.hl[k];for(const k in marks.bm)m["bm:"+k]=JSON.stringify(marks.bm[k]);for(const k in marks.nt)m["nt:"+k]=JSON.stringify(marks.nt[k]);
@@ -1278,6 +1290,7 @@ function syFlat(){const m={};
   for(const k of SY_OPT)if(opt[k]!==undefined)m["o:"+k]=JSON.stringify(opt[k]);
   m.histOff=JSON.stringify(store.get("histOff",false));m.stRecent=JSON.stringify(ST.recent);m.remTime=JSON.stringify(store.get("remTime","07:00"));
   for(const k in PL.st)m["pl:"+k]=JSON.stringify(PL.st[k]);for(const k in MEM.st)m["mm:"+k]=JSON.stringify(MEM.st[k]);
+  if(store.get("gsync",false))m.gk=JSON.stringify({k:CL.key,e:opt.eng==="cloud"});
   if(queue.length)m.pos=JSON.stringify({q:queue,p:pos});return m}
 // Combines this device's changes and the account's, using the last synced copy to tell additions from deletions.
 function syMerge(base,loc,rem){const first=!Object.keys(base).length,out={};for(const k of new Set([...Object.keys(base),...Object.keys(loc),...Object.keys(rem)])){const b=base[k],l=loc[k],r=rem[k];
@@ -1294,6 +1307,7 @@ function syApply(m){SY.applying=true;try{
   journal.sort((a,b)=>b.t-a.t);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);
   if(m.stRecent)ST.recent=JSON.parse(m.stRecent);
   cleanData();
+  try{gkApply(m.gk)}catch(e){}
   store.set("lists",lists);store.set("marks",marks);store.set("journal",journal);store.set("hist",hist);store.set("opt",opt);store.set("stRecent",ST.recent);store.set("plans",PL.st);store.set("mem",MEM.st);try{carPush()}catch(e){}
   if(m.histOff)store.set("histOff",JSON.parse(m.histOff));if(m.remTime){const rt=JSON.parse(m.remTime);if(typeof rt==="string"&&/^\d{2}:\d{2}$/.test(rt))store.set("remTime",rt)}
   if(m.pos&&!playing){const p=JSON.parse(m.pos);p.q=(Array.isArray(p.q)?p.q:[]).filter(okRef);p.p=Math.max(0,cNum(p.p)|0);if(JSON.stringify(p.q)!==JSON.stringify(queue)||p.p!==pos){queue=p.q;store.set("queue",queue);buildFlat();pos=Math.min(p.p,Math.max(0,flat.length-1));store.set("pos",pos);renderQueue();showNow()}}
