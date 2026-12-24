@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.10",APP_DATE="24 Dec 2026";let APPREG=null;
+const APP_VER="4.11",APP_DATE="24 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -228,9 +228,15 @@ opt.gv=opt.gv||"en-GB-Chirp3-HD-Charon";
 const useCloud=()=>opt.eng==="cloud"&&!!CL.key&&ver==="kjv";
 const gMonth=()=>new Date().toISOString().slice(0,7);
 function gCount(n){const m=gMonth();if(CL.use.m!==m)CL.use={m,n:0};CL.use.n+=n;store.set("gUse",CL.use);gStatus()}
+// Monthly limit on Google characters, counted across all your signed-in devices (each device's count syncs).
+if(!store.get("devId",""))store.set("devId",Math.random().toString(36).slice(2,10)+Date.now().toString(36));
+CL.dev=store.get("devId","");CL.others=store.get("gOthers",{});
+function syOn(){try{return!!SY.token}catch(e){return false}}
+const gCap=()=>{const c=+store.get("gCap",950000);return c>0?c:Infinity};
+const gTotal=()=>{const m=gMonth();let t=CL.use.m===m?CL.use.n:0;for(const k in CL.others){const o=CL.others[k];if(o&&o.m===m)t+=+o.n||0}return t};
 function gStatus(){const el=$("#gStat");if(!el)return;if($("#gSync")){$("#gSync").checked=store.get("gsync",false);$("#gSyncRow").style.display=CL.key||store.get("gsync",false)?"":"none"}$("#gDel").style.display=CL.key?"":"none";$("#gKey").placeholder=CL.key?"Key saved (paste a new one to replace it)":"Paste your Google Cloud API key";
-  const n=CL.use.m===gMonth()?CL.use.n:0;
-  el.textContent=CL.key?`Key saved on this phone only. Sent to Google this month from this phone: ${n.toLocaleString("en-GB")} characters (the first 1,000,000 a month are free).`+(ver!=="kjv"?` You're reading the ${ver.toUpperCase()}, which can't be sent to Google, so the ${AI.ready?"natural":"phone"} voice reads it instead.`:""):"Add your Google Cloud API key to use these voices."}
+  const n=gTotal(),cap=gCap();if($("#gCap"))$("#gCap").value=String(store.get("gCap",950000));
+  el.textContent=CL.key?`Sent to Google this month${syOn()?" from all your signed-in devices":" from this device"}: ${n.toLocaleString("en-GB")} characters${cap<Infinity?` of your ${cap.toLocaleString("en-GB")} limit`:""} (the first 1,000,000 a month are free).${cap<Infinity&&n>=cap?" Limit reached: Google voice is paused until next month.":""}`+(ver!=="kjv"?` You're reading the ${ver.toUpperCase()}, which can't be sent to Google, so the ${AI.ready?"natural":"phone"} voice reads it instead.`:""):"Add your Google Cloud API key to use these voices."}
 function gLabel(v){const nm=v.name.split("-").pop(),loc=v.name.startsWith("en-GB")?"British":v.name.startsWith("en-US")?"American":v.name.slice(0,5),g=(v.ssmlGender||"").toLowerCase();return`${nm} · ${loc}${g&&g!=="ssml_voice_gender_unspecified"?", "+g:""}`}
 async function gVoices(key){const out=[];for(const lc of["en-GB","en-US"]){const r=await fetch(`https://texttospeech.googleapis.com/v1/voices?languageCode=${lc}&key=${encodeURIComponent(key)}`);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error&&j.error.message||("error "+r.status));(j.voices||[]).filter(v=>/Chirp3-HD/.test(v.name)&&v.name.startsWith(lc)).forEach(v=>out.push(v))}
   return out.sort((a,b)=>a.name.localeCompare(b.name))}
@@ -240,6 +246,7 @@ async function renderCloudVoices(){const sel=$("#oVoice");
   fill();if(CL.voices||!CL.key)return;
   try{CL.voices=await gVoices(CL.key);if(opt.eng==="cloud")fill()}catch(e){$("#gStat").textContent="Google said: "+e.message}}
 async function gFetch(j){
+  if(gTotal()+j.text.length>gCap()){if(!CL.capTold){CL.capTold=1;toast(`Google voice paused: this month's limit of ${gCap().toLocaleString("en-GB")} characters is reached. Verses already saved still play; others use another voice until next month.`)}throw new Error("monthly limit reached")}
   const r=await fetch("https://texttospeech.googleapis.com/v1/text:synthesize?key="+encodeURIComponent(CL.key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input:{text:j.text},voice:{languageCode:j.voice.slice(0,5),name:j.voice},audioConfig:{audioEncoding:"MP3",speakingRate:j.rate}})});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error&&d.error.message||("error "+r.status));
   gCount(j.text.length);const s=atob(d.audioContent||"");const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
@@ -260,6 +267,7 @@ $("#gSave").onclick=async()=>{const v=$("#gKey").value.trim();if(!v){toast("Past
   catch(e){$("#gStat").textContent="That key didn't work. Google said: "+e.message}};
 $("#gDel").onclick=()=>{if(!confirm(store.get("gsync",false)?"Remove your Google key from this device and your other synced devices? Verses already read stay saved.":"Remove your Google key from this device? Verses already read stay saved."))return;CL.key="";CL.voices=null;store.set("gkey","");gStatus();renderCloudVoices()};
 // Optional: share the key with your other devices through your account (end-to-end encrypted).
+$("#gCap").onchange=e=>{store.set("gCap",+e.target.value);CL.capTold=0;gStatus();toast(+e.target.value?"Google voice limit set to "+(+e.target.value).toLocaleString("en-GB")+" characters a month":"No limit: Google may charge beyond the free 1,000,000")};
 $("#gSync").onchange=e=>{if(e.target.checked&&!SY.token){e.target.checked=false;toast("Sign in to your WordAbide account first (Settings › Account)");return}
   store.set("gsync",e.target.checked);toast(e.target.checked?"Your Google key will sync to your other devices":"Stopped syncing the Google key. Each device keeps the key it has.");gStatus();syLater(500)};
 window.__q=(r,m)=>setQueue(r,true,m);
@@ -1253,7 +1261,7 @@ const SYNC_URL="https://wordabide-sync.fobanks.workers.dev";
 const LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const SY={url:(LOCALDEV&&store.get("syUrlTest",""))||SYNC_URL,user:store.get("syUser",""),token:store.get("syToken",""),dek:null,ver:store.get("syVer",0),base:store.get("syBase",null),busy:false,again:false,t:0,last:store.get("syLast",0),err:"",applying:false};
 const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","pst"];
-const SY_KEYS=new Set(["gkey","gsync","plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
+const SY_KEYS=new Set(["gUse","gkey","gsync","plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
 const ENC=new TextEncoder();
 const hexOf=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");
 function b64(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
@@ -1291,6 +1299,7 @@ function syFlat(){const m={};
   for(const k of SY_OPT)if(opt[k]!==undefined)m["o:"+k]=JSON.stringify(opt[k]);
   m.histOff=JSON.stringify(store.get("histOff",false));m.stRecent=JSON.stringify(ST.recent);m.remTime=JSON.stringify(store.get("remTime","07:00"));
   for(const k in PL.st)m["pl:"+k]=JSON.stringify(PL.st[k]);for(const k in MEM.st)m["mm:"+k]=JSON.stringify(MEM.st[k]);
+  if(CL.use.n>0)m["gu:"+CL.dev]=JSON.stringify(CL.use);
   if(store.get("gsync",false))m.gk=JSON.stringify({k:CL.key,e:opt.eng==="cloud"});
   if(queue.length)m.pos=JSON.stringify({q:queue,p:pos});return m}
 // Combines this device's changes and the account's, using the last synced copy to tell additions from deletions.
@@ -1309,6 +1318,7 @@ function syApply(m){SY.applying=true;try{
   if(m.stRecent)ST.recent=JSON.parse(m.stRecent);
   cleanData();
   try{gkApply(m.gk)}catch(e){}
+  try{const o={};for(const k in m)if(k.startsWith("gu:")&&k.slice(3)!==CL.dev){const v=JSON.parse(m[k]);if(v&&typeof v.m==="string"&&Number.isFinite(+v.n))o[k.slice(3)]={m:v.m.slice(0,7),n:Math.max(0,+v.n)}}CL.others=o;store.set("gOthers",o);gStatus()}catch(e){}
   store.set("lists",lists);store.set("marks",marks);store.set("journal",journal);store.set("hist",hist);store.set("opt",opt);store.set("stRecent",ST.recent);store.set("plans",PL.st);store.set("mem",MEM.st);try{carPush()}catch(e){}
   if(m.histOff)store.set("histOff",JSON.parse(m.histOff));if(m.remTime){const rt=JSON.parse(m.remTime);if(typeof rt==="string"&&/^\d{2}:\d{2}$/.test(rt))store.set("remTime",rt)}
   if(m.pos&&!playing){const p=JSON.parse(m.pos);p.q=(Array.isArray(p.q)?p.q:[]).filter(okRef);p.p=Math.max(0,cNum(p.p)|0);if(JSON.stringify(p.q)!==JSON.stringify(queue)||p.p!==pos){queue=p.q;store.set("queue",queue);buildFlat();pos=Math.min(p.p,Math.max(0,flat.length-1));store.set("pos",pos);renderQueue();showNow()}}
@@ -1749,6 +1759,7 @@ async function offPrepare(){
     const have=new Set(await idbKeys("a").catch(()=>[])),todo=texts.filter(t=>!have.has("g|"+opt.gv+"|"+opt.rate+"|"+t));
     const ch=todo.reduce((a,t)=>a+t.length,0),used=CL.use.m===gMonth()?CL.use.n:0;
     if(!todo.length){st.textContent="All of these are already saved for this voice. They play offline.";return}
+    if(gTotal()+ch>gCap()){alert(`That's about ${ch.toLocaleString("en-GB")} characters, which would go past your monthly limit (${gTotal().toLocaleString("en-GB")} of ${gCap().toLocaleString("en-GB")} used). Untick some items, or prepare again next month.`);return}
     if(!confirm(`This sends about ${ch.toLocaleString("en-GB")} characters to Google (${todo.length} pieces not yet saved). You've used ${used.toLocaleString("en-GB")} of the free 1,000,000 this month on this device${used+ch>1e6?"; this would go over it, and Google would charge for the rest":""}. Continue?`))return;
   }else{
   st.textContent="Starting the natural voice…";$("#offPrep").disabled=true;
