@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.9",APP_DATE="24 Dec 2026";let APPREG=null;
+const APP_VER="4.10",APP_DATE="24 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -279,6 +279,7 @@ $("#bgAll").onclick=()=>{const refs=[];COLL.forEach(g=>g.items.forEach(([,r])=>{
 let IDBP=null;
 function idb(){if(IDBP)return IDBP;IDBP=new Promise((res,rej)=>{try{const r=indexedDB.open("abide-ai",6);r.onupgradeneeded=()=>{const d=r.result;for(const n of["f","a","ch","aud","vt","mv"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>{d.close();IDBP=null};d.onclose=()=>{IDBP=null};res(d)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}});IDBP.catch(()=>{IDBP=null});return IDBP}
 async function idbGet(k,st="f"){try{const d=await idb();return await new Promise(r=>{const q=d.transaction(st).objectStore(st).get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})}catch(e){return undefined}}
+async function idbKeys(st="f"){try{const d=await idb();return await new Promise(r=>{const q=d.transaction(st).objectStore(st).getAllKeys();q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r([])})}catch(e){return[]}}
 async function idbPut(k,v,st="f"){try{const d=await idb();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).put(v,k);t.oncomplete=r;t.onerror=r;t.onabort=r})}catch(e){}}
 function b64(s){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
 async function fetchB64Parts(urls,onp){const out=[];let got=0;for(const u of urls){const b=await fetchBytes([u],g=>onp(got+g));got+=b.size;out.push(b64(await b.text()))}return new Blob(out)}
@@ -1705,9 +1706,9 @@ async function offRender(el){
   ${x.left?`<div class="row"><button class="pri" id="offGo"${OFF.busy?" disabled":""}>Download everything (about ${mb(x.left)})</button></div>${cell?'<p class="muted" style="font-size:14px">You seem to be on mobile data. Wi-Fi is best for a download this size.</p>':'<p class="muted" style="font-size:14px">Best on Wi-Fi. Keep WordAbide open until it finishes; anything already downloaded is kept if it stops.</p>'}`:`<p><b>Everything is downloaded. WordAbide is ready to use offline. ✓</b></p>`}
   <progress id="offBar" max="100" value="0" style="width:100%;display:${OFF.busy?"block":"none"}"></progress><p id="offStat" class="muted" style="min-height:1.2em"></p>
   <h3>Prepare voices in advance (optional)</h3>
-  <p class="muted" style="font-size:14px">The natural voice can read any verse offline, but the first time takes a few seconds. Preparing makes these play instantly. It works on the phone itself and uses battery, so it's best while charging. It uses your current voice and speed.</p>
-  <div class="row" style="gap:14px;flex-wrap:wrap"><label><input type="checkbox" id="opP" checked> Promises (355)</label><label><input type="checkbox" id="opC" checked> Prayers, stories and teachings</label><label><input type="checkbox" id="opL"> My playlists</label></div>
-  <div class="row"><button id="offPrep"${x.ai?"":" disabled"}>Prepare voices</button></div><p id="offPrepStat" class="muted">${x.ai?"":"Download the natural voice first."}</p>
+  <p class="muted" style="font-size:14px">${useCloud()?"You're using a Google HD voice. Every verse it has read is already saved on this device and plays offline. Preparing fetches these from Google now, so they're ready offline too. It uses your free monthly allowance; WordAbide tells you how much before it starts.":"The natural voice can read any verse offline, but the first time takes a few seconds. Preparing makes these play instantly. It works on the phone itself and uses battery, so it's best while charging. It uses your current voice and speed."}</p>
+  <div class="row" style="gap:14px;flex-wrap:wrap"><label><input type="checkbox" id="opP" checked> Promises</label><label><input type="checkbox" id="opC" checked> Explore collections</label><label><input type="checkbox" id="opL"> My playlists</label></div>
+  <div class="row"><button id="offPrep"${x.ai||useCloud()?"":" disabled"}>Prepare voices</button></div><p id="offPrepStat" class="muted">${x.ai||useCloud()?"":"Download the natural voice first."}</p>
   ${nrHTML()}
   <p class="muted" style="font-size:14px">${est}</p>
   <p class="muted" style="font-size:14px">Still need the internet: The Message, Amplified and NKJV (their licences don't allow keeping copies), Google HD voices, and account sync, which catches up when you're back online.</p>`;
@@ -1741,9 +1742,19 @@ async function offPrepare(){
   if($("#opC").checked)COLL.forEach(g=>g.items.forEach(([,r])=>{const x=parseRef(r);if(x)refs.push(x)}));
   if($("#opL").checked)lists.forEach(l=>refs.push(...l.refs));
   if(!refs.length){toast("Choose what to prepare");return}
-  const st=$("#offPrepStat");st.textContent="Starting the natural voice…";$("#offPrep").disabled=true;
+  const st=$("#offPrepStat");
+  if(useCloud()){
+    // Google HD: say how much of the free allowance this uses before sending anything
+    const texts=[...new Set([...new Set(refs)].flatMap(r=>refTexts(r,false)).flatMap(t=>aiChunks(t)))];
+    const have=new Set(await idbKeys("a").catch(()=>[])),todo=texts.filter(t=>!have.has("g|"+opt.gv+"|"+opt.rate+"|"+t));
+    const ch=todo.reduce((a,t)=>a+t.length,0),used=CL.use.m===gMonth()?CL.use.n:0;
+    if(!todo.length){st.textContent="All of these are already saved for this voice. They play offline.";return}
+    if(!confirm(`This sends about ${ch.toLocaleString("en-GB")} characters to Google (${todo.length} pieces not yet saved). You've used ${used.toLocaleString("en-GB")} of the free 1,000,000 this month on this device${used+ch>1e6?"; this would go over it, and Google would charge for the rest":""}. Continue?`))return;
+  }else{
+  st.textContent="Starting the natural voice…";$("#offPrep").disabled=true;
   try{await loadAI()}catch(e){}
-  if(!AI.ready){st.textContent="The natural voice couldn't start.";$("#offPrep").disabled=false;return}
+  if(!AI.ready){st.textContent="The natural voice couldn't start.";$("#offPrep").disabled=false;return}}
+  $("#offPrep").disabled=true;
   try{OFF.lock=OFF.lock||(navigator.wakeLock&&await navigator.wakeLock.request("screen"))}catch(e){}
   // Make each verse's natural-voice reading now (saved on the phone), whichever voice is currently selected.
   const verses=[];[...new Set(refs)].forEach(r=>refTexts(r,false).forEach(t=>verses.push(Promise.all(aiChunks(t).map(c=>aiGen(c,0))))));
