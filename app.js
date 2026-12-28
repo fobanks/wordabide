@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.23",APP_DATE="28 Dec 2026";let APPREG=null;
+const APP_VER="4.24",APP_DATE="28 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -215,7 +215,7 @@ function renderAIVoices(){
   $("#oVoice").innerHTML=AIV.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join("");$("#oVoice").value=opt.aiv;
   $("#vNote").textContent="Natural voices are generated on your phone, so they work offline once downloaded. Emma and Heart sound the most natural. The first reading of each verse can take a few seconds; repeats play instantly.";
 }
-function engUI(){try{nrNote();const t=$("#eNew");if(t)t.hidden=!!store.get("ngTried",false)}catch(e){}
+function engUI(){try{nrNote();const t=$("#eNew");if(t)t.hidden=!SV.list.length||store.get("waTried",false)}catch(e){}
   const ai=opt.eng==="ai",ng=opt.eng==="ng",wa=opt.eng==="wa",cl=opt.eng==="cloud";$("#aBox").style.display=ng?"":"none";
   $("#gBox").style.display=cl?"":"none";$("#aiBox").style.display=ai?"":"none";$("#lblPitch").style.display=ai||cl||ng||wa?"none":"";$("#lblLangs").style.display=ai||cl||ng||wa?"none":"";
   if(cl){renderCloudVoices();gStatus()}
@@ -225,7 +225,7 @@ function engUI(){try{nrNote();const t=$("#eNew");if(t)t.hidden=!!store.get("ngTr
   $("#aiGet").style.display=ai&&!AI.ready&&!AI.loading?"":"none";$("#bgBox").style.display=ai&&AI.ready?"":"none";
 }
 function aiStatus(m){$("#aiStat").textContent=m}
-$("#oEng").onchange=async e=>{opt.eng=e.target.value;store.set("opt",opt);if(opt.eng==="ng")store.set("ngTried",true);stop();engUI();if(opt.eng==="narr"){await nrIndex();store.set("narrTried",true);nrNote()}
+$("#oEng").onchange=async e=>{opt.eng=e.target.value;store.set("opt",opt);if(opt.eng==="wa")store.set("waTried",true);stop();engUI();if(opt.eng==="narr"){await nrIndex();store.set("narrTried",true);nrNote()}
   if((opt.eng==="ai"||isHD()||opt.eng==="narr")&&!AI.ready&&!AI.loading&&(AI.have||await idbGet("kokoro-q8"))){AI.have=true;loadAI()}};
 function nrNote(){const el=$("#nrNote");if(!el)return;el.style.display=opt.eng==="narr"?"":"none";if(opt.eng!=="narr")return;
   const n=NR.ix?Object.keys(NR.ix.s).length:0;el.innerHTML=`Michael Armenta reads the King James Bible (LibriVox, public domain). It plays online; download books for offline in <a href="#" id="nrOff">Saved › Offline</a>.${n&&n<127?" Some books are still being added.":""} Other translations, Play part and books not yet available use the natural voice if it is on this phone, otherwise the phone voice.`;
@@ -251,7 +251,7 @@ const svVoice=()=>SV.list.some(v=>v[0]===opt.sv)?opt.sv:SV.list.length?SV.list[0
 const svLabel=()=>{const x=SV.list.find(v=>v[0]===svVoice());return x?x[1].split(" · ")[0]:"HD"};
 const svRate=()=>["0.7","0.85","1","1.15"].includes(String(opt.rate))?String(opt.rate):"0.85";
 // The voice type appears only once the server says it has voices to offer.
-function svOption(){const sel=$("#oEng"),had=sel.querySelector('option[value="wa"]'),want=SV.list.length>0||opt.eng==="wa";if(want&&!had){const o=document.createElement("option");o.value="wa";o.textContent="HD voices, no key needed (online) · New";sel.insertBefore(o,sel.querySelector('option[value="cloud"]'))}else if(!want&&had)had.remove()}
+function svOption(){const sel=$("#oEng"),had=sel.querySelector('option[value="wa"]'),want=SV.list.length>0||opt.eng==="wa";if(want&&!had){const o=document.createElement("option");o.value="wa";o.textContent="HD voices, no key needed · New";$("#oEngTop").prepend(o)}else if(!want&&had)had.remove();const t=$("#eNew");if(t)t.hidden=!SV.list.length||store.get("waTried",false)}
 async function svCheck(){if(Date.now()-SV.at<6e5||!navigator.onLine)return;SV.at=Date.now();try{const r=await fetch(SV.url+"/ready");if(!r.ok)return;const j=await r.json();SV.list=svClean(j.voices);store.set("svList",SV.list);svOption();if(opt.eng==="wa")svVoices()}catch(e){}}
 function svVoices(){const sel=$("#oVoice");sel.innerHTML=SV.list.map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join("")||"<option value=''>Not available just now</option>";sel.value=SV.list.length?svVoice():"";
   $("#vNote").textContent="Very natural computer voices for the KJV, shared by everyone who uses WordAbide. A verse needs the internet the first time; after that it's kept on this device and works offline. New verses are added up to a monthly limit; if one isn't available yet, the human narrator or your phone's voice reads it."+(ver!=="kjv"?` You're reading the ${ver.toUpperCase()}, so the ${AI.ready?"natural":"phone"} voice reads it instead.`:"")}
