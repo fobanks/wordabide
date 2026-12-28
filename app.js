@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.20",APP_DATE="28 Dec 2026";let APPREG=null;
+const APP_VER="4.21",APP_DATE="28 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -19,8 +19,14 @@ const audioRule=()=>isApi(ver)?APIV[ver].audio:"full";
 // PROXY: WordAbide's key keeper, which lets people without their own key read The Message, Amplified and NKJV.
 const MONTH=30*864e5,APIROOT="https://rest.api.bible/v1",PROXY="https://wordabide-bible.fobanks.workers.dev/v1";
 let apiKey=store.get("apikey",""),apiIds=store.get("apiIds",{}),apiCopy=store.get("apiCopy",{});
-function loadFums(){if(window.fums)return;window.fumsData=window.fumsData||[];window.fums=function(){window.fumsData.push(arguments)};const sc=document.createElement("script");sc.src="https://pkg.api.bible/fumsV3.min.js";sc.async=true;document.head.appendChild(sc)}
-function trackView(tok){try{if(tok){loadFums();window.fums("trackView",tok)}}catch(e){}}
+// API.Bible's usage count (FUMS), sent directly as their documentation describes, so none of their code runs inside WordAbide.
+const FUMS={rid:()=>hexOf(crypto.getRandomValues(new Uint8Array(11))).slice(0,21),
+  id(box,k){try{let v=box.getItem(k);if(!v||!/^[\w-]{8,64}$/.test(v)){v=FUMS.rid();box.setItem(k,v)}return v}catch(e){return FUMS.one||(FUMS.one=FUMS.rid())}},
+  send(t,ts){return fetch(`https://fums.api.bible/f3?dId=${FUMS.id(localStorage,"fums.dId")}&sId=${FUMS.id(sessionStorage,"fums.sId")}${ts?"&ts="+ts:""}&t=${encodeURIComponent(t)}`,{mode:"no-cors"})},
+  later(t){const q=store.get("fumsQ",[]);if(Array.isArray(q)&&q.length<500){q.push([t,Date.now()]);store.set("fumsQ",q)}},
+  flush(){const q=store.get("fumsQ",[]);if(!Array.isArray(q)||!q.length)return;store.set("fumsQ",[]);q.forEach(x=>{if(Array.isArray(x)&&typeof x[0]==="string")FUMS.send(x[0],+x[1]||0).catch(()=>FUMS.later(x[0]))})}};
+function trackView(tok){try{if(typeof tok!=="string"||!tok)return;if(!navigator.onLine)return FUMS.later(tok);FUMS.flush();FUMS.send(tok).catch(()=>FUMS.later(tok))}catch(e){}}
+window.addEventListener("online",()=>FUMS.flush());
 async function apiGet(path){
   if(!apiKey&&!PROXY)throw new Error("Add your API.Bible key in Playback settings first.");
   let r;try{r=apiKey?await fetch(APIROOT+path,{headers:{"api-key":apiKey}}):await fetch(PROXY+path)}catch(e){throw new Error("Couldn't reach API.Bible. Check your connection.")}
@@ -242,7 +248,7 @@ function gStatus(){const el=$("#gStat");if(!el)return;if($("#gSync")){$("#gSync"
   const waitTxt=gCapWaiting()&&+store.get("gCap",950000)>0?` No limit until ${new Date(gCapFrom()+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}; after that, ${(+store.get("gCap",950000)).toLocaleString("en-GB")} a month.`:"";
   el.textContent=CL.key?`Sent to Google this month${syOn()?" from all your signed-in devices":" from this device"}: ${n.toLocaleString("en-GB")} characters${cap<Infinity?` of your ${cap.toLocaleString("en-GB")} limit`:""} (the first 1,000,000 a month are free).${waitTxt}${cap<Infinity&&n>=cap?" Limit reached: Google voice is paused until next month.":""}`+(ver!=="kjv"?` You're reading the ${ver.toUpperCase()}, which can't be sent to Google, so the ${AI.ready?"natural":"phone"} voice reads it instead.`:""):"Add your Google Cloud API key to use these voices."}
 function gLabel(v){const nm=v.name.split("-").pop(),loc=v.name.startsWith("en-GB")?"British":v.name.startsWith("en-US")?"American":v.name.slice(0,5),g=(v.ssmlGender||"").toLowerCase();return`${nm} · ${loc}${g&&g!=="ssml_voice_gender_unspecified"?", "+g:""}`}
-async function gVoices(key){const out=[];for(const lc of["en-GB","en-US"]){const r=await fetch(`https://texttospeech.googleapis.com/v1/voices?languageCode=${lc}&key=${encodeURIComponent(key)}`);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error&&j.error.message||("error "+r.status));(j.voices||[]).filter(v=>/Chirp3-HD/.test(v.name)&&v.name.startsWith(lc)).forEach(v=>out.push(v))}
+async function gVoices(key){const out=[];for(const lc of["en-GB","en-US"]){const r=await fetch(`https://texttospeech.googleapis.com/v1/voices?languageCode=${lc}`,{headers:{"X-Goog-Api-Key":key}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error&&j.error.message||("error "+r.status));(j.voices||[]).filter(v=>/Chirp3-HD/.test(v.name)&&v.name.startsWith(lc)).forEach(v=>out.push(v))}
   return out.sort((a,b)=>a.name.localeCompare(b.name))}
 async function renderCloudVoices(){const sel=$("#oVoice");
   const fill=()=>{const L=CL.voices||[{name:opt.gv}];sel.innerHTML=L.map(v=>`<option value="${esc(v.name)}">${esc(gLabel(v))}</option>`).join("");sel.value=opt.gv;if(sel.value!==opt.gv&&L.length){opt.gv=L[0].name;store.set("opt",opt);sel.value=opt.gv}};
@@ -251,7 +257,7 @@ async function renderCloudVoices(){const sel=$("#oVoice");
   try{CL.voices=await gVoices(CL.key);if(opt.eng==="cloud")fill()}catch(e){$("#gStat").textContent="Google said: "+e.message}}
 async function gFetch(j){
   if(gTotal()+j.text.length>gCap()){if(!CL.capTold){CL.capTold=1;toast(`Google voice paused: this month's limit of ${gCap().toLocaleString("en-GB")} characters is reached. Verses already saved still play; others use another voice until next month.`)}throw new Error("monthly limit reached")}
-  const r=await fetch("https://texttospeech.googleapis.com/v1/text:synthesize?key="+encodeURIComponent(CL.key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input:{text:j.text},voice:{languageCode:j.voice.slice(0,5),name:j.voice},audioConfig:{audioEncoding:"MP3",speakingRate:j.rate}})});
+  const r=await fetch("https://texttospeech.googleapis.com/v1/text:synthesize",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":CL.key},body:JSON.stringify({input:{text:j.text},voice:{languageCode:j.voice.slice(0,5),name:j.voice},audioConfig:{audioEncoding:"MP3",speakingRate:j.rate}})});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error&&d.error.message||("error "+r.status));
   gCount(j.text.length);const s=atob(d.audioContent||"");const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
 async function decodeMp3(u){ensureCtx();return await ctx.decodeAudioData(u.slice().buffer)}

@@ -1,5 +1,6 @@
 // Records WordAbide's shared voice with the owner's own Google key, in the owner's browser.
 // The key is read from WordAbide on this device (or typed here) and is sent only to Google.
+if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("This page cannot run inside another page")}
 (()=>{"use strict";
 const VOICE="en-GB-Chirp3-HD-Iapetus",RATE=0.9,CAP=950000,PACK=18e6,PAR=3;
 const $=s=>document.querySelector(s),nf=n=>n.toLocaleString("en-GB");
@@ -18,7 +19,7 @@ async function ask(text){
   for(let n=0;;n++){
     if(!key())throw new Stop("Paste your Google key first.");
     if(used()+text.length>CAP)throw new Stop(`This month's limit of ${nf(CAP)} characters is reached, so recording stopped to keep it free. Open this page again next month to carry on.`);
-    let r;try{r=await fetch("https://texttospeech.googleapis.com/v1/text:synthesize?key="+encodeURIComponent(key()),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input:{text},voice:{languageCode:"en-GB",name:VOICE},audioConfig:{audioEncoding:"MP3",speakingRate:RATE}})})}
+    let r;try{r=await fetch("https://texttospeech.googleapis.com/v1/text:synthesize",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":key()},body:JSON.stringify({input:{text},voice:{languageCode:"en-GB",name:VOICE},audioConfig:{audioEncoding:"MP3",speakingRate:RATE}})})}
     catch(e){if(n>=6)throw new Stop("No connection to Google. Check the internet, then tap Carry on.");await sleep(2000*(n+1));continue}
     const d=await r.json().catch(()=>({}));
     if(r.ok&&d.audioContent){count(text.length);const s=atob(d.audioContent),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}

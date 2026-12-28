@@ -109,7 +109,7 @@ export default {
     if ((req.headers.get("Origin") || "") !== (env.ALLOW_ORIGIN || SITE)) return out({ error: "not allowed" }, 403);
     if (req.method !== "POST") return out({ error: "not allowed" }, 405);
     let b;
-    try { const t = await req.text(); if (t.length > MAX_BLOB + 4096) return out({ error: "too large" }, 413); b = JSON.parse(t); }
+    try { const t = await req.text(); if (t.length > MAX_BLOB + 4096) return out({ error: "too large" }, 413); b = JSON.parse(t); if (!b || typeof b !== "object") throw 0; }
     catch (e) { return out({ error: "bad request" }, 400); }
     const db = env.DB;
     await setup(db);
