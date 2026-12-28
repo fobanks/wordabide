@@ -16,7 +16,11 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id)`,
   `CREATE TABLE IF NOT EXISTS hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp INTEGER NOT NULL)`,
+  // Anonymous usage count: one row per device (a hash of a random number), and one total per day.
+  `CREATE TABLE IF NOT EXISTS app_use (id TEXT PRIMARY KEY, first INTEGER NOT NULL, last INTEGER NOT NULL, p TEXT NOT NULL, v TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS app_day (day INTEGER PRIMARY KEY, n INTEGER NOT NULL, fresh INTEGER NOT NULL)`,
 ];
+const KEEP_DAYS = 395; // devices not seen for 13 months are forgotten
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -49,6 +53,28 @@ async function setup(db) {
   if (ready) return;
   for (const q of SCHEMA) await db.prepare(q).run();
   ready = true;
+}
+
+// "Used today": says only that a device used the app today, on which kind of device and which version. Not linked to accounts.
+async function countUse(db, b) {
+  const day = Math.floor(Date.now() / 864e5), id = (await sha("wa-use:" + b.id)).slice(0, 32);
+  const r = await db.prepare("INSERT INTO app_use (id, first, last, p, v) VALUES (?1, ?2, ?2, ?3, ?4) ON CONFLICT(id) DO UPDATE SET last = ?2, p = ?3, v = ?4 WHERE last < ?2 RETURNING first")
+    .bind(id, day, b.p, b.v).first();
+  if (!r) return; // already counted today
+  const fresh = r.first === day ? 1 : 0;
+  await db.prepare("INSERT INTO app_day (day, n, fresh) VALUES (?1, 1, ?2) ON CONFLICT(day) DO UPDATE SET n = n + 1, fresh = fresh + ?2").bind(day, fresh).run();
+  if (Math.random() < 0.02) await db.prepare("DELETE FROM app_use WHERE last < ?").bind(day - KEEP_DAYS).run();
+}
+async function usage(db) {
+  const day = Math.floor(Date.now() / 864e5);
+  const c = await db.prepare(`SELECT COUNT(*) AS known, SUM(last >= ?1) AS today, SUM(last > ?1 - 7) AS week, SUM(last > ?1 - 30) AS month,
+    SUM(first > ?1 - 7) AS newWeek, SUM(first > ?1 - 30) AS newMonth FROM app_use`).bind(day).first();
+  const by = async (col) => (await db.prepare(`SELECT ${col} AS k, COUNT(*) AS n FROM app_use WHERE last > ? GROUP BY ${col} ORDER BY n DESC LIMIT 12`).bind(day - 30).all()).results;
+  const ever = await db.prepare("SELECT SUM(fresh) AS n, MIN(day) AS since FROM app_day").first();
+  const acc = await db.prepare("SELECT COUNT(*) AS n FROM users").first();
+  return { day, today: c.today || 0, week: c.week || 0, month: c.month || 0, newWeek: c.newWeek || 0, newMonth: c.newMonth || 0,
+    ever: ever.n || 0, since: ever.since, accounts: acc.n, kinds: await by("p"), versions: await by("v"),
+    days: (await db.prepare("SELECT day, n FROM app_day WHERE day > ? ORDER BY day").bind(day - 30).all()).results };
 }
 
 async function newSession(db, userId) {
@@ -96,6 +122,15 @@ export default {
     const name = typeof b.name === "string" ? b.name.trim().toLowerCase() : "";
     const now = Date.now();
 
+    if (path === "/use" || path === "/unuse") {
+      if (!okHex(b.id, 32)) return out({ error: "bad request" }, 400);
+      if (await over(db, ip, "use", 200, 3600000)) return slow();
+      if (path === "/unuse") { await db.prepare("DELETE FROM app_use WHERE id = ?").bind((await sha("wa-use:" + b.id)).slice(0, 32)).run(); return out({ ok: true }); }
+      if (!/^[abic]$/.test(b.p) || !/^\d{1,2}\.\d{1,3}$/.test(b.v)) return out({ error: "bad request" }, 400);
+      await countUse(db, b);
+      return out({ ok: true });
+    }
+
     if (path === "/signup") {
       if (!okName(name)) return out({ error: "Usernames are 3 to 64 letters, numbers or . _ - @ +" }, 400);
       if (!okHex(b.auth, 64) || !okHex(b.rec, 64) || !okB64(b.wrapPwd, 200) || !okB64(b.wrapRec, 200) || typeof b.kdf !== "string" || b.kdf.length > 40)
@@ -126,9 +161,12 @@ export default {
     const u = await bySession(db, b.token);
     if (!u) return out({ error: "Please sign in again" }, 401);
 
+    // The usage page is only for the account named in the Worker's OWNER setting.
+    const owner = !!env.OWNER && u.name === String(env.OWNER).trim().toLowerCase();
+    if (path === "/usage") return owner ? out(await usage(db)) : out({ error: "not allowed" }, 403);
     if (path === "/pull") {
       const since = Number(b.since) || 0;
-      return out(u.ver > since ? { ver: u.ver, blob: u.blob } : { ver: u.ver });
+      return out({ ver: u.ver, ...(u.ver > since ? { blob: u.blob } : {}), ...(owner ? { own: true } : {}) });
     }
     if (path === "/push") {
       if (!okB64(b.blob, MAX_BLOB)) return out({ error: "bad request" }, 400);

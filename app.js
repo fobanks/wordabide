@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.17",APP_DATE="28 Dec 2026";let APPREG=null;
+const APP_VER="4.18",APP_DATE="28 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -1267,8 +1267,10 @@ function welcome(){
   $("#wPriv").onclick=e=>{e.preventDefault();privacy()};
 }
 function privacy(){sheet(`<h2>Your privacy</h2>
-  <h3>Stays on your phone</h3><p>Your playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys you add. There are no adverts or tracking by WordAbide, and none of this is sent anywhere unless you sign in to an account or share a backup yourself.</p>
+  <h3>Stays on your phone</h3><p>Your playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys you add. There are no adverts, WordAbide doesn't track what you read or do, and none of this is sent anywhere unless you sign in to an account or share a backup yourself.</p>
   <h3>If you sign in (optional)</h3><p>Your saved things and settings are encrypted on your phone with a key made from your password, then stored on WordAbide's server on Cloudflare so they can sync to your other devices. Your password and recovery code never leave your phone, and no one else can read what's stored, including WordAbide's owner. The server keeps your username, the encrypted copy, and when it was last changed. Deleting your account (Saved › Account) removes all of it immediately.</p>
+  <h3>Usage count</h3><p>Once a day, on a day you use it, WordAbide tells its own server that a device used the app. This is only to know how many people use WordAbide, so it can be improved. It sends a random number made on your device, the kind of device (such as Android or iPhone) and the app version. It never sends your name, account, searches, verses or location. The server doesn't link the number to an account, and forgets a device 13 months after its last use. Like any server, it sees your internet address when your device connects; it keeps only a scrambled form of it for a short while, to stop misuse.</p>
+  <label class="chk"><input type="checkbox" id="useOn"${useOn()?" checked":""}> Count this device</label><p class="muted" style="font-size:14px">Turning this off also deletes this device from the count.</p>
   <h3>Goes online</h3><ul>
   <li><b>The app itself</b> loads from GitHub Pages, and its fonts from Google Fonts.</li>
   <li><b>The Message, Amplified and NKJV</b> are fetched from API.Bible, through WordAbide's own small server on Cloudflare when you haven't added a key. Only the chapter being opened is sent. Cloudflare keeps basic request records (such as time and internet address) for a short while, which only WordAbide's owner can see.</li>
@@ -1277,7 +1279,40 @@ function privacy(){sheet(`<h2>Your privacy</h2>
   <li><b>Phone voices</b> are made by your phone. Some phone voices marked “online” use Google's or Samsung's servers.</li>
   <li><b>Google HD voices</b> (only if you add your own Google key) send the KJV verses being read to Google.</li>
   <li><b>The human narrator</b> plays recordings from the Internet Archive (archive.org), which hosts LibriVox. Like any website, it sees your connection when it sends them; nothing about you is sent with them. Downloaded books play from your phone.</li></ul>
-  <p class="muted" style="font-size:14px">Questions? Ask whoever shared WordAbide with you.</p><div class="row"><button class="pri" data-close>Close</button></div>`)}
+  <p class="muted" style="font-size:14px">Questions? Ask whoever shared WordAbide with you.</p><div class="row"><button class="pri" data-close>Close</button></div>`);$("#useOn").onchange=e=>{const b=$("#useBar");if(b)b.remove();useSet(e.target.checked)}}
+
+/* ---------- Anonymous usage count: once a day, "a device used WordAbide today". Nothing is sent before the notice has been shown. ---------- */
+const USE_KIND={a:"Android app",b:"Android browser",i:"iPhone or iPad",c:"Computer"};
+const useKind=()=>NATIVE?"a":/android/i.test(navigator.userAgent)?"b":/iphone|ipad|ipod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?"i":"c";
+const useOn=()=>store.get("useOn",true);
+const useSend=(path,b)=>fetch(SY.url+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+let useBusy=false;
+async function usePing(){if(useBusy||!useOn()||!store.get("useTold",false)||!navigator.onLine||(LOCALDEV&&!store.get("syUrlTest","")))return;
+  const d=new Date().toISOString().slice(0,10);if(store.get("useDay","")===d)return;useBusy=true;
+  let id=store.get("useId","");if(!/^[0-9a-f]{32}$/.test(id)){id=hexOf(crypto.getRandomValues(new Uint8Array(16)));store.set("useId",id)}
+  try{const r=await useSend("/use",{id,p:useKind(),v:APP_VER});if(r.ok&&useOn())store.set("useDay",d)}catch(e){}finally{useBusy=false}}
+// Turning it off also asks the server to forget this device.
+async function useSet(on){store.set("useOn",on);store.set("useTold",true);const t=$("#useOn");if(t)t.checked=on;
+  if(on)return usePing();
+  const id=store.get("useId","");store.set("useDay","");if(!id)return;
+  try{const r=await useSend("/unuse",{id});if(r.ok&&!useOn())store.set("useId","")}catch(e){}}
+// Shown until answered; after it has been on screen on two visits with no answer, counting starts on the next one.
+function useNote(){if(store.get("useTold",false)||$("#useBar"))return;const seen=store.get("useSeen",0);if(seen>=2){store.set("useTold",true);return}store.set("useSeen",seen+1);const d=document.createElement("div");d.id="useBar";d.setAttribute("role","region");d.setAttribute("aria-label","Usage count");
+  d.innerHTML='<p>WordAbide now counts how many devices use it, to help improve it. No names, searches or verses are sent.</p><div class="row"><button class="pri" id="useOk">OK</button><button id="useNo">Turn off</button><button id="useMore">Learn more</button></div>';
+  $(".wrap #p-read").before(d);const done=()=>d.remove();
+  $("#useOk").onclick=()=>{done();useSet(true)};$("#useNo").onclick=()=>{done();useSet(false);toast("Usage count turned off")};$("#useMore").onclick=()=>privacy()}
+async function useSheet(){sheet('<h2>App usage</h2><p class="muted">Loading…</p>');let u;
+  try{u=await syCall("/usage",{token:SY.token})}catch(e){$("#sheetIn").innerHTML=`<h2>App usage</h2><p>${esc(e.message)}</p><div class="row"><button class="pri" data-close>Close</button></div>`;return}
+  const n=x=>(+x||0).toLocaleString("en-GB"),day=d=>new Date(d*864e5).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+  const by=Object.fromEntries((u.days||[]).map(x=>[x.day,+x.n])),days=Array.from({length:30},(_,i)=>u.day-29+i),max=Math.max(1,...days.map(d=>by[d]||0));
+  const rows=(l,f)=>l.length?`<table class="useT">${l.map(x=>`<tr><td>${esc(f(x.k))}</td><td>${n(x.n)}</td></tr>`).join("")}</table>`:'<p class="muted">Nothing counted yet.</p>';
+  $("#sheetIn").innerHTML=`<h2>App usage</h2>
+  <div class="useG">${[["Today",u.today],["Last 7 days",u.week],["Last 30 days",u.month],["New in 30 days",u.newMonth],["All devices so far",u.ever],["Accounts",u.accounts]].map(([l,x])=>`<div><b>${n(x)}</b><span>${l}</span></div>`).join("")}</div>
+  <h3>Devices each day, last 30 days</h3><div class="useB" role="img" aria-label="Devices each day for the last 30 days. Busiest day: ${max>1||u.today?n(max):0}">${days.map(d=>`<i style="height:${Math.round((by[d]||0)/max*100)}%" title="${day(d)}: ${n(by[d])}"></i>`).join("")}</div>
+  <p class="muted useX"><span>${day(days[0])}</span><span>${day(u.day)}</span></p>
+  <h3>Kind of device</h3>${rows(u.kinds,k=>USE_KIND[k]||"Other")}<h3>App version</h3>${rows(u.versions,k=>"Version "+k)}
+  <p class="muted" style="font-size:14px">These are devices, not people: someone with a phone and a laptop counts twice. ${u.since?`Counting began on ${day(u.since)}. `:""}People who turned the count off, or haven't opened the new version online, aren't included. Only your account can see this page.</p>
+  <div class="row"><button class="pri" data-close>Close</button></div>`}
 
 /* ---------- Bible study: Strong's concordance (KJV with Strong's numbers, eBible.org; Strong's dictionaries, Open Scriptures) ---------- */
 const ST={kjvs:null,dict:null,idx:null,eng:null,loading:null,on:store.get("wordStudy",false),recent:store.get("stRecent",[]),view:null};
@@ -1417,7 +1452,7 @@ function syStatus(){if(savedView==="acct"&&!$("#p-lists").hidden&&!$("#syForm"))
 async function sySync(){if(!SY.token||!SY.dek)return;if(SY.busy){SY.again=true;return}if(!navigator.onLine){SY.err="offline";return}
   SY.busy=true;
   try{for(let tries=0;tries<4;tries++){
-    const base=SY.base||{},loc=syFlat(),pr=await syCall("/pull",{token:SY.token,since:SY.ver});
+    const base=SY.base||{},loc=syFlat(),pr=await syCall("/pull",{token:SY.token,since:SY.ver});SY.own=!!pr.own;
     let merged=loc,server=base;
     if(pr.blob){server=await syOpen(pr.blob);merged=syMerge(base,loc,server);if(!syEq(merged,loc))syApply(merged)}
     else if(pr.ver<SY.ver)server={};
@@ -1438,9 +1473,9 @@ function syRender(el){
   if(SY.token&&SY.dek){el.innerHTML=`<h2>Your account</h2><p>Signed in as <b>${esc(SY.user)}</b>. Your playlists, history, bookmarks, highlights, notes, journal, settings and place in the reading sync automatically to every device you sign in on.</p>
     <p class="muted" style="font-size:15px">Last synced: ${SY.busy?"syncing now…":agoTxt(SY.last)}${SY.err&&!SY.busy?` · ${SY.err==="offline"?"offline, will sync when you're back online":esc(SY.err)}`:""}</p>
     <div class="row"><button class="pri" id="syNow">Sync now</button><button id="syPw">Change password</button><button id="syRc">New recovery code</button></div>
-    <div class="row"><button id="syOut">Sign out</button><button id="syDel">Delete account</button></div>
+    <div class="row"><button id="syOut">Sign out</button><button id="syDel">Delete account</button></div>${SY.own?'<div class="row"><button id="syUse">App usage</button></div>':""}
     <p class="muted" style="font-size:13px">Everything is encrypted on your phone with your password before it's uploaded, so no one else can read it, including whoever runs WordAbide.</p>`;
-    $("#syNow").onclick=()=>{SY.err="";sySync();renderLists()};$("#syPw").onclick=syChangePw;$("#syRc").onclick=syNewCode;$("#syOut").onclick=sySignOut;$("#syDel").onclick=syDelete;return}
+    $("#syNow").onclick=()=>{SY.err="";sySync();renderLists()};$("#syPw").onclick=syChangePw;$("#syRc").onclick=syNewCode;$("#syOut").onclick=sySignOut;$("#syDel").onclick=syDelete;if($("#syUse"))$("#syUse").onclick=useSheet;return}
   const mode=SY.mode||"in";
   el.innerHTML=`<h2>Account (optional)</h2><p>Sign in to keep your playlists, history, bookmarks, highlights, notes, journal and settings on all your devices. WordAbide works fully without an account.</p>
   <div class="chips seg">${[["in","Sign in"],["up","Create account"],["rc","Forgot password"]].map(([k,n])=>`<button data-sym="${k}" aria-pressed="${mode===k}">${n}</button>`).join("")}</div>
@@ -1929,6 +1964,7 @@ $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verB
 renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
 $("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
 mvLoad().then(()=>{if(MV.keys.size&&B){showChapter(cur[0],cur[1]);showNow()}});
+setTimeout(()=>{if(!useOn()&&store.get("useId",""))useSet(false);else{useNote();usePing()}},4000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")usePing()});
 nrLoadHave();if(opt.eng==="narr")nrIndex().then(nrNote);
 carPull();carPush();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")carPull()});
 // What's new: shown once to people who already used WordAbide before the narrator arrived
