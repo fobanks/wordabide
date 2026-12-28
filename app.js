@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.18",APP_DATE="28 Dec 2026";let APPREG=null;
+const APP_VER="4.19",APP_DATE="28 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -1269,8 +1269,8 @@ function welcome(){
 function privacy(){sheet(`<h2>Your privacy</h2>
   <h3>Stays on your phone</h3><p>Your playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings and any keys you add. There are no adverts, WordAbide doesn't track what you read or do, and none of this is sent anywhere unless you sign in to an account or share a backup yourself.</p>
   <h3>If you sign in (optional)</h3><p>Your saved things and settings are encrypted on your phone with a key made from your password, then stored on WordAbide's server on Cloudflare so they can sync to your other devices. Your password and recovery code never leave your phone, and no one else can read what's stored, including WordAbide's owner. The server keeps your username, the encrypted copy, and when it was last changed. Deleting your account (Saved › Account) removes all of it immediately.</p>
-  <h3>Usage count</h3><p>Once a day, on a day you use it, WordAbide tells its own server that a device used the app. This is only to know how many people use WordAbide, so it can be improved. It sends a random number made on your device, the kind of device (such as Android or iPhone) and the app version. It never sends your name, account, searches, verses or location. The server doesn't link the number to an account, and forgets a device 13 months after its last use. Like any server, it sees your internet address when your device connects; it keeps only a scrambled form of it for a short while, to stop misuse.</p>
-  <label class="chk"><input type="checkbox" id="useOn"${useOn()?" checked":""}> Count this device</label><p class="muted" style="font-size:14px">Turning this off also deletes this device from the count.</p>
+  ${USE_LIVE?`<h3>Usage count</h3><p>Once a day, on a day you use it, WordAbide tells its own server that a device used the app. This is only to know how many people use WordAbide, so it can be improved. It sends a random number made on your device, the kind of device (such as Android or iPhone) and the app version. It never sends your name, account, searches, verses or location. The server doesn't link the number to an account, and forgets a device 13 months after its last use. Like any server, it sees your internet address when your device connects; it keeps only a scrambled form of it for a short while, to stop misuse.</p>
+  <label class="chk"><input type="checkbox" id="useOn"${useOn()?" checked":""}> Count this device</label><p class="muted" style="font-size:14px">Turning this off also deletes this device from the count.</p>`:""}
   <h3>Goes online</h3><ul>
   <li><b>The app itself</b> loads from GitHub Pages, and its fonts from Google Fonts.</li>
   <li><b>The Message, Amplified and NKJV</b> are fetched from API.Bible, through WordAbide's own small server on Cloudflare when you haven't added a key. Only the chapter being opened is sent. Cloudflare keeps basic request records (such as time and internet address) for a short while, which only WordAbide's owner can see.</li>
@@ -1279,12 +1279,13 @@ function privacy(){sheet(`<h2>Your privacy</h2>
   <li><b>Phone voices</b> are made by your phone. Some phone voices marked “online” use Google's or Samsung's servers.</li>
   <li><b>Google HD voices</b> (only if you add your own Google key) send the KJV verses being read to Google.</li>
   <li><b>The human narrator</b> plays recordings from the Internet Archive (archive.org), which hosts LibriVox. Like any website, it sees your connection when it sends them; nothing about you is sent with them. Downloaded books play from your phone.</li></ul>
-  <p class="muted" style="font-size:14px">Questions? Ask whoever shared WordAbide with you.</p><div class="row"><button class="pri" data-close>Close</button></div>`);$("#useOn").onchange=e=>{const b=$("#useBar");if(b)b.remove();useSet(e.target.checked)}}
+  <p class="muted" style="font-size:14px">Questions? Ask whoever shared WordAbide with you.</p><div class="row"><button class="pri" data-close>Close</button></div>`);if($("#useOn"))$("#useOn").onchange=e=>{const b=$("#useBar");if(b)b.remove();useSet(e.target.checked)}}
 
 /* ---------- Anonymous usage count: once a day, "a device used WordAbide today". Nothing is sent before the notice has been shown. ---------- */
+const USE_LIVE=false; // the whole feature is switched off: no notice, no signal, no mention in Privacy. The manual's sentence needs adding back too.
 const USE_KIND={a:"Android app",b:"Android browser",i:"iPhone or iPad",c:"Computer"};
 const useKind=()=>NATIVE?"a":/android/i.test(navigator.userAgent)?"b":/iphone|ipad|ipod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?"i":"c";
-const useOn=()=>store.get("useOn",true);
+const useOn=()=>USE_LIVE&&store.get("useOn",true);
 const useSend=(path,b)=>fetch(SY.url+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
 let useBusy=false;
 async function usePing(){if(useBusy||!useOn()||!store.get("useTold",false)||!navigator.onLine||(LOCALDEV&&!store.get("syUrlTest","")))return;
@@ -1964,7 +1965,7 @@ $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verB
 renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
 $("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
 mvLoad().then(()=>{if(MV.keys.size&&B){showChapter(cur[0],cur[1]);showNow()}});
-setTimeout(()=>{if(!useOn()&&store.get("useId",""))useSet(false);else{useNote();usePing()}},4000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")usePing()});
+if(USE_LIVE)setTimeout(()=>{if(!useOn()&&store.get("useId",""))useSet(false);else{useNote();usePing()}},4000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")usePing()});
 nrLoadHave();if(opt.eng==="narr")nrIndex().then(nrNote);
 carPull();carPush();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")carPull()});
 // What's new: shown once to people who already used WordAbide before the narrator arrived
