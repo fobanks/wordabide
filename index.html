@@ -85,6 +85,8 @@ kbd{font:600 12px Figtree,sans-serif;border:1px solid var(--line);border-radius:
 .memtxt{font-size:1.15em;line-height:1.9}.mh{color:var(--mut);letter-spacing:1px}
 .mok{color:#1a7f37}.mmiss{color:#c62828;text-decoration:underline;font-weight:600}
 @media (prefers-color-scheme:dark){.mok{color:#6fd08b}.mmiss{color:#ff8a80}}
+#musVol{accent-color:var(--acc)}.muslist{display:grid;gap:8px}.muslist button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 14px}.muslist button span{font-size:13px}.muslist button[aria-checked="true"]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.newtag[hidden]{display:none!important}
 .newtag{display:inline-block;font:700 11px Figtree,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accInk);background:var(--acc);border-radius:999px;padding:2px 7px;vertical-align:middle}
 </style>
 </head>
@@ -139,7 +141,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <button id="stopBtn" aria-label="Stop"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M6 6h12v12H6z"/></svg><span>Stop</span></button>
   </div>
   <div class="ctrls" id="qRow" style="margin-top:6px">
-    <button id="saveQ">Save as playlist</button><button id="reflectBtn">Write a reflection</button>
+    <button id="saveQ">Save as playlist</button><button id="reflectBtn">Write a reflection</button><button id="musBtn">Music: off</button><span class="newtag" id="musNew" hidden>New</span>
   </div>
   <div class="ctrls" id="repLine"><span style="font-weight:600">Repeat</span><select id="oBy" aria-label="What to repeat"><option value="verse">each verse</option><option value="passage">the whole passage</option></select><select id="oRep" aria-label="How many times"><option value="1">Once</option><option value="2">2 times</option><option value="3">3 times</option><option value="5">5 times</option><option value="7">7 times</option><option value="10">10 times</option><option value="0">Until I move on</option></select></div>
   <details id="optBox"><summary>Playback settings</summary><div id="opts">
@@ -164,6 +166,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <label>Sleep timer<select id="oSleep"><option value="0">Off</option><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
     <label>Say the reference<select id="oSay"><option value="1">Yes, first time</option><option value="0">No</option></select></label>
     <label>Read Psalm titles aloud<select id="oPst"><option value="0">No</option><option value="1">Yes</option></select></label>
+    <button type="button" id="musOpen" style="grid-column:1/-1">Background music…</button>
     <button type="button" id="offOpen" style="grid-column:1/-1">Offline use: download everything once…</button>
     <p id="verNote" class="muted" style="grid-column:1/-1;font-size:12px;margin:4px 0 0"></p>
   </div></details>
@@ -279,6 +282,6 @@ footer{font-size:13px;padding:10px 0 40px}
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="app.js?v=4.15"></script>
+<script src="app.js?v=4.16"></script>
 </body>
 </html>

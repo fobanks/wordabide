@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.15",APP_DATE="27 Dec 2026";let APPREG=null;
+const APP_VER="4.16",APP_DATE="28 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -493,13 +493,13 @@ function speak(text,done){
 }
 function step(){
   if(!playing)return;
-  if(sleepAt&&Date.now()>sleepAt){stop();toast("Sleep timer finished");return}
+  if(sleepAt&&Date.now()>sleepAt){MU.out=8;stop();toast("Sleep timer finished");return}
   const f=flat[pos];if(!f){stop();return}
   showNow();
   const byP=eff("by")==="passage";
   const t=verseSpeech(f,byP?rep===0&&f.first:rep===0,byP);mediaSession(f);
-  sayOrPlay(f,t,()=>{
-    if(!playing)return;const need=+eff("rep");
+  muDuck(true);sayOrPlay(f,t,()=>{
+    if(!playing)return;muDuck(false);const need=+eff("rep");
     if(byP){
       const nx=pos+1,end=nx>=flat.length||flat[nx].qi!==f.qi;
       if(!end){pos=nx;store.set("pos",pos);pauseFor(0.3,step);return}
@@ -511,10 +511,48 @@ function step(){
       if(need===0||rep<need){pauseFor(+opt.gap,step);return}
       rep=0;pos++;
     }
-    if(pos>=flat.length){if((playMode&&playMode.loop!=null?playMode.loop:opt.loop)==="1")pos=0;else{try{plFinished()}catch(e){}stop();pos=0;showNow();return}}
+    if(pos>=flat.length){if((playMode&&playMode.loop!=null?playMode.loop:opt.loop)==="1")pos=0;else{try{plFinished()}catch(e){}MU.out=6;stop();pos=0;showNow();return}}
     store.set("pos",pos);pauseFor(0.5,step);
   });
 }
+/* ---------- Background music: original pieces (tools/make_music.py), mixed under whichever voice is reading ---------- */
+const MUS=[["still-waters","Still waters","Soft piano"],["psalm-harp","Psalm harp","Gentle harp"],["morning-light","Morning light","Warm strings and flute"],["night-watch","Night watch","Deep, slow sounds, with no tune"]];
+const MU={buf:null,name:"",src:null,g:null,at:{},t0:0,pv:0,out:0,my:0,LEN:128,A:.25};
+const muOk=n=>MUS.some(m=>m[0]===n),muName=()=>muOk(opt.mus)?opt.mus:"";
+const muVol=()=>{const v=Math.max(0,Math.min(100,opt.musv==null?50:+opt.musv||0))/100;return .6*v*v};
+// The file is kept on the device after its first download, so it plays offline from then on.
+async function muLoad(n){if(MU.buf&&MU.buf.n===n)return MU.buf.b;
+  let ab=await idbGet("mus1:"+n);if(!ab){const r=await fetch("data/music/"+n+".mp3");if(!r.ok)throw new Error("music");ab=await r.arrayBuffer();await idbPut("mus1:"+n,ab)}
+  const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;let b;const copy=ab.slice(0);
+  try{b=await new OC(2,1,32000).decodeAudioData(copy)}catch(e){b=await ctx.decodeAudioData(ab.slice(0))}
+  MU.buf={n,b};return b}
+const muWanted=()=>playing||MU.pv>Date.now();
+function muGain(sec){if(!MU.g||!ctx)return;const p=MU.g.gain,t=ctx.currentTime;p.cancelScheduledValues(t);p.setTargetAtTime(muVol()*(MU.duck?.72:1),t,Math.max(.02,sec/3))}
+async function muStart(){const n=muName();if(!n){muStop(.8);return}
+  if(MU.src&&MU.name===n){muGain(1.5);return}
+  const my=++MU.my;try{ensureCtx();if(!ctx)return;const b=await muLoad(n);if(my!==MU.my||!muWanted()||muName()!==n)return;
+    if(MU.src)muEnd(1);
+    const g=ctx.createGain();g.gain.value=0;g.connect(ctx.destination);const x=ctx.createBufferSource();x.buffer=b;x.loop=true;x.loopStart=MU.A;x.loopEnd=MU.A+MU.LEN;x.connect(g);
+    const at=MU.at[n]||0;x.start(0,MU.A+at);MU.src=x;MU.g=g;MU.name=n;MU.t0=ctx.currentTime-at;muGain(3)}
+  catch(e){console.warn("music",e);if(my===MU.my&&!muStart.warned){muStart.warned=1;toast(navigator.onLine?"Couldn't load the music":"Offline: this music needs the internet the first time")}}}
+function muEnd(sec){const x=MU.src,g=MU.g;if(!x)return;MU.at[MU.name]=((ctx.currentTime-MU.t0)%MU.LEN+MU.LEN)%MU.LEN;MU.src=MU.g=null;
+  const t=ctx.currentTime;try{g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,sec/4);x.stop(t+sec*1.3)}catch(e){try{x.stop()}catch(e2){}}}
+function muStop(sec){MU.my++;MU.pv=0;muEnd(sec||.8)}
+function muDuck(on){MU.duck=on;muGain(on?.8:2.5)}
+function muLabel(){const m=MUS.find(x=>x[0]===muName());$("#musBtn").textContent="Music: "+(m?m[1]:"off")}
+// Hear it for a moment when nothing is being read.
+function muPreview(){if(playing||!muName())return;MU.pv=Date.now()+15000;MU.duck=false;muStart();clearInterval(MU.pt);
+  MU.pt=setInterval(()=>{if(playing){clearInterval(MU.pt);MU.pv=0;return}if(Date.now()>MU.pv||!$("#sheet").classList.contains("show")||!$("#musVol")){clearInterval(MU.pt);muStop(1.5)}},400)}
+function musSheet(){store.set("seenMus",true);$("#musNew").hidden=true;const cur=muName(),v=opt.musv==null?50:+opt.musv;
+  sheet(`<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Background music</h2><button data-close>Close</button></div>
+   <p class="muted" style="margin:6px 0 10px">Soft music under the reading, with any voice. It gets a little quieter while the voice speaks.</p>
+   <div class="muslist" role="radiogroup" aria-label="Background music">${[["","Off","No music"],...MUS].map(([k,n,d])=>`<button role="radio" data-mus="${k}" aria-checked="${k===cur}"><b>${esc(n)}</b><span class="muted">${esc(d)}</span></button>`).join("")}</div>
+   <label style="display:block;margin:14px 0 0">Music volume <input type="range" id="musVol" min="5" max="100" step="5" value="${v}" style="width:100%"></label>
+   <p class="muted" style="font-size:13px">Tap a piece to hear it. Each one is about 1.3 MB, downloaded once and then kept for offline use. All the music was made for WordAbide.</p>`);
+  $("#sheetIn").querySelectorAll("[data-mus]").forEach(b=>b.onclick=()=>{ensureCtx();opt.mus=b.dataset.mus;store.set("opt",opt);muLabel();
+    $("#sheetIn").querySelectorAll("[data-mus]").forEach(x=>x.setAttribute("aria-checked",x===b));if(!opt.mus)muStop(.8);else if(playing)muStart();else muPreview()});
+  $("#musVol").oninput=e=>{opt.musv=+e.target.value;muGain(.2);if(!playing&&MU.pv<Date.now()+3000)muPreview()};$("#musVol").onchange=()=>store.set("opt",opt)}
+$("#musBtn").onclick=musSheet;$("#musOpen").onclick=musSheet;$("#musNew").hidden=store.get("seenMus",false);muLabel();
 async function lockOn(){try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
 function armSleep(){sleepAt=+opt.sleep&&playing?Date.now()+opt.sleep*60000:0}
 function noAudio(){toast("Reading aloud isn't permitted for "+APIV[ver].name+". Switch to the KJV or The Message to listen.")}
@@ -537,11 +575,11 @@ function play(){
   if(opt.eng==="phone"&&AI.have&&!AI.ready&&!AI.loading)try{loadAI()}catch(e){}
   if(audioRule()==="none"){noAudio();return}
   if(!flat.length){toast("Choose some verses first");return}
-  ensureCtx();AI.jobs.forEach(j=>{if(j.pri>2)j.pri=2});if(S)S.cancel();stopBuf();clearTimeout(timer);playing=true;keepStart();armSleep();lockOn();
+  ensureCtx();AI.jobs.forEach(j=>{if(j.pri>2)j.pri=2});if(S)S.cancel();stopBuf();clearTimeout(timer);playing=true;MU.pv=0;keepStart();muStart();armSleep();lockOn();
   setPlayUI(true);$("#stage").classList.add("on");if(aiOn())step();else timer=setTimeout(step,80);
 }
 function stop(){
-  keepStop();if(NATIVE&&playing)try{WordAbideNative.playing(false,NTITLE,"")}catch(e){}playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();nrStop();
+  keepStop();if(NATIVE&&playing)try{WordAbideNative.playing(false,NTITLE,"")}catch(e){}playing=false;token++;clearTimeout(timer);clearTimeout(watch);if(S)S.cancel();stopBuf();nrStop();muStop(MU.out||.8);MU.out=0;
   setPlayUI(false);$("#stage").classList.remove("on");try{wake&&wake.release()}catch(e){}wake=null;showNow();
 }
 function setPlayUI(on){$("#playLbl").textContent=on?"Pause":"Play";$("#playBtn").setAttribute("aria-label",on?"Pause":"Play");$("#playIco").innerHTML=on?'<path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z"/>':'<path d="M7 4.5v15L20 12z"/>'}
@@ -1306,7 +1344,7 @@ $("#selStudy").onclick=()=>{if(ver!=="kjv"){toast("Word study uses the KJV. Swit
 const SYNC_URL="https://wordabide-sync.fobanks.workers.dev";
 const LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const SY={url:(LOCALDEV&&store.get("syUrlTest",""))||SYNC_URL,user:store.get("syUser",""),token:store.get("syToken",""),dek:null,ver:store.get("syVer",0),base:store.get("syBase",null),busy:false,again:false,t:0,last:store.get("syLast",0),err:"",applying:false};
-const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","pst"];
+const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","pst","mus","musv"];
 const SY_KEYS=new Set(["gCap","gCapFrom","gUse","gkey","gsync","plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
 const ENC=new TextEncoder();
 const hexOf=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");

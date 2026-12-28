@@ -2,10 +2,10 @@
 // App files live in a cache named for the version (replaced on each update). Data files (Bible text, topics,
 // Strong's, related verses) live in a separate cache that survives updates; when a data file changes, raise its
 // number in DV so phones fetch the new copy once.
-const C = "wordabide-v52";
+const C = "wordabide-v53";
 const D = "wordabide-data";
 const DV = { kjv: 1, topics: 3, daily: 1, promises: 4, xref: 2, kjvs: 1, strongs: 1, narrator: 26 };
-const CORE = ["./", "index.html", "app.js?v=4.15", "manifest.webmanifest", "icons/icon-192.png", "data/keep.mp3", "manual.html"];
+const CORE = ["./", "index.html", "app.js?v=4.16", "manifest.webmanifest", "icons/icon-192.png", "data/keep.mp3", "manual.html"];
 const PRE = ["kjv", "topics", "daily", "promises"];
 const dname = u => { const m = u.pathname.match(/\/data\/([a-z]+)\.json$/); return m && DV[m[1]] ? m[1] : null; };
 const dkey = (u, n) => u.origin + u.pathname + "?dv=" + DV[n];
@@ -38,7 +38,7 @@ self.addEventListener("fetch", e => {
   const n = dname(u);
   if (n) { e.respondWith(dataGet(u, n).catch(() => caches.match(e.request))); return; }
   // The voice and search models are kept in IndexedDB by the app.
-  if (/model_quantized\.onnx$|\.wasm$|\.onnx$|\.bin$|version\.json$|\.apk$/.test(u.pathname)) return;
+  if (/model_quantized\.onnx$|\.wasm$|\.onnx$|\.bin$|version\.json$|\.apk$|\/data\/music\//.test(u.pathname)) return;
   const isPage = e.request.mode === "navigate" || u.pathname.endsWith("index.html") || u.pathname.endsWith("/app.js");
   e.respondWith(isPage
     ? fetch(e.request).then(r => { caches.open(C).then(c => c.put(e.request, r.clone())); return r; }).catch(() => caches.match(e.request).then(r => r || caches.match("./")))
