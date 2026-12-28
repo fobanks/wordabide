@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.21",APP_DATE="28 Dec 2026";let APPREG=null;
+const APP_VER="4.22",APP_DATE="28 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -190,14 +190,14 @@ function loadVoices(){
   voices=all.filter(v=>opt.langs==="all"||/^en/i.test(v.lang));
   const groups={};voices.forEach(v=>(groups[region(v.lang)]=groups[region(v.lang)]||[]).push(v));
   const order=Object.keys(groups).sort((a,b)=>(b.includes("United Kingdom")-a.includes("United Kingdom"))||(b.includes("Nigeria")-a.includes("Nigeria"))||a.localeCompare(b));
-  if(opt.eng==="ai"){renderAIVoices();return}if(opt.eng==="cloud"){renderCloudVoices();return}
+  if(opt.eng==="ai"){renderAIVoices();return}if(opt.eng==="cloud"){renderCloudVoices();return}if(opt.eng==="ng"){Promise.resolve().then(()=>azVoices());return}
   const nice=v=>v.label?v.label+(v.localService?"":" · online"):v.name.replace(/^(Google|Microsoft|Samsung)\s*/i,"").replace(/\s*\(.*\)$/,"")+(v.localService?"":" · online");
   $("#oVoice").innerHTML="<option value=''>Phone default</option>"+order.map(g=>`<optgroup label="${esc(g)}">${groups[g].map(v=>`<option value="${esc(v.name)}">${esc(nice(v))}</option>`).join("")}</optgroup>`).join("");
   if(opt.voice&&voices.some(v=>v.name===opt.voice))$("#oVoice").value=opt.voice;
   $("#vNote").textContent=(voices.length?`${voices.length} voice${voices.length>1?"s":""} found on this phone. `:"No voices reported yet. ")+"On Samsung phones, set Settings → General management → Text-to-speech → Preferred engine to Google, because Samsung's own voices aren't available to apps like this. Then tap the gear beside it → Install voice data to add accents. Voices marked online need a connection. Android stops phone voices when you leave the app; if natural voices are downloaded, one carries on in the background.";
 }
 if(S){loadVoices();if(!NATIVE)S.onvoiceschanged=loadVoices;let tries=0;const iv=setInterval(()=>{loadVoices();if(++tries>10||voices.length)clearInterval(iv)},500)}
-$("#oVoice").onchange=e=>{if(opt.eng==="ai")opt.aiv=e.target.value;else if(opt.eng==="cloud")opt.gv=e.target.value;else opt.voice=e.target.value;store.set("opt",opt)};
+$("#oVoice").onchange=e=>{if(opt.eng==="ai")opt.aiv=e.target.value;else if(opt.eng==="cloud")opt.gv=e.target.value;else if(opt.eng==="ng")opt.av=e.target.value;else opt.voice=e.target.value;store.set("opt",opt)};
 /* ---------- natural voices (Kokoro, runs on the phone) ---------- */
 opt.eng=opt.eng==="rec"?"cloud":(opt.eng||"phone");opt.by=opt.by||"verse";
 // Prayers and stories play straight through once; everything else follows the Repeat line.
@@ -215,23 +215,50 @@ function renderAIVoices(){
   $("#oVoice").innerHTML=AIV.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join("");$("#oVoice").value=opt.aiv;
   $("#vNote").textContent="Natural voices are generated on your phone, so they work offline once downloaded. Emma and Heart sound the most natural. The first reading of each verse can take a few seconds; repeats play instantly.";
 }
-function engUI(){try{nrNote();const t=$("#eNew");if(t)t.hidden=!!store.get("narrTried",false)}catch(e){}
-  const ai=opt.eng==="ai",cl=opt.eng==="cloud";
-  $("#gBox").style.display=cl?"":"none";$("#aiBox").style.display=ai?"":"none";$("#lblPitch").style.display=ai||cl?"none":"";$("#lblLangs").style.display=ai||cl?"none":"";
+function engUI(){try{nrNote();const t=$("#eNew");if(t)t.hidden=!!store.get("ngTried",false)}catch(e){}
+  const ai=opt.eng==="ai",ng=opt.eng==="ng",cl=opt.eng==="cloud";$("#aBox").style.display=ng?"":"none";
+  $("#gBox").style.display=cl?"":"none";$("#aiBox").style.display=ai?"":"none";$("#lblPitch").style.display=ai||cl||ng?"none":"";$("#lblLangs").style.display=ai||cl||ng?"none":"";
   if(cl){renderCloudVoices();gStatus()}
+  else if(ng){azVoices();azStatus()}
   else if(ai){renderAIVoices();if(AI.ready)aiStatus("Natural voices ready.");else if(!AI.loading)aiStatus(AI.have?"Natural voices are on this phone. Starting…":"Natural voices need a one-time download of about 115 MB. Use Wi-Fi if you can.")}else loadVoices();
   $("#aiGet").style.display=ai&&!AI.ready&&!AI.loading?"":"none";$("#bgBox").style.display=ai&&AI.ready?"":"none";
 }
 function aiStatus(m){$("#aiStat").textContent=m}
-$("#oEng").onchange=async e=>{opt.eng=e.target.value;store.set("opt",opt);stop();engUI();if(opt.eng==="narr"){await nrIndex();store.set("narrTried",true);nrNote()}
-  if((opt.eng==="ai"||opt.eng==="cloud"||opt.eng==="narr")&&!AI.ready&&!AI.loading&&(AI.have||await idbGet("kokoro-q8"))){AI.have=true;loadAI()}};
+$("#oEng").onchange=async e=>{opt.eng=e.target.value;store.set("opt",opt);if(opt.eng==="ng")store.set("ngTried",true);stop();engUI();if(opt.eng==="narr"){await nrIndex();store.set("narrTried",true);nrNote()}
+  if((opt.eng==="ai"||isHD()||opt.eng==="narr")&&!AI.ready&&!AI.loading&&(AI.have||await idbGet("kokoro-q8"))){AI.have=true;loadAI()}};
 function nrNote(){const el=$("#nrNote");if(!el)return;el.style.display=opt.eng==="narr"?"":"none";if(opt.eng!=="narr")return;
   const n=NR.ix?Object.keys(NR.ix.s).length:0;el.innerHTML=`Michael Armenta reads the King James Bible (LibriVox, public domain). It plays online; download books for offline in <a href="#" id="nrOff">Saved › Offline</a>.${n&&n<127?" Some books are still being added.":""} Other translations, Play part and books not yet available use the natural voice if it is on this phone, otherwise the phone voice.`;
   const a=$("#nrOff");if(a)a.onclick=ev=>{ev.preventDefault();savedView="off";store.set("savedView","off");tab("lists");renderLists()}}
 // ---- Google HD voices (Chirp 3 HD). KJV only: each verse is fetched once, then kept on this phone. ----
 const CL={key:store.get("gkey",""),voices:null,jobs:[],active:0,use:store.get("gUse",{m:"",n:0}),warnAt:0};
 opt.gv=opt.gv||"en-GB-Chirp3-HD-Charon";
-const useCloud=()=>opt.eng==="cloud"&&!!CL.key&&ver==="kjv";
+const useG=()=>opt.eng==="cloud"&&!!CL.key&&ver==="kjv";
+// ---- Nigerian English voices (Microsoft Azure Speech), with your own key. KJV only, and each verse is kept on this device, like Google HD. ----
+const isHD=()=>opt.eng==="cloud"||opt.eng==="ng";
+const AZV=[["en-NG-AbeoNeural","Abeo · Nigerian, male"],["en-NG-EzinneNeural","Ezinne · Nigerian, female"]],AZR=["uksouth","westeurope","northeurope","eastus","southafricanorth"],AZCAP=480000;
+const AZ={key:store.get("azKey",""),use:store.get("azUse",{m:"",n:0}),others:store.get("azOthers",{}),sent:[],told:0,wait:null};
+const azReg=()=>{const x=store.get("azReg","uksouth");return AZR.includes(x)?x:"uksouth"};
+const azVoice=()=>AZV.some(v=>v[0]===opt.av)?opt.av:AZV[0][0];
+const useAz=()=>opt.eng==="ng"&&!!AZ.key&&ver==="kjv";
+const useCloud=()=>useG()||useAz();
+const hdName=()=>opt.eng==="ng"?"Nigerian voice":"Google voice";
+const hdKey=t=>opt.eng==="ng"?"m|"+azVoice()+"|"+opt.rate+"|"+t:"g|"+opt.gv+"|"+opt.rate+"|"+t;
+const azCap=()=>{const c=+store.get("azCap",AZCAP);return c>0?c:Infinity};
+const azTotal=()=>{const m=gMonth();let t=AZ.use.m===m?+AZ.use.n||0:0;for(const k in AZ.others){const o=AZ.others[k];if(o&&o.m===m)t+=+o.n||0}return t};
+const azSsml=(text,rate)=>`<prosody rate="${(+rate||1).toFixed(2)}">${esc(text)}</prosody>`; // Microsoft counts this wrapper too
+async function azAsk(key,reg,voice,rate,text){const r=await fetch(`https://${reg}.tts.speech.microsoft.com/cognitiveservices/v1`,{method:"POST",headers:{"Ocp-Apim-Subscription-Key":key,"Content-Type":"application/ssml+xml","X-Microsoft-OutputFormat":"audio-24khz-48kbitrate-mono-mp3"},body:`<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-NG"><voice name="${voice}">${azSsml(text,rate)}</voice></speak>`});
+  if(!r.ok){const e=new Error(r.status===401||r.status===403?"the key wasn't accepted, or the month's free allowance is used up":r.status===429?"too many requests just now":"error "+r.status);e.status=r.status;throw e}
+  const u=new Uint8Array(await r.arrayBuffer());if(!u.length)throw new Error("no sound came back");azCount(azSsml(text,rate).length);return u}
+function azCount(n){const m=gMonth();if(AZ.use.m!==m)AZ.use={m,n:0};AZ.use.n=(+AZ.use.n||0)+n;store.set("azUse",AZ.use);azStatus()}
+async function azFetch(j){if(azTotal()+azSsml(j.text,j.rate).length>azCap()){if(!AZ.told){AZ.told=1;toast(`Nigerian voice paused: this month's limit of ${azCap().toLocaleString("en-GB")} characters is reached. Verses already saved still play; others use another voice until next month.`)}throw new Error("monthly limit reached")}
+  for(let n=0;;n++){try{return await azAsk(AZ.key,azReg(),j.voice,j.rate,j.text)}catch(e){if(e.status!==429||n>=3)throw e;await new Promise(r=>setTimeout(r,4000*(n+1)))}}}
+// The free plan allows 20 requests a minute: returns how long to wait before the next one.
+function azGate(){const t=Date.now();AZ.sent=AZ.sent.filter(x=>t-x<61000);return AZ.sent.length<19?0:61000-(t-AZ.sent[0])}
+function azVoices(){const sel=$("#oVoice");sel.innerHTML=AZV.map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join("");sel.value=azVoice();
+  $("#vNote").textContent="Nigerian English voices from Microsoft. The first time a verse is read it needs the internet; after that it's kept on this phone, so repeats are instant, free and work offline."}
+function azStatus(){const el=$("#aStat");if(!el)return;const syn=store.get("azSync",false),n=azTotal(),cap=azCap();
+  $("#aSync").checked=syn;$("#aSyncRow").style.display=AZ.key||syn?"":"none";$("#aDel").style.display=AZ.key?"":"none";$("#aKey").placeholder=AZ.key?"Key saved (paste a new one to replace it)":"Paste your Microsoft Speech key";$("#aReg").value=azReg();$("#aCap").value=String(store.get("azCap",AZCAP));
+  el.textContent=AZ.key?`Sent to Microsoft this month${syOn()?" from all your signed-in devices":" from this device"}: ${n.toLocaleString("en-GB")} characters${cap<Infinity?` of your ${cap.toLocaleString("en-GB")} limit`:""} (the free plan gives 500,000 a month).${cap<Infinity&&n>=cap?" Limit reached: the Nigerian voices are paused until next month.":""}`+(ver!=="kjv"?` You're reading the ${ver.toUpperCase()}, which can't be sent to Microsoft, so the ${AI.ready?"natural":"phone"} voice reads it instead.`:""):"Add your Microsoft Speech key to use these voices."}
 const gMonth=()=>new Date().toISOString().slice(0,7);
 function gCount(n){const m=gMonth();if(CL.use.m!==m)CL.use={m,n:0};CL.use.n+=n;store.set("gUse",CL.use);gStatus()}
 // Monthly limit on Google characters, counted across all your signed-in devices (each device's count syncs).
@@ -261,12 +288,12 @@ async function gFetch(j){
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error&&d.error.message||("error "+r.status));
   gCount(j.text.length);const s=atob(d.audioContent||"");const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
 async function decodeMp3(u){ensureCtx();return await ctx.decodeAudioData(u.slice().buffer)}
-function gPump(){while(CL.active<3&&CL.jobs.length){CL.jobs.sort((a,b)=>b.pri-a.pri);const j=CL.jobs.shift();CL.active++;
-  gFetch(j).then(async mp3=>{idbPut(j.key,{mp3},"a");j.res(await decodeMp3(mp3))}).catch(e=>j.rej(e)).finally(()=>{CL.active--;gPump()})}}
+function gPump(){while(CL.active<3&&CL.jobs.length){CL.jobs.sort((a,b)=>b.pri-a.pri);if(CL.jobs[0].az){const w=azGate();if(w>0){if(!AZ.wait)AZ.wait=setTimeout(()=>{AZ.wait=null;gPump()},w+50);const g=CL.jobs.findIndex(x=>!x.az);if(g<0)return;CL.jobs.unshift(CL.jobs.splice(g,1)[0])}else AZ.sent.push(Date.now())}const j=CL.jobs.shift();CL.active++;
+  (j.az?azFetch(j):gFetch(j)).then(async mp3=>{idbPut(j.key,{mp3},"a");j.res(await decodeMp3(mp3))}).catch(e=>j.rej(e)).finally(()=>{CL.active--;gPump()})}}
 function cloudGen(text,pri=1){
-  const key="g|"+opt.gv+"|"+opt.rate+"|"+text;let p=AI.cache.get(key);
+  const key=hdKey(text),az=opt.eng==="ng";let p=AI.cache.get(key);
   if(p){if(p.job&&p.job.pri<pri)p.job.pri=pri;return p}
-  const job={text,key,pri,voice:opt.gv,rate:+opt.rate};p=new Promise((res,rej)=>{job.res=res;job.rej=rej});p.job=job;
+  const job={text,key,pri,az,voice:az?azVoice():opt.gv,rate:+opt.rate};p=new Promise((res,rej)=>{job.res=res;job.rej=rej});p.job=job;
   p.then(()=>{p.done=true;p.job=null},()=>{AI.cache.delete(key)});AI.cache.set(key,p);
   if(AI.cache.size>300)for(const[k,v]of AI.cache){if(v.done){AI.cache.delete(k);if(AI.cache.size<=250)break}}
   idbGet(key,"a").then(async a=>{if(a&&a.mp3){try{job.res(await decodeMp3(a.mp3));return}catch(e){}}CL.jobs.push(job);gPump()});
@@ -275,6 +302,15 @@ $("#gSave").onclick=async()=>{const v=$("#gKey").value.trim();if(!v){toast("Past
   $("#gStat").textContent="Checking the key with Google…";
   try{const vs=await gVoices(v);if(!vs.length)throw new Error("no Chirp 3 HD voices were offered for this key");CL.key=v;CL.voices=vs;store.set("gkey",v);$("#gKey").value="";renderCloudVoices();gStatus();toast("Google key saved")}
   catch(e){$("#gStat").textContent="That key didn't work. Google said: "+e.message}};
+$("#aSave").onclick=async()=>{const v=$("#aKey").value.trim(),reg=$("#aReg").value;if(!v){toast("Paste your key first");return}if(!/^[\w-]{20,200}$/.test(v)){$("#aStat").textContent="That doesn't look like a Microsoft Speech key. Copy KEY 1 from your Speech resource.";return}
+  $("#aStat").textContent="Checking the key with Microsoft…";
+  try{await azAsk(v,reg,azVoice(),1,"Amen.");AZ.key=v;AZ.told=0;store.set("azKey",v);store.set("azReg",reg);$("#aKey").value="";azStatus();toast("Microsoft key saved");syLater(500)}
+  catch(e){$("#aStat").textContent="That key didn't work: "+(e.status?e.message+(e.status===401||e.status===403?". Check that the region matches your Speech resource.":""):navigator.onLine?"Microsoft couldn't be reached":"no internet")}};
+$("#aReg").onchange=e=>{if(AZ.key&&!$("#aKey").value.trim()){store.set("azReg",e.target.value);azStatus();syLater(500)}};
+$("#aDel").onclick=()=>{if(!confirm(store.get("azSync",false)?"Remove your Microsoft key from this device and your other synced devices? Verses already read stay saved.":"Remove your Microsoft key from this device? Verses already read stay saved."))return;AZ.key="";store.set("azKey","");azStatus()};
+$("#aCap").onchange=e=>{store.set("azCap",+e.target.value);AZ.told=0;azStatus()};
+$("#aSync").onchange=e=>{if(e.target.checked&&!SY.token){e.target.checked=false;toast("Sign in to your WordAbide account first (Settings › Account)");return}
+  store.set("azSync",e.target.checked);toast(e.target.checked?"Your Microsoft key will sync to your other devices":"Stopped syncing the Microsoft key. Each device keeps the key it has.");azStatus();syLater(500)};
 $("#gDel").onclick=()=>{if(!confirm(store.get("gsync",false)?"Remove your Google key from this device and your other synced devices? Verses already read stay saved.":"Remove your Google key from this device? Verses already read stay saved."))return;CL.key="";CL.voices=null;store.set("gkey","");gStatus();renderCloudVoices()};
 // Optional: share the key with your other devices through your account (end-to-end encrypted).
 $("#gCapFrom").onchange=e=>{const v=e.target.value;store.set("gCapFrom",/^\d{4}-\d{2}-\d{2}$/.test(v)?v:"");CL.capTold=0;gStatus();toast(gCapFrom()?"The limit starts on "+new Date(gCapFrom()+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}):"The limit applies from now")};
@@ -374,7 +410,7 @@ function playBuf(buf,my){return new Promise(res=>{if(my!==token||!ctx)return res
 function stopBuf(){if(src){try{src.onended=null;src.stop()}catch(e){}src=null}}
 // Android stops phone voices when you leave the app, so a natural voice takes over in the background (BGV).
 const BGV={on:false,missed:false,told:store.get("bgvTold",false)};
-const aiOn=()=>((opt.eng==="ai"||opt.eng==="cloud"||opt.eng==="narr"||BGV.on)&&(AI.ready||AI.have)||useCloud())&&ctx;
+const aiOn=()=>((opt.eng==="ai"||isHD()||opt.eng==="narr"||BGV.on)&&(AI.ready||AI.have)||useCloud())&&ctx;
 async function aiSpeak(text,done){
   const my=++token;const list=aiChunks(text);
   try{
@@ -386,7 +422,7 @@ async function aiSpeak(text,done){
       await playBuf(buf,my);
     }
     if(my===token)done();
-  }catch(e){if(my!==token)return;console.warn(e);if(useCloud()){if(Date.now()-CL.warnAt>60000){CL.warnAt=Date.now();toast("Google voice unavailable ("+(navigator.onLine?e.message:"no internet")+"), so the phone voice is reading")}}else toast("Natural voice had a problem, so the phone voice is reading");phoneSpeak(text,done)}
+  }catch(e){if(my!==token)return;console.warn(e);if(useCloud()){if(Date.now()-CL.warnAt>60000){CL.warnAt=Date.now();toast(hdName()+" unavailable ("+(navigator.onLine?e.message:"no internet")+"), so the phone voice is reading")}}else toast("Natural voice had a problem, so the phone voice is reading");phoneSpeak(text,done)}
 }
 function pauseFor(sec,cb){
   const my=token;
@@ -403,7 +439,7 @@ function spokenRef(ref){const ps=expand(ref);if(!ps.length)return "";const a=ps[
   return `${bk} ${a[1]}, verses ${a[2]} to ${z[2]}.`}
 function verseSpeech(f,withRef,byP){let t=f.part?partText(B[f.b][f.c-1][f.v-1],f.part):noTitle(f.b,f.c,f.v,B[f.b][f.c-1][f.v-1]);if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
 function textAt(i,r){const f=flat[i];if(!f)return "";const byP=eff("by")==="passage";return sayable(verseSpeech(f,byP?r===0&&f.first:r===0,byP))}
-const aiWarm=()=>(opt.eng==="ai"||opt.eng==="cloud"||BGV.on)&&(AI.ready||AI.have)||useCloud();
+const aiWarm=()=>(opt.eng==="ai"||isHD()||BGV.on)&&(AI.ready||AI.have)||useCloud();
 function prefetchNext(){if(!aiWarm())return;const byP=eff("by")==="passage";if(!byP&&eff("rep")!=="1"&&flat[pos])aiChunks(textAt(pos,1)).forEach(c=>aiGen(c,2));for(let k=1;k<=Math.min(4,flat.length-1);k++){const i=(pos+k)%flat.length;if(flat[i])aiChunks(textAt(i,byP?rep:0)).forEach(c=>aiGen(c,2))}}
 // Prepare the opening words of a passage before Play is pressed.
 function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;const ps=expand(ref);if(!ps.length)return;const[b,c,v]=ps[0];const pt0=partOf(ref);let t=pt0?partText(B[b][c-1][v-1],pt0):noTitle(b,c,v,B[b][c-1][v-1]);
@@ -418,7 +454,7 @@ $("#oLangs").value=opt.langs||"en";$("#oLangs").onchange=e=>{opt.langs=e.target.
 $("#vPrev").onclick=()=>{
   if(!S){toast("This browser can't read aloud");return}
   if(playing)stop();if(S)S.cancel();
-  if(opt.eng==="cloud"){ensureCtx();if(!CL.key){toast("Save your Google key first");return}const my=++token;$("#vPrev").textContent="Preparing…";
+  if(isHD()){ensureCtx();if(!(opt.eng==="ng"?AZ.key:CL.key)){toast(`Save your ${opt.eng==="ng"?"Microsoft":"Google"} key first`);return}const my=++token;$("#vPrev").textContent="Preparing…";
     cloudGen("The Lord is my shepherd; I shall not want.",3).then(async b=>{$("#vPrev").textContent="Preview";await playBuf(b,my)}).catch(e=>{$("#vPrev").textContent="Preview";toast("Couldn't preview: "+e.message)});return}
   if(opt.eng==="ai"){ensureCtx();if(!AI.ready){toast(AI.loading?"Natural voices are still loading":"Download the natural voices first");return}
     const my=++token;const t=sayable(B&&B[18]&&B[18][22]?B[18][22][0]:"The Lord is my shepherd; I shall not want.");
@@ -443,7 +479,7 @@ function srcOfEl(b){if(b.closest(".promday"))return "Promise for today";const su
   if(b.closest("#topBody"))return ctxTop;if(b.closest("#sBody"))return "Search";if(b.closest("#lBody"))return $("#lBody h2")?srcPath("Playlist",$("#lBody h2").textContent):"Saved";return ""}
 async function setQueue(refs,start=true,mode=null,src=""){qSrc=src||"";store.set("qsrc",qSrc);if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:mode&&typeof mode==="object"?mode:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
 function voiceOf(f){if(mvFor(f))return "My voice";if(nrOn()&&nrFor(f))return "Human narrator";
-  return aiOn()?(useCloud()?"Google HD voice":"Natural voice"):"Phone voice"}
+  return aiOn()?(useAz()?"Nigerian voice ("+(azVoice().includes("Abeo")?"Abeo":"Ezinne")+")":useG()?"Google HD voice":"Natural voice"):"Phone voice"}
 function showNow(){
   const f=flat[pos];
   if(!f){if($("#nowSrc"))$("#nowSrc").innerHTML="";$("#nowRefT").textContent="Nothing playing yet";$("#nowText").textContent="Choose a passage, promise or topic, then press Play.";$("#nowMeta").textContent="";return}
@@ -494,7 +530,7 @@ const sayable=t=>t.replace(/\b([A-Z])([A-Z]+)\b/g,(m,a,b)=>a+b.toLowerCase());
 function speak(text,done){
   text=sayable(text);
   if(opt.eng==="narr"&&aiOn()){aiSpeak(text,done);return}
-  if(opt.eng==="ai"||opt.eng==="cloud"||BGV.on){if(aiOn()){aiSpeak(text,done);prefetchNext();return}if(!speak.warned){speak.warned=1;toast(opt.eng==="cloud"&&!CL.key?"Add your Google key in Playback settings, using the phone voice for now":AI.loading?"Natural voices still loading, using the phone voice for now":opt.eng==="cloud"?"Using the phone voice for this translation":"Download the natural voices in Playback settings first")}}
+  if(opt.eng==="ai"||isHD()||BGV.on){if(aiOn()){aiSpeak(text,done);prefetchNext();return}if(!speak.warned){speak.warned=1;toast(opt.eng==="ng"&&!AZ.key?"Add your Microsoft key in Playback settings, using the phone voice for now":opt.eng==="cloud"&&!CL.key?"Add your Google key in Playback settings, using the phone voice for now":AI.loading?"Natural voices still loading, using the phone voice for now":isHD()?"Using the phone voice for this translation":"Download the natural voices in Playback settings first")}}
   phoneSpeak(text,done);
 }
 function step(){
@@ -1201,7 +1237,7 @@ function renderLists(){
   if(savedView==="off")return offRender(el);
   if(savedView==="backup"){
     const n=`${lists.length} playlist${lists.length===1?"":"s"}, ${Object.keys(marks.bm).length} bookmark${Object.keys(marks.bm).length===1?"":"s"}, ${hlGroups().length} highlight${hlGroups().length===1?"":"s"}, ${Object.keys(marks.nt).length} note${Object.keys(marks.nt).length===1?"":"s"}, your history and ${journal.length} journal entr${journal.length===1?"y":"ies"}`;
-    el.innerHTML=`<h2>Backup and restore</h2><p>Save a backup file of your ${n}, plus your settings. Keep it somewhere safe, such as Google Drive or email it to yourself. You can restore it on a new phone, or if this one's storage is cleared.</p><p class="muted" style="font-size:14px">Your API.Bible and Google keys are not included, for safety. Your own recordings (My voice) are included. Computer voice readings aren't; they're made again as you listen.</p><div class="row"><button class="pri" id="bkSave">Save a backup</button><button id="bkLoad">Restore from a backup</button></div><input type="file" id="bkIn" accept=".json,application/json" hidden><p class="muted" style="font-size:14px">${store.get("lastBackup",0)?"Last backup: "+fmtDate(store.get("lastBackup",0)):"No backup saved on this phone yet."}</p>`;
+    el.innerHTML=`<h2>Backup and restore</h2><p>Save a backup file of your ${n}, plus your settings. Keep it somewhere safe, such as Google Drive or email it to yourself. You can restore it on a new phone, or if this one's storage is cleared.</p><p class="muted" style="font-size:14px">Your API.Bible, Google and Microsoft keys are not included, for safety. Your own recordings (My voice) are included. Computer voice readings aren't; they're made again as you listen.</p><div class="row"><button class="pri" id="bkSave">Save a backup</button><button id="bkLoad">Restore from a backup</button></div><input type="file" id="bkIn" accept=".json,application/json" hidden><p class="muted" style="font-size:14px">${store.get("lastBackup",0)?"Last backup: "+fmtDate(store.get("lastBackup",0)):"No backup saved on this phone yet."}</p>`;
     $("#bkSave").onclick=backupSave;$("#bkLoad").onclick=()=>$("#bkIn").click();$("#bkIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)backupLoad(f)};return}
   if(savedView==="journal"){
     el.innerHTML=`<h2>Journal</h2><div class="row"><button class="pri" id="jNew">Write a reflection</button></div>`+(journal.length?`<ul class="res">${journal.map(j=>`<li><div class="r">${esc(fmtDate(j.t))}${j.about?" · "+esc(j.about):""}</div><div style="white-space:pre-wrap;margin:4px 0 6px">${esc(j.x)}</div><div class="acts"><button data-je="${j.id}">Edit</button></div></li>`).join("")}</ul>`:`<div class="empty muted">Your reflections will appear here. After you meditate on a passage, write what stood out to you.</div>`);
@@ -1290,6 +1326,7 @@ function privacy(){sheet(`<h2>Your privacy</h2>
   <li><b>Natural voices and meaning search</b> are downloaded once, then run entirely on your phone. What you search for or listen to isn't sent anywhere.</li>
   <li><b>Phone voices</b> are made by your phone. Some phone voices marked “online” use Google's or Samsung's servers.</li>
   <li><b>Google HD voices</b> (only if you add your own Google key) send the KJV verses being read to Google.</li>
+  <li><b>Nigerian English voices</b> (only if you add your own Microsoft key) send the KJV verses being read to Microsoft.</li>
   <li><b>The human narrator</b> plays recordings from the Internet Archive (archive.org), which hosts LibriVox. Like any website, it sees your connection when it sends them; nothing about you is sent with them. Downloaded books play from your phone.</li></ul>
   <p class="muted" style="font-size:14px">Questions? Ask whoever shared WordAbide with you.</p><div class="row"><button class="pri" data-close>Close</button></div>`);if($("#useOn"))$("#useOn").onchange=e=>{const b=$("#useBar");if(b)b.remove();useSet(e.target.checked)}}
 
@@ -1394,8 +1431,8 @@ $("#selStudy").onclick=()=>{if(ver!=="kjv"){toast("Word study uses the KJV. Swit
 const SYNC_URL="https://wordabide-sync.fobanks.workers.dev";
 const LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const SY={url:(LOCALDEV&&store.get("syUrlTest",""))||SYNC_URL,user:store.get("syUser",""),token:store.get("syToken",""),dek:null,ver:store.get("syVer",0),base:store.get("syBase",null),busy:false,again:false,t:0,last:store.get("syLast",0),err:"",applying:false};
-const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","pst","mus","musv"];
-const SY_KEYS=new Set(["gCap","gCapFrom","gUse","gkey","gsync","plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
+const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","av","pst","mus","musv"];
+const SY_KEYS=new Set(["azKey","azReg","azCap","azUse","azSync","gCap","gCapFrom","gUse","gkey","gsync","plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
 const ENC=new TextEncoder();
 const hexOf=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");
 function b64(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
@@ -1426,6 +1463,14 @@ function gkApply(v){
     if(g.k&&g.e&&opt.eng!=="cloud"&&opt.eng!=="narr"){opt.eng="cloud";$("#oEng").value="cloud";store.set("opt",opt);try{engUI()}catch(e){}}
     if(g.k)toast("Your Google key arrived from your other device");try{renderCloudVoices()}catch(e){}}
   gStatus()}
+function akApply(v){
+  if(v===undefined){if(store.get("azSync",false)){store.set("azSync",false);azStatus()}return}
+  let g;try{g=JSON.parse(v)}catch(e){return}if(!g||typeof g.k!=="string"||g.k.length>200||/[^\w\-]/.test(g.k))return;
+  store.set("azSync",true);if(AZR.includes(g.r))store.set("azReg",g.r);
+  if(g.k!==AZ.key){AZ.key=g.k;AZ.told=0;store.set("azKey",g.k);
+    if(g.k&&g.e&&!isHD()&&opt.eng!=="narr"){opt.eng="ng";$("#oEng").value="ng";store.set("opt",opt);try{engUI()}catch(e){}}
+    if(g.k)toast("Your Microsoft key arrived from your other device")}
+  azStatus()}
 function syFlat(){const m={};
   lists.forEach(l=>{m["l:"+l.name]=JSON.stringify(l.refs)});m.lo=JSON.stringify(lists.map(l=>l.name));
   for(const k in marks.hl)m["hl:"+k]=marks.hl[k];for(const k in marks.bm)m["bm:"+k]=JSON.stringify(marks.bm[k]);for(const k in marks.nt)m["nt:"+k]=JSON.stringify(marks.nt[k]);
@@ -1436,6 +1481,8 @@ function syFlat(){const m={};
   if(CL.use.n>0)m["gu:"+CL.dev]=JSON.stringify(CL.use);
   m.gcap=JSON.stringify({c:+store.get("gCap",950000),f:gCapFrom()});
   if(store.get("gsync",false))m.gk=JSON.stringify({k:CL.key,e:opt.eng==="cloud"});
+  if(AZ.use.n>0)m["au:"+CL.dev]=JSON.stringify(AZ.use);if(store.get("azCap",null)!=null)m.acap=JSON.stringify(+store.get("azCap",AZCAP));
+  if(store.get("azSync",false))m.ak=JSON.stringify({k:AZ.key,r:azReg(),e:opt.eng==="ng"});
   if(queue.length)m.pos=JSON.stringify({q:queue,p:pos});return m}
 // Combines this device's changes and the account's, using the last synced copy to tell additions from deletions.
 function syMerge(base,loc,rem){const first=!Object.keys(base).length,out={};for(const k of new Set([...Object.keys(base),...Object.keys(loc),...Object.keys(rem)])){const b=base[k],l=loc[k],r=rem[k];
@@ -1453,6 +1500,8 @@ function syApply(m){SY.applying=true;try{
   if(m.stRecent)ST.recent=JSON.parse(m.stRecent);
   cleanData();
   try{gkApply(m.gk)}catch(e){}
+  try{akApply(m.ak);if(m.acap&&[0,250000,480000].includes(+JSON.parse(m.acap)))store.set("azCap",+JSON.parse(m.acap));
+    const o={};for(const k in m)if(k.startsWith("au:")&&k.slice(3)!==CL.dev){const v=JSON.parse(m[k]);if(v&&typeof v.m==="string"&&Number.isFinite(+v.n))o[k.slice(3)]={m:v.m.slice(0,7),n:Math.max(0,+v.n)}}AZ.others=o;store.set("azOthers",o);azStatus()}catch(e){}
   try{if(m.gcap){const g=JSON.parse(m.gcap);if([0,250000,500000,950000,1000000].includes(+g.c))store.set("gCap",+g.c);store.set("gCapFrom",/^\d{4}-\d{2}-\d{2}$/.test(g.f||"")?g.f:"")}}catch(e){}
   try{const o={};for(const k in m)if(k.startsWith("gu:")&&k.slice(3)!==CL.dev){const v=JSON.parse(m[k]);if(v&&typeof v.m==="string"&&Number.isFinite(+v.n))o[k.slice(3)]={m:v.m.slice(0,7),n:Math.max(0,+v.n)}}CL.others=o;store.set("gOthers",o);gStatus()}catch(e){}
   store.set("lists",lists);store.set("marks",marks);store.set("journal",journal);store.set("hist",hist);store.set("opt",opt);store.set("stRecent",ST.recent);store.set("plans",PL.st);store.set("mem",MEM.st);try{carPush()}catch(e){}
@@ -1852,12 +1901,12 @@ async function offRender(el){
   ${x.left?`<div class="row"><button class="pri" id="offGo"${OFF.busy?" disabled":""}>Download everything (about ${mb(x.left)})</button></div>${cell?'<p class="muted" style="font-size:14px">You seem to be on mobile data. Wi-Fi is best for a download this size.</p>':'<p class="muted" style="font-size:14px">Best on Wi-Fi. Keep WordAbide open until it finishes; anything already downloaded is kept if it stops.</p>'}`:`<p><b>Everything is downloaded. WordAbide is ready to use offline. ✓</b></p>`}
   <progress id="offBar" max="100" value="0" style="width:100%;display:${OFF.busy?"block":"none"}"></progress><p id="offStat" class="muted" style="min-height:1.2em"></p>
   <h3>Prepare voices in advance (optional)</h3>
-  <p class="muted" style="font-size:14px">${useCloud()?"You're using a Google HD voice. Every verse it has read is already saved on this device and plays offline. Preparing fetches these from Google now, so they're ready offline too. It uses your free monthly allowance; WordAbide tells you how much before it starts.":"The natural voice can read any verse offline, but the first time takes a few seconds. Preparing makes these play instantly. It works on the phone itself and uses battery, so it's best while charging. It uses your current voice and speed."}</p>
+  <p class="muted" style="font-size:14px">${useCloud()?"You're using "+(opt.eng==="ng"?"a Nigerian English voice":"a Google HD voice")+". Every verse it has read is already saved on this device and plays offline. Preparing fetches these "+(opt.eng==="ng"?"from Microsoft now (about 20 verses a minute on the free plan)":"from Google now")+", so they're ready offline too. It uses your free monthly allowance; WordAbide tells you how much before it starts.":"The natural voice can read any verse offline, but the first time takes a few seconds. Preparing makes these play instantly. It works on the phone itself and uses battery, so it's best while charging. It uses your current voice and speed."}</p>
   <div class="row" style="gap:14px;flex-wrap:wrap"><label><input type="checkbox" id="opP" checked> Promises</label><label><input type="checkbox" id="opC" checked> Explore collections</label><label><input type="checkbox" id="opL"> My playlists</label></div>
   <div class="row"><button id="offPrep"${x.ai||useCloud()?"":" disabled"}>Prepare voices</button></div><p id="offPrepStat" class="muted">${x.ai||useCloud()?"":"Download the natural voice first."}</p>
   ${nrHTML()}
   <p class="muted" style="font-size:14px">${est}</p>
-  <p class="muted" style="font-size:14px">Still need the internet: The Message, Amplified and NKJV (their licences don't allow keeping copies), Google HD voices, and account sync, which catches up when you're back online.</p>`;
+  <p class="muted" style="font-size:14px">Still need the internet: The Message, Amplified and NKJV (their licences don't allow keeping copies), new verses in Google HD and Nigerian voices, and account sync, which catches up when you're back online.</p>`;
   const g=$("#offGo");if(g)g.onclick=offDownload;
   $("#offPrep").onclick=offPrepare;nrBind(el);
 }
@@ -1876,7 +1925,7 @@ async function offDownload(){if(OFF.busy)return;OFF.busy=true;
       await fn(pct=>{const all=Math.min(99,Math.round((done+size*pct/100)/total*100));if(bar())bar().value=all;stat(`Downloading ${name}… ${all}% of ${mb(total)}`)});
       done+=size}
     if(bar())bar().value=100;stat("Done. WordAbide is ready to use offline.");toast("WordAbide is ready to use offline");
-    AI.have=true;if((opt.eng==="ai"||opt.eng==="cloud")&&!AI.ready&&!AI.loading)loadAI()}
+    AI.have=true;if((opt.eng==="ai"||isHD())&&!AI.ready&&!AI.loading)loadAI()}
   catch(e){stat(`Stopped: ${navigator.onLine?"the download failed":"you're offline"}. Tap Download again to carry on; what's done is kept.`)}
   finally{OFF.busy=false;try{OFF.lock&&OFF.lock.release()}catch(e){}OFF.lock=null;if(savedView==="off"&&!$("#p-lists").hidden){const keep=$("#offStat")?$("#offStat").textContent:"";await offRender($("#lBody"));const el=$("#offStat");if(el)el.textContent=keep}}}
 // Data files go through the service worker, which keeps them in its long-lived data cache.
@@ -1892,11 +1941,11 @@ async function offPrepare(){
   if(useCloud()){
     // Google HD: say how much of the free allowance this uses before sending anything
     const texts=[...new Set([...new Set(refs)].flatMap(r=>refTexts(r,false)).flatMap(t=>aiChunks(t)))];
-    const have=new Set(await idbKeys("a").catch(()=>[])),todo=texts.filter(t=>!have.has("g|"+opt.gv+"|"+opt.rate+"|"+t));
-    const ch=todo.reduce((a,t)=>a+t.length,0),used=CL.use.m===gMonth()?CL.use.n:0;
+    const have=new Set(await idbKeys("a").catch(()=>[])),todo=texts.filter(t=>!have.has(hdKey(t)));
     if(!todo.length){st.textContent="All of these are already saved for this voice. They play offline.";return}
-    if(gTotal()+ch>gCap()){alert(`That's about ${ch.toLocaleString("en-GB")} characters, which would go past your monthly limit (${gTotal().toLocaleString("en-GB")} of ${gCap().toLocaleString("en-GB")} used). Untick some items, or prepare again next month.`);return}
-    if(!confirm(`This sends about ${ch.toLocaleString("en-GB")} characters to Google (${todo.length} pieces not yet saved). You've used ${used.toLocaleString("en-GB")} of the free 1,000,000 this month on this device${used+ch>1e6?"; this would go over it, and Google would charge for the rest":""}. Continue?`))return;
+    const ng=opt.eng==="ng",ch=todo.reduce((a,t)=>a+(ng?azSsml(t,opt.rate).length:t.length),0),tot=ng?azTotal():gTotal(),cap=ng?azCap():gCap(),free=ng?5e5:1e6,n=x=>x.toLocaleString("en-GB");
+    if(tot+ch>cap){alert(`That's about ${n(ch)} characters, which would go past your monthly limit (${n(tot)} of ${n(cap)} used). Untick some items, or prepare again next month.`);return}
+    if(!confirm(`This sends about ${n(ch)} characters to ${ng?"Microsoft":"Google"} (${n(todo.length)} pieces not yet saved). You've used ${n(tot)} of the free ${n(free)} this month${tot+ch>free?"; this would go over it"+(ng?"":", and Google would charge for the rest"):""}.${ng?` It takes ${todo.length<=19?"under a minute":"about "+Math.ceil(todo.length/19)+" minutes"}, because Microsoft's free plan allows 20 a minute.`:""} Continue?`))return;
   }else{
   st.textContent="Starting the natural voice…";$("#offPrep").disabled=true;
   try{await loadAI()}catch(e){}
@@ -1974,7 +2023,7 @@ $("#shareBtn").onclick=async()=>{const url="https://fobanks.github.io/wordabide/
   try{if(navigator.share){await navigator.share({title:"WordAbide",text,url});return}}catch(e){if(e&&e.name==="AbortError")return}
   try{await navigator.clipboard.writeText(text+" "+url);toast("Link copied. Paste it into a message to share.")}catch(e){prompt("Copy this link to share WordAbide:",url)}};
 $("#verNote").textContent=`WordAbide version ${APP_VER} · ${APP_DATE}`;$("#verBtn").textContent=`Version ${APP_VER}`+(NATIVE?" · Android app":"");$("#verBtn").onclick=()=>{toast("Checking for updates…");checkUpdate(true)};
-renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||opt.eng==="cloud")loadAI()}});
+renderCopyright();apiStatus();engUI();idbGet("kokoro-q8").then(m=>{if(m){AI.have=true;if(opt.eng==="ai"||isHD())loadAI()}});
 $("#helpBtn").onclick=welcome;$("#privLink").onclick=e=>{e.preventDefault();privacy()};
 mvLoad().then(()=>{if(MV.keys.size&&B){showChapter(cur[0],cur[1]);showNow()}});
 if(USE_LIVE)setTimeout(()=>{if(!useOn()&&store.get("useId",""))useSet(false);else{useNote();usePing()}},4000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")usePing()});

@@ -34,7 +34,7 @@ ol li,ul li{margin:4px 0}
 <div class="wrap">
 <a class="back" href="./">‹ Back to WordAbide</a>
 <h1>WordAbide user manual</h1>
-<p class="muted">For WordAbide version 4.21 and later · December 2026</p>
+<p class="muted">For WordAbide version 4.22 and later · December 2026</p>
 <p>WordAbide is a place to read and listen to Scripture slowly: one verse or passage at a time, repeated as often as you like, so the words can sink in. This manual explains everything it can do.</p>
 
 <nav class="toc" aria-label="Contents"><ol>
@@ -91,7 +91,7 @@ ol li,ul li{margin:4px 0}
 <li><b>Repeat:</b> under the buttons, choose <b>each verse</b> (every verse is repeated before moving on) or <b>the whole passage</b> (the passage is read through, then repeated), and how many times: once up to 10 times, or <b>Until I move on</b>.</li>
 <li><b>Stories, prayers, topics, search results and playlists</b> are read straight through like a story, without repeating each verse.</li>
 <li><b>The reference is read out first</b>, for example “Luke 16, verses 8 to 10”. You can turn this off in Playback settings.</li>
-<li><b>From</b> and <b>Voice</b> under the verse show where the passage came from (for example <i>Teachings of Jesus › Parables of Jesus</i>, <i>Promises › Peace</i>, a playlist or a search) and which voice is reading it right now (Human narrator, Natural voice, Google HD voice, Phone voice or My voice).</li>
+<li><b>From</b> and <b>Voice</b> under the verse show where the passage came from (for example <i>Teachings of Jesus › Parables of Jesus</i>, <i>Promises › Peace</i>, a playlist or a search) and which voice is reading it right now (Human narrator, Natural voice, Google HD voice, Nigerian voice, Phone voice or My voice).</li>
 <li><b>Now playing list</b> shows everything in the current list; <b class="ui">Save as playlist</b> keeps it.</li>
 <li><b>With the screen off:</b> WordAbide keeps reading, and you can pause or skip from the lock screen and notification.</li>
 <li><b>Phone calls and other sounds:</b> if a call comes in or another app starts playing, WordAbide pauses and keeps your place. Tap Play to carry on. Change this under <b>When a call or other sound starts</b>.</li>
@@ -138,6 +138,15 @@ ol li,ul li{margin:4px 0}
 <p><b>Monthly limit:</b> under the key box, <b>Monthly limit</b> stops WordAbide sending anything more to Google once the month's total reaches it: 950,000 characters by default, just under Google's free 1,000,000. When you're signed in, the total counts all your devices. Once it's reached, verses already saved still play in the Google voice and new ones use another voice until the next month (Google counts by calendar month, in Pacific time, so the new month can start a few hours after midnight here).</p>
 <p><b>On Google's free trial?</b> Set <b>Start the limit on</b> to the day your trial ends. Until then the limit is off, since usage comes out of your trial credit and Google doesn't charge your card; from that day the monthly limit applies. The limit and its start date sync to your other devices when you're signed in.</p>
 <p><b>Use the key on all your devices:</b> if you have a WordAbide account, tick <b>Sync this key to my other devices</b> under the key box. Every device signed in to <i>your</i> account then gets the key (and switches to Google HD voices) the next time it syncs. It travels end-to-end encrypted, so only your devices can read it. Removing the key with this on removes it everywhere; unticking it stops syncing and each device keeps the key it has. People you share WordAbide with never get it: they use their own accounts and their own keys.</p>
+<h3>Nigerian English voices</h3>
+<p><b>Abeo</b> (male) and <b>Ezinne</b> (female), from Microsoft, for the KJV only. They need your own Microsoft Azure Speech key, which is free for up to 500,000 characters a month. Each verse is saved after its first reading, so repeats cost nothing and work offline.</p>
+<ol>
+<li>Sign in or create an account at <a href="https://portal.azure.com" rel="noopener">portal.azure.com</a>, and search for <b>Speech</b>.</li>
+<li>Create a Speech resource with the <b>Free F0</b> pricing tier, in <b>UK South</b> or another region WordAbide lists.</li>
+<li>Open the resource, go to <b>Keys and Endpoint</b> and copy <b>KEY 1</b>.</li>
+<li>In WordAbide's Playback settings, set <b>Voice type</b> to <b>Nigerian English voices</b>, paste the key, check the region and tap <b class="ui">Save key</b>.</li>
+</ol>
+<p>The monthly limit and key sync work as they do for Google HD. The free plan allows 20 requests a minute, so preparing a long list for offline use takes a while.</p>
 <div class="tip">Changing the voice or the reading speed makes fresh readings the first time, because each voice and speed is saved separately.</div>
 
 <h2 id="settings">5. Playback settings</h2>
@@ -234,7 +243,7 @@ ol li,ul li{margin:4px 0}
 <li><b class="ui">Forgot password:</b> enter your username, your recovery code and a new password.</li>
 <li><b class="ui">Change password</b>, <b class="ui">New recovery code</b>, <b class="ui">Sign out</b> (choose whether to keep your things on this phone) and <b class="ui">Delete account</b> (removes your account and its online copy permanently) are on the same screen.</li>
 </ul>
-<p>Everything is encrypted on your phone before it's uploaded, so no one else can read it. Keys you've added (API.Bible, Google) and saved voice readings don't sync.</p>
+<p>Everything is encrypted on your phone before it's uploaded, so no one else can read it. Keys you've added (API.Bible, Google, Microsoft) don't sync unless you tick <b>Sync this key</b>, which Google and Microsoft keys offer; saved voice readings never sync.</p>
 
 <h2 id="music">Background music</h2>
 <p>Tap <b class="ui">Music: off</b> under the player (or <b>Playback settings › Background music</b>) to play soft music under the reading. Choose <b>Still waters</b> (soft piano), <b>Psalm harp</b>, <b>Morning light</b> (warm strings and flute) or <b>Night watch</b> (deep, slow sounds with no tune), and set the <b>Music volume</b>. Tap a piece to hear it first. It works with every voice, gets a little quieter while the voice speaks, and fades out when the reading or sleep timer ends. Each piece is downloaded once (about 1.3 MB) and then plays offline. It's off until you choose a piece, and it doesn't play in car mode.</p>
@@ -283,14 +292,14 @@ ol li,ul li{margin:4px 0}
 <li><b>Added by the download</b>: the natural voice (reads any KJV verse aloud), search by meaning, word study (Strong's) and related verses.</li>
 <li><b>Prepare voices in advance</b> (optional): the natural voice can read any verse offline, but the first time takes a few seconds. Preparing makes the Promises, the prayers, stories and teachings, or your playlists play instantly. It works on the phone and uses battery, so it's best while charging. It uses your current natural voice and speed.</li>
 <li><b>Updates</b> don't download it again; only the small app files change.</li>
-<li><b>Still need the internet</b>: The Message, Amplified and NKJV (their licences don't allow keeping copies), Google HD voices, and account sync, which catches up when you're back online.</li>
+<li><b>Still need the internet</b>: The Message, Amplified and NKJV (their licences don't allow keeping copies), new verses in Google HD and Nigerian voices, and account sync, which catches up when you're back online.</li>
 </ul>
 <h2 id="backup">10. Backup and restore</h2>
 <p>Everything in Saved lives only on your phone. To keep it safe, go to <b class="ui">Saved</b> › <b class="ui">Backup</b>.</p>
 <ul>
 <li><b class="ui">Save a backup</b> creates one file with your playlists, history, bookmarks, highlights, notes, journal and settings. Save it to Google Drive or email it to yourself.</li>
 <li><b class="ui">Restore from a backup</b> adds a backup to what's on the phone. Nothing is deleted; where both have the same item, the backup's version is kept. Use it on a new phone, or after clearing storage.</li>
-<li>Keys (API.Bible, Google) are never included, for safety. Saved voice readings aren't included either; they're made again as you listen.</li>
+<li>Keys (API.Bible, Google, Microsoft) are never included, for safety. Saved voice readings aren't included either; they're made again as you listen.</li>
 </ul>
 
 <h2 id="translations">11. Translations</h2>
@@ -308,7 +317,7 @@ ol li,ul li{margin:4px 0}
 <p>Tap <b class="ui">Share</b> under the WordAbide name to send the link by WhatsApp, text or email. Your friends get their own copy: nothing you save is shared with them, and theirs isn't shared with you. They get The Message, Amplified and NKJV without a key of their own.</p>
 
 <h2 id="privacy">14. Privacy</h2>
-<p>Everything personal stays on your phone: playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings, your own voice recordings and any keys. WordAbide has no adverts and doesn't track what you read or do, and an account is optional (see <a href="#saved">Account and sync</a>). What goes online: the app and its fonts when they load; the chapter you open in The Message, Amplified or NKJV; the human narrator's recordings, from archive.org; the anonymous verse counts those publishers require; and, only if you use Google HD voices with your own key, the KJV verses being read. Natural voices and meaning search run on your phone. Tap <b>Privacy</b> at the bottom of the app for the full note.</p>
+<p>Everything personal stays on your phone: playlists, history, bookmarks, highlights, notes, journal, settings, saved voice readings, your own voice recordings and any keys. WordAbide has no adverts and doesn't track what you read or do, and an account is optional (see <a href="#saved">Account and sync</a>). What goes online: the app and its fonts when they load; the chapter you open in The Message, Amplified or NKJV; the human narrator's recordings, from archive.org; the anonymous verse counts those publishers require; and, only if you use Google HD or Nigerian English voices with your own key, the KJV verses being read. Natural voices and meaning search run on your phone. Tap <b>Privacy</b> at the bottom of the app for the full note.</p>
 
 <h2 id="trouble">15. Troubleshooting</h2>
 <h3>The app hasn't updated</h3>
