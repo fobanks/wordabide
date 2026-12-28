@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://texttospeech.googleapis.com; media-src blob:; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Record the WordAbide voice</title>
+<style>
+:root{color-scheme:light dark;--ink:#1f1720;--bg:#fff;--mut:#665a68;--line:#dccfe0;--acc:#6e1d5a;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--ink:#f1e8f2;--bg:#18121a;--mut:#b9abbc;--line:#43364a;--acc:#e3a6d2;--on:#2a0f23}}
+body{font:17px/1.55 system-ui,sans-serif;color:var(--ink);background:var(--bg);margin:0 auto;padding:20px 16px 60px;max-width:640px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 6px}p{margin:6px 0}.m{color:var(--mut);font-size:15px}
+button{font:600 17px system-ui;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:none;color:inherit;margin:6px 6px 6px 0}
+button.p{background:var(--acc);color:var(--on);border:0}button:disabled{opacity:.45}
+progress{width:100%;height:14px;accent-color:var(--acc)}input{font:17px system-ui;min-height:46px;width:100%;box-sizing:border-box;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:none;color:inherit}[hidden]{display:none!important}
+</style></head><body>
+<h1>Record the WordAbide voice</h1>
+<p class="m">Google's Iapetus voice, British male, King James Version. This makes the recordings that everyone who uses WordAbide will hear.</p>
+<div id="keyBox" hidden><h2>Your Google key</h2><p>No key was found in this browser. Paste it here. It's used only on this page, sent only to Google, and forgotten when you close it.</p><input id="key" type="password" autocomplete="off" aria-label="Google key"></div>
+<h2>1. Listen first</h2><p>Check that you like the voice and the pace.</p>
+<button id="try">Hear Psalm 23:1</button><span id="tryMsg" class="m" role="status"></span>
+<h2>2. Record</h2><p>Keep this page open and the screen on. You can pause, or close the page and carry on later: finished verses are kept.</p>
+<button class="p" id="go">Start recording</button>
+<p><progress id="bar" max="1" value="0" aria-label="Recording progress"></progress></p>
+<p id="stat" role="status">Loading the list…</p><p id="use" class="m"></p>
+<h2>3. Save the files</h2><p id="saveNote">When the recording is complete, buttons to save the files appear here.</p><div id="packs"></div>
+<script src="record.js?v=1"></script></body></html>
