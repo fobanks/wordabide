@@ -135,6 +135,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
 
 <p id="apiLine" class="muted" style="display:none;font-size:13px;margin:0 0 6px">Scripture text via <a href="https://api.bible" target="_blank" rel="noopener">API.Bible</a> · <a href="#copyright">Copyright</a></p>
 <section id="stage" aria-live="polite">
+  <button type="button" id="cpBtn" aria-label="Compact view: just the verse and the player">Compact</button>
   <div id="nowRef"><span id="ring"></span><span id="nowRefT">Nothing playing yet</span></div>
   <p id="nowText" class="scrip">Choose a passage, promise or topic, then press Play.</p>
   <div id="nowMeta" class="muted"></div>
@@ -145,6 +146,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
     <button id="nextBtn" aria-label="Next verse"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg><span>Next</span></button>
     <button id="stopBtn" aria-label="Stop"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M6 6h12v12H6z"/></svg><span>Stop</span></button>
   </div>
+  <p id="cpLic" class="muted">Scripture text via API.Bible</p>
   <div class="ctrls" id="qRow" style="margin-top:6px">
     <button id="saveQ">Save as playlist</button><button id="reflectBtn">Write a reflection</button><button id="musBtn">Music: off</button><span class="newtag" id="musNew" hidden>New</span>
   </div>
@@ -236,6 +238,19 @@ footer{font-size:13px;padding:10px 0 40px}
   #nowText{font-size:clamp(24px,2.6vw,32px)}
   .wideOnly{display:block;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
 }
+/* Compact view: only the verse and the player buttons */
+#cpBtn{display:none;position:absolute;right:12px;top:10px;z-index:1;min-height:40px;padding:4px 14px;font-size:14px;border-radius:999px}
+#stage.hasq #cpBtn{display:block}#stage.hasq #nowRef{padding-right:104px}#cpLic{display:none}
+body.compact{overflow:hidden}
+body.compact #stage{position:fixed;inset:0;width:auto;height:auto;max-width:none;margin:0;border-radius:0;z-index:15;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;padding:calc(16px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
+body.compact #stage>*{display:none}
+body.compact #stage>#cpBtn{display:block;top:calc(12px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right))}
+body.compact #stage>#nowRef{display:flex;flex:none;min-height:40px;font-size:17px;padding-right:112px}
+body.compact #stage>#nowText{display:block;flex:1 1 auto;min-height:0;overflow:auto;margin:8px auto;width:100%;max-width:760px;text-align:center;align-content:safe center;font-size:var(--cps,30px);line-height:1.4}
+body.compact #stage>.transport{display:grid;flex:none;width:100%;max-width:460px;margin:6px auto 0}
+body.compact.lic #stage>#cpLic{display:block;flex:none;text-align:center;font-size:12px;margin:8px 0 0}
+body.compact #toast{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
+@media(max-height:430px){body.compact #stage{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom))}body.compact #stage>#cpBtn{top:calc(6px + env(safe-area-inset-top))}body.compact .transport button{min-height:48px;padding:2px;font-size:12px}body.compact .transport svg{width:20px;height:20px}}
 </style>
 <nav class="tabs"><div class="wrap" role="tablist">
   <button role="tab" data-t="read" aria-selected="true">Read</button>
@@ -288,6 +303,6 @@ footer{font-size:13px;padding:10px 0 40px}
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="app.js?v=4.25"></script>
+<script src="app.js?v=4.26"></script>
 </body>
 </html>

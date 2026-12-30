@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.25",APP_DATE="28 Dec 2026";let APPREG=null;
+const APP_VER="4.26",APP_DATE="30 Dec 2026";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -495,7 +495,7 @@ $("#vPrev").onclick=()=>{
 let queue=store.get("queue",[]),flat=[],pos=0,rep=0,playing=false,timer=null,watch=null,sleepAt=0,wake=null,token=0;
 function buildFlat(){flat=[];queue.forEach((r,qi)=>{const part=partOf(r);expand(r).forEach((x,j)=>flat.push({b:x[0],c:x[1],v:x[2],qi,first:j===0,part}))})}
 function renderQueue(){
-  $("#qCount").textContent=queue.length;$("#stage").classList.toggle("hasq",queue.length>0);
+  $("#qCount").textContent=queue.length;$("#stage").classList.toggle("hasq",queue.length>0);if(!queue.length&&CP.on)cpSet(false);
   $("#qList").innerHTML=queue.map((r,i)=>`<li><span>${esc(label(r))}</span><button data-qd="${i}" aria-label="Remove">Remove</button></li>`).join("")||"<li class='muted'>Empty</li>";
 }
 $("#qList").onclick=e=>{const i=e.target.dataset.qd;if(i==null)return;queue.splice(+i,1);store.set("queue",queue);stop();buildFlat();renderQueue();showNow()};
@@ -508,6 +508,17 @@ function srcOfEl(b){if(b.closest(".promday"))return "Promise for today";const su
 async function setQueue(refs,start=true,mode=null,src=""){qSrc=src||"";store.set("qsrc",qSrc);if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:mode&&typeof mode==="object"?mode:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
 function voiceOf(f){if(mvFor(f))return "My voice";if(nrOn()&&nrFor(f))return "Human narrator";
   if(useSv()&&SV.nr===pos&&!f.part)return "Human narrator";return aiOn()?(useSv()?"HD voice ("+svLabel()+")":useAz()?"Nigerian voice ("+(azVoice().includes("Abeo")?"Abeo":"Ezinne")+")":useG()?"Google HD voice":"Natural voice"):"Phone voice"}
+// Compact view: the player fills the screen with just the verse and its buttons. Back, Esc or "Full view" leaves it.
+const CP={on:false};
+function cpFit(){if(!CP.on)return;const t=$("#nowText");for(const s of [42,37,33,29,26,23,20]){t.style.setProperty("--cps",s+"px");if(t.scrollHeight<=t.clientHeight+1)break}t.scrollTop=0}
+function cpSet(on,fromBack){if(on===CP.on||(on&&!queue.length))return;CP.on=on;const st=$("#stage"),b=$("#cpBtn");
+  document.body.classList.toggle("compact",on);b.textContent=on?"Full view":"Compact";b.setAttribute("aria-label",on?"Full view: show everything again":"Compact view: just the verse and the player");
+  // Everything behind it is out of reach for keyboards and screen readers while it's open.
+  for(let e=st;e&&e!==document.body;e=e.parentElement)for(const s of e.parentElement.children)if(s!==e&&!["sheet","toast"].includes(s.id)&&!/^(SCRIPT|STYLE)$/.test(s.tagName))s.inert=on;
+  if(on){try{history.pushState({compact:1},"")}catch(e){}cpFit()}else{if(!fromBack)try{if(history.state&&history.state.compact)history.back()}catch(e){}window.scrollTo(0,CP.y||0)}}
+$("#cpBtn").onclick=()=>{if(!CP.on)CP.y=window.scrollY;cpSet(!CP.on)};
+window.addEventListener("popstate",()=>{if(CP.on)cpSet(false,true)});
+window.addEventListener("resize",()=>cpFit());
 function showNow(){
   const f=flat[pos];
   if(!f){if($("#nowSrc"))$("#nowSrc").innerHTML="";$("#nowRefT").textContent="Nothing playing yet";$("#nowText").textContent="Choose a passage, promise or topic, then press Play.";$("#nowMeta").textContent="";return}
@@ -518,6 +529,7 @@ function showNow(){
   const need=+eff("rep");
   $("#nowMeta").textContent=`Verse ${pos+1} of ${flat.length}`+(playing?` · ${eff("by")==="passage"?"passage":"verse"} reading ${rep+1}${need?` of ${need}`:""}`:"");
   const ns=$("#nowSrc");if(ns){ns.innerHTML=(qSrc?`<span><b>From:</b> ${esc(qSrc)}</span>`:"")+`<span><b>Voice:</b> ${esc(voiceOf(f))}</span>`}
+  if(CP.on&&CP.last!==$("#nowText").textContent){CP.last=$("#nowText").textContent;cpFit()}
 }
 // Split a verse into short pieces: long single utterances get cut off on some phones.
 function chunks(t){
@@ -1194,7 +1206,7 @@ if(location.hash==="#copyright"&&$("#copyDet"))$("#copyDet").open=true;
 if(matchMedia("(min-width:760px)").matches&&$("#queue"))$("#queue").open=true;
 // Keyboard on computers: Space play/pause, arrows previous/next, Esc closes a sheet or clears the selection
 document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target,typing=t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable);
-  if(e.key==="Escape"){if($("#sheet").classList.contains("show"))closeSheet();else if(selA){selA=selB=null;paintSel()}return}
+  if(e.key==="Escape"){if($("#sheet").classList.contains("show"))closeSheet();else if(CP.on)cpSet(false);else if(selA){selA=selB=null;paintSel()}return}
   if(typing||$("#sheet").classList.contains("show"))return;
   if(e.key===" "&&!(t&&t.tagName==="BUTTON")){e.preventDefault();$("#playBtn").click()}
   else if(e.key==="ArrowRight"){e.preventDefault();$("#nextBtn").click()}else if(e.key==="ArrowLeft"){e.preventDefault();$("#prevBtn").click()}});
