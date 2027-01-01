@@ -456,6 +456,7 @@ public class CarService extends MediaBrowserService {
 
     // ---------- sound focus, staying awake, the notification ----------
     private boolean grabFocus() {
+        PlayService.noResume();
         if (Build.VERSION.SDK_INT < 26) return true;
         if (am == null) am = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (focus == null) focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)

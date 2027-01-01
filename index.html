@@ -159,7 +159,7 @@ header h1{font:600 26px/1.05 Literata,Georgia,serif;margin:0;color:var(--acc)}
       <p id="apiStat" class="muted" style="margin:6px 0 0"></p>
     </div>
     <label>Pause between repeats<select id="oGap"><option value="0">None</option><option value="2">2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option></select></label>
-    <label>When a call or other sound starts<select id="oFocus"><option value="pause">Pause WordAbide</option><option value="off">Keep playing</option></select></label>
+    <label>When a call or other sound starts<select id="oFocus"><option value="pause">Pause, then carry on</option><option value="hold">Pause until I tap Play</option><option value="off">Keep playing</option></select></label>
     <label>When the list ends<select id="oLoop"><option value="1">Start again</option><option value="0">Stop</option></select></label>
     <label>Reading speed<select id="oRate"><option value="0.7">Slow</option><option value="0.85">Gentle</option><option value="1">Normal</option><option value="1.15">Brisk</option></select></label>
     <label>Voice type <span class="newtag" id="eNew" hidden>New voice</span><select id="oEng"><optgroup label="Recommended" id="oEngTop"><option value="narr">Human narrator (KJV)</option></optgroup><optgroup label="Works offline"><option value="ai">Natural voices (one download)</option><option value="phone">Phone voices</option></optgroup><optgroup label="Needs your own key"><option value="cloud">Google HD voices</option><option value="ng">Nigerian English voices</option></optgroup></select></label>
@@ -303,6 +303,6 @@ body.compact #toast{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="app.js?v=4.27"></script>
+<script src="app.js?v=4.28"></script>
 </body>
 </html>

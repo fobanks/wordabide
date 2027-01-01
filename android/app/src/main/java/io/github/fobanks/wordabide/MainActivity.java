@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " WordAbideApp/1.3");
+        s.setUserAgentString(s.getUserAgentString() + " WordAbideApp/1.4");
         // Keep the page running at full priority even when the app isn't on screen, so reading carries on.
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.addJavascriptInterface(new Bridge(), "WordAbideNative");
@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
     /** What the page can ask the app to do, as window.WordAbideNative. */
     final class Bridge {
         @JavascriptInterface public boolean available() { return true; }
-        @JavascriptInterface public String version() { return "1.3"; }
+        @JavascriptInterface public String version() { return "1.4"; }
         @JavascriptInterface public boolean voicesReady() { return Speech.isReady(); }
         @JavascriptInterface public String voices() { return Speech.voicesJson(); }
         @JavascriptInterface public void speak(String id, String text, String rate, String pitch, String voice) {
@@ -186,6 +186,8 @@ public class MainActivity extends Activity {
             if (on) CarService.pauseExternal();
             main.post(() -> PlayService.show(MainActivity.this, title, sub, on));
         }
+        /** Paused by a call or another sound: wait for it to end, then send the "focus gain" event. */
+        @JavascriptInterface public void interrupted(String title) { if (!trusted) return; main.post(() -> PlayService.interrupted(MainActivity.this, title)); }
         /** What car mode (Android Auto) offers: reading plans, playlists, the promise for today. */
         @JavascriptInterface public void carData(String json) { if (!trusted) return; CarData.save(MainActivity.this, json); }
         /** Readings finished in the car since the page last asked, as [{"p":plan,"d":day}]. */
