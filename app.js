@@ -1,6 +1,6 @@
 if(window.top!==window.self){document.documentElement.style.display="none";throw new Error("WordAbide cannot run inside another page")}
 {
-const APP_VER="4.28",APP_DATE="1 Jan 2027";let APPREG=null;
+const APP_VER="4.29",APP_DATE="2 Jan 2027";let APPREG=null;
 const NAMES=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Songs","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
 const ALIAS={psalm:18,ps:18,song:21,"song of solomon":21,sos:21,jn:42,jhn:42,mt:39,mk:40,lk:41,phil:49,phm:56,philem:56,jas:58,rev:65,revelations:65,ezek:25,eze:25,judg:6,jdg:6,"1 cor":45,"2 cor":46};
 const FEAT=["peace","fear","anxiety","worry","strength","comfort","healing","faith","trust","hope","love","forgiveness","grief","loneliness","depression","protection","provision","guidance","wisdom","patience","courage","joy","gratitude","rest","sleep","prayer","grace","mercy","salvation","victory","temptation","anger","marriage","family","children","work","money","success","new beginnings","holy spirit","spiritual warfare","perseverance","humility","encouragement","loss of a loved one","fear and anxiety"];
@@ -115,6 +115,7 @@ const vWords=t=>String(t||"").trim().split(/\s+/).filter(Boolean);
 // The words of a part, or the whole verse when the part was chosen in another translation.
 function partText(t,part){if(!part||part.v!==ver||!t)return t;const w=vWords(t);const a=Math.max(1,Math.min(part.a,w.length)),z=Math.max(a,Math.min(part.z,w.length));return w.slice(a-1,z).join(" ")}
 function expand(ref){
+  if(cfTok(ref))return[];
   const [a,b]=baseRef(ref).split("-");const s=P(a),e=b?P(b):s;const out=[];
   let [bk,c,v]=s;
   for(let guard=0;guard<2000;guard++){
@@ -125,6 +126,7 @@ function expand(ref){
   return out;
 }
 function label(ref){
+  if(cfTok(ref)){const c=cfOfTok(ref);return c?c.n:"Confession"}
   const part=partOf(ref);ref=baseRef(ref);
   const [a,b]=ref.split("-");const s=P(a);let t=`${NAMES[s[0]]} ${s[1]}:${s[2]}`;
   if(b){const e=P(b);t+=e[0]!==s[0]?` – ${NAMES[e[0]]} ${e[1]}:${e[2]}`:e[1]!==s[1]?`–${e[1]}:${e[2]}`:`–${e[2]}`}
@@ -233,15 +235,17 @@ function nrNote(){const el=$("#nrNote");if(!el)return;el.style.display=opt.eng==
 // ---- Google HD voices (Chirp 3 HD). KJV only: each verse is fetched once, then kept on this phone. ----
 const CL={key:store.get("gkey",""),voices:null,jobs:[],active:0,use:store.get("gUse",{m:"",n:0}),warnAt:0};
 opt.gv=opt.gv||"en-GB-Chirp3-HD-Charon";
-const useG=()=>opt.eng==="cloud"&&!!CL.key&&ver==="kjv";
+// Confessions are your own words, so any voice may read them whichever translation is open.
+const CFP={on:false};
+const useG=()=>opt.eng==="cloud"&&!!CL.key&&(ver==="kjv"||CFP.on);
 // ---- Nigerian English voices (Microsoft Azure Speech), with your own key. KJV only, and each verse is kept on this device, like Google HD. ----
 const isHD=()=>opt.eng==="cloud"||opt.eng==="ng"||opt.eng==="wa";
 const AZV=[["en-NG-AbeoNeural","Abeo · Nigerian, male"],["en-NG-EzinneNeural","Ezinne · Nigerian, female"]],AZR=["uksouth","westeurope","northeurope","eastus","southafricanorth"],AZCAP=480000;
 const AZ={key:store.get("azKey",""),use:store.get("azUse",{m:"",n:0}),others:store.get("azOthers",{}),sent:[],told:0,wait:null};
 const azReg=()=>{const x=store.get("azReg","uksouth");return AZR.includes(x)?x:"uksouth"};
 const azVoice=()=>AZV.some(v=>v[0]===opt.av)?opt.av:AZV[0][0];
-const useAz=()=>opt.eng==="ng"&&!!AZ.key&&ver==="kjv";
-const useSv=()=>opt.eng==="wa"&&ver==="kjv"&&!!B;
+const useAz=()=>opt.eng==="ng"&&!!AZ.key&&(ver==="kjv"||CFP.on);
+const useSv=()=>opt.eng==="wa"&&ver==="kjv"&&!!B&&!CFP.on;
 const useCloud=()=>useG()||useAz()||useSv();
 // ---- HD voices from WordAbide's own voice server: no key needed. KJV only; each verse is asked for by number and kept on this device. ----
 const SV={url:"https://wordabide-voice.fobanks.workers.dev",list:store.get("svList",[]),at:0,map:null,ref:new Map(),told:0};
@@ -409,7 +413,7 @@ function aiGen(text,pri=1){
   if(useCloud())return cloudGen(text,pri);
   const key=opt.aiv+"|"+opt.rate+"|"+text;let p=AI.cache.get(key);
   if(p){if(p.job&&p.job.pri<pri){p.job.pri=pri;pump()}return p}
-  const job={text,key,voice:opt.aiv,speed:+opt.rate,pri,save:audioRule()==="full"};
+  const job={text,key,voice:opt.aiv,speed:+opt.rate,pri,save:audioRule()==="full"||CFP.on};
   p=new Promise((res,rej)=>{job.res=res;job.rej=rej});p.job=job;
   p.then(()=>{p.done=true;p.job=null},()=>{AI.cache.delete(key)});
   AI.cache.set(key,p);
@@ -465,7 +469,7 @@ function spokenRef(ref){const ps=expand(ref);if(!ps.length)return "";const a=ps[
   if(a[0]!==z[0])return `${bk} ${a[1]}, verse ${a[2]}, to ${spokenBook(z[0])} ${z[1]}, verse ${z[2]}.`;
   if(a[1]!==z[1])return `${bk} ${a[1]}, verse ${a[2]}, to chapter ${z[1]}, verse ${z[2]}.`;
   return `${bk} ${a[1]}, verses ${a[2]} to ${z[2]}.`}
-function verseSpeech(f,withRef,byP){let t=f.part?partText(B[f.b][f.c-1][f.v-1],f.part):noTitle(f.b,f.c,f.v,B[f.b][f.c-1][f.v-1]);if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
+function verseSpeech(f,withRef,byP){if(f.cf)return f.x;let t=f.part?partText(B[f.b][f.c-1][f.v-1],f.part):noTitle(f.b,f.c,f.v,B[f.b][f.c-1][f.v-1]);if(withRef&&opt.say==="1")t=(byP?spokenRef(queue[f.qi]):`${spokenBook(f.b)} ${f.c}, verse ${f.v}.`)+" "+t;return t}
 function textAt(i,r){const f=flat[i];if(!f)return "";const byP=eff("by")==="passage";return sayable(verseSpeech(f,byP?r===0&&f.first:r===0,byP))}
 const aiWarm=()=>(opt.eng==="ai"||isHD()||BGV.on)&&(AI.ready||AI.have)||useCloud();
 function prefetchNext(){if(!aiWarm())return;const byP=eff("by")==="passage";if(!byP&&eff("rep")!=="1"&&flat[pos])aiChunks(textAt(pos,1)).forEach(c=>aiGen(c,2));for(let k=1;k<=Math.min(4,flat.length-1);k++){const i=(pos+k)%flat.length;if(flat[i])aiChunks(textAt(i,byP?rep:0)).forEach(c=>aiGen(c,2))}}
@@ -474,7 +478,7 @@ function warmRef(ref,story){if(!aiWarm()||!ref||audioRule()!=="full")return;cons
   if(opt.say==="1")t=((story||opt.by==="passage")?spokenRef(ref):`${spokenBook(b)} ${c}, verse ${v}.`)+" "+t;aiChunks(sayable(t)).slice(0,3).forEach(aiGen)}
 // Shorter first pieces so the natural voice can start sooner.
 function aiChunks(text){if(useSv())return svSplit(text);if(useCloud())return[text];const out=[];chunks(text).forEach((c,i)=>{if(i<3&&c.length>90){const k=c.indexOf(", ",30);if(k>0&&k<c.length-20){out.push(c.slice(0,k+1));out.push(c.slice(k+2));return}}out.push(c)});return out}
-function mediaSession(f){try{if(NATIVE){NTITLE=`${NAMES[f.b]} ${f.c}:${f.v}${f.part&&f.part.v===ver?" (part)":""}`;WordAbideNative.playing(true,NTITLE,ver.toUpperCase()+" · WordAbide")}}catch(e){}try{if(!("mediaSession"in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:`${NAMES[f.b]} ${f.c}:${f.v}`,artist:"WordAbide",album:ver.toUpperCase()});
+function mediaSession(f){const ttl=f.cf?f.n:`${NAMES[f.b]} ${f.c}:${f.v}`;try{if(NATIVE){NTITLE=`${ttl}${f.part&&f.part.v===ver?" (part)":""}`;WordAbideNative.playing(true,NTITLE,(f.cf?"My confessions":ver.toUpperCase())+" · WordAbide")}}catch(e){}try{if(!("mediaSession"in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:ttl,artist:"WordAbide",album:f.cf?"My confessions":ver.toUpperCase()});
   const ms=navigator.mediaSession;ms.setActionHandler("play",()=>play());ms.setActionHandler("pause",()=>stop());ms.setActionHandler("nexttrack",()=>$("#nextBtn").click());ms.setActionHandler("previoustrack",()=>$("#prevBtn").click())}catch(e){}}
 
 $("#oPitch").value=opt.pitch||"1";$("#oPitch").onchange=e=>{opt.pitch=e.target.value;store.set("opt",opt)};
@@ -493,7 +497,9 @@ $("#vPrev").onclick=()=>{
 };
 
 let queue=store.get("queue",[]),flat=[],pos=0,rep=0,playing=false,timer=null,watch=null,sleepAt=0,wake=null,token=0;
-function buildFlat(){flat=[];queue.forEach((r,qi)=>{const part=partOf(r);expand(r).forEach((x,j)=>flat.push({b:x[0],c:x[1],v:x[2],qi,first:j===0,part}))})}
+function buildFlat(){flat=[];CFP.on=queue.some(cfTok);queue.forEach((r,qi)=>{const m=cfTok(r);
+  if(m){const c=cfOfTok(r);if(c)c.l.forEach((x,i)=>{if(m[2]==null||+m[2]===i)flat.push({cf:1,x:x.x,r:x.r,n:c.n,b:-1,c:0,v:0,qi,first:m[2]!=null||i===0,part:null})});return}
+  const part=partOf(r);expand(r).forEach((x,j)=>flat.push({b:x[0],c:x[1],v:x[2],qi,first:j===0,part}))})}
 function renderQueue(){
   $("#qCount").textContent=queue.length;$("#stage").classList.toggle("hasq",queue.length>0);if(!queue.length&&CP.on)cpSet(false);
   $("#qList").innerHTML=queue.map((r,i)=>`<li><span>${esc(label(r))}</span><button data-qd="${i}" aria-label="Remove">Remove</button></li>`).join("")||"<li class='muted'>Empty</li>";
@@ -505,8 +511,8 @@ const srcPath=(...a)=>a.filter((x,i)=>x&&a.indexOf(x)===i).join(" › ");
 const secOf=g=>{const x=SECT.find(y=>(y.g||[]).includes(g));return x?x.n:""};
 function srcOfEl(b){if(b.closest(".promday"))return "Promise for today";const sub=b.closest(".promsub");if(sub&&b.closest("#topBody"))return srcPath(ctxTop,sub.querySelector("h3").textContent);
   if(b.closest("#topBody"))return ctxTop;if(b.closest("#sBody"))return "Search";if(b.closest("#lBody"))return $("#lBody h2")?srcPath("Playlist",$("#lBody h2").textContent):"Saved";return ""}
-async function setQueue(refs,start=true,mode=null,src=""){qSrc=src||"";store.set("qsrc",qSrc);if(isApi(ver)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:mode&&typeof mode==="object"?mode:null;showMode();try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
-function voiceOf(f){if(mvFor(f))return "My voice";if(nrOn()&&nrFor(f))return "Human narrator";
+async function setQueue(refs,start=true,mode=null,src=""){qSrc=src||"";store.set("qsrc",qSrc);if(isApi(ver)&&!refs.some(cfTok)){if(start&&audioRule()==="none"){noAudio();return}try{await ensureRefs(refs)}catch(e){apiErr(e);return}}playMode=mode==="story"?{by:"passage",rep:"1"}:mode&&typeof mode==="object"?mode:null;showMode();CFP.on=refs.some(cfTok);try{AI.jobs.forEach(j=>{if(j.pri===2)j.pri=1});prepareRefs(refs,eff("by")==="passage",2)}catch(e){}queue=refs.slice();store.set("queue",queue);buildFlat();pos=0;rep=0;renderQueue();if(start)play();else showNow();window.scrollTo({top:0,behavior:"smooth"})}
+function voiceOf(f){if(f.cf&&!aiOn())return "Phone voice";if(mvFor(f))return "My voice";if(nrOn()&&nrFor(f))return "Human narrator";
   if(useSv()&&SV.nr===pos&&!f.part)return "Human narrator";return aiOn()?(useSv()?"HD voice ("+svLabel()+")":useAz()?"Nigerian voice ("+(azVoice().includes("Abeo")?"Abeo":"Ezinne")+")":useG()?"Google HD voice":"Natural voice"):"Phone voice"}
 // Compact view: the player fills the screen with just the verse and its buttons. Back, Esc or "Full view" leaves it.
 const CP={on:false};
@@ -524,10 +530,10 @@ function showNow(){
   if(!f){if($("#nowSrc"))$("#nowSrc").innerHTML="";$("#nowRefT").textContent="Nothing playing yet";$("#nowText").textContent="Choose a passage, promise or topic, then press Play.";$("#nowMeta").textContent="";return}
   if(playing)histNote(f);
   const pt=f.part&&f.part.v===ver;
-  $("#nowRefT").textContent=`${NAMES[f.b]} ${f.c}:${f.v}${pt?" (part)":""} · ${ver.toUpperCase()}${mvFor(f)?" · your voice":""}`;
-  $("#nowText").textContent=f.part?partText(B[f.b][f.c-1][f.v-1],f.part):(psSplit(f.b,f.c,f.v,B[f.b][f.c-1][f.v-1])||[,B[f.b][f.c-1][f.v-1]])[1];
+  $("#nowRefT").textContent=f.cf?f.n+(f.r?" · "+label(f.r):""):`${NAMES[f.b]} ${f.c}:${f.v}${pt?" (part)":""} · ${ver.toUpperCase()}${mvFor(f)?" · your voice":""}`;
+  $("#nowText").textContent=f.cf?f.x:f.part?partText(B[f.b][f.c-1][f.v-1],f.part):(psSplit(f.b,f.c,f.v,B[f.b][f.c-1][f.v-1])||[,B[f.b][f.c-1][f.v-1]])[1];
   const need=+eff("rep");
-  $("#nowMeta").textContent=`Verse ${pos+1} of ${flat.length}`+(playing?` · ${eff("by")==="passage"?"passage":"verse"} reading ${rep+1}${need?` of ${need}`:""}`:INT.on?" · paused, will carry on by itself":"");
+  $("#nowMeta").textContent=`${f.cf?"Line":"Verse"} ${pos+1} of ${flat.length}`+(playing?` · ${eff("by")==="passage"?(f.cf?"confession":"passage"):f.cf?"line":"verse"} reading ${rep+1}${need?` of ${need}`:""}`:INT.on?" · paused, will carry on by itself":"");
   const ns=$("#nowSrc");if(ns){ns.innerHTML=(qSrc?`<span><b>From:</b> ${esc(qSrc)}</span>`:"")+`<span><b>Voice:</b> ${esc(voiceOf(f))}</span>`}
   if(CP.on&&CP.last!==$("#nowText").textContent){CP.last=$("#nowText").textContent;cpFit()}
 }
@@ -580,7 +586,9 @@ function step(){
   showNow();
   const byP=eff("by")==="passage";
   const t=verseSpeech(f,byP?rep===0&&f.first:rep===0,byP);mediaSession(f);
-  muDuck(true);sayOrPlay(f,t,()=>{
+  // After each line of a confession, leave time to say it aloud.
+  const turn=next=>f.cf&&opt.cfs!=="0"?()=>{if(!playing)return;muDuck(false);$("#nowMeta").textContent="Your turn: say it aloud";pauseFor(cfTurnSec(t),next)}:next;
+  muDuck(true);sayOrPlay(f,t,turn(()=>{
     if(!playing)return;muDuck(false);const need=+eff("rep");
     if(byP){
       const nx=pos+1,end=nx>=flat.length||flat[nx].qi!==f.qi;
@@ -595,7 +603,7 @@ function step(){
     }
     if(pos>=flat.length){if((playMode&&playMode.loop!=null?playMode.loop:opt.loop)==="1")pos=0;else{try{plFinished()}catch(e){}MU.out=6;stop();pos=0;showNow();return}}
     store.set("pos",pos);pauseFor(0.5,step);
-  });
+  }));
 }
 /* ---------- Background music: original pieces (tools/make_music.py), mixed under whichever voice is reading ---------- */
 const MUS=[["still-waters","Still waters","Soft piano"],["psalm-harp","Psalm harp","Gentle harp"],["morning-light","Morning light","Warm strings and flute"],["night-watch","Night watch","Deep, slow sounds, with no tune"]];
@@ -673,7 +681,7 @@ function play(){
   INT.on=false;
   // With phone voices, get the natural voice engine ready in case you leave the app while listening.
   if(opt.eng==="phone"&&AI.have&&!AI.ready&&!AI.loading)try{loadAI()}catch(e){}
-  if(audioRule()==="none"){noAudio();return}
+  if(audioRule()==="none"&&!CFP.on){noAudio();return}
   if(!flat.length){toast("Choose some verses first");return}
   ensureCtx();AI.jobs.forEach(j=>{if(j.pri>2)j.pri=2});if(S)S.cancel();stopBuf();clearTimeout(timer);playing=true;MU.pv=0;keepStart();muStart();armSleep();lockOn();
   setPlayUI(true);$("#stage").classList.add("on");if(aiOn())step();else timer=setTimeout(step,80);
@@ -707,7 +715,7 @@ function pickList(refs){
   $("#sheetIn").querySelectorAll("[data-li]").forEach(b=>b.onclick=()=>{const l=lists[+b.dataset.li];refs.forEach(r=>{if(!l.refs.includes(r))l.refs.push(r)});saveLists();closeSheet();toast(`Added to “${l.name}”`);renderLists()});
 }
 $("#reflectBtn").onclick=()=>editJournal();
-$("#saveQ").onclick=()=>queue.length?pickList(queue):toast("Nothing in the list yet");
+$("#saveQ").onclick=()=>CFP.on?toast("This is already saved, under Saved › Confessions"):queue.length?pickList(queue):toast("Nothing in the list yet");
 let openList=-1;
 function renderPlaylists(){
   const el=$("#lBody");
@@ -1026,7 +1034,7 @@ function promDayHTML(){if(!PROM)return"";const[tci,,tr]=promToday();if(isApi(ver
   return `<div class="promday small"><div class="muted" style="font-size:13px">Promise for today · ${esc(PROM[tci].c)}</div><div class="r">${esc(label(tr))}</div><div class="t scrip">${esc(textOf(tr))}</div><div class="acts"><button class="pri" data-a="play" data-r="${tr}">Play</button><button data-prom="home">All promises</button></div></div>`}
 function renderTopicHome(q){collView=false;EXSEC=null;ctxTop="";if(!PROM)promLoad().then(()=>{if(!collView)renderTopicHome($("#topIn").value)}).catch(()=>{});
   const el=$("#topBody");q=(q||"").trim().toLowerCase();
-  if(!q){el.innerHTML=planHomeHTML()+promDayHTML()+`<div class="exgrid">${SECT.map(x=>`<button class="extile" data-sec="${x.id}"><b>${esc(x.n)}${x.id==="phrases"&&!store.get("seenPhrases",false)||x.id==="themes"&&!store.get("seenThemes",false)||x.id==="life"&&!store.get("seenLife",false)||x.id==="healing"&&!store.get("seenHealing",false)||x.id==="plans"&&!store.get("seenPlans",false)?' <span class="newtag">New</span>':""}</b><span>${esc(x.d)}</span><span class="muted">${sectCount(x)}</span></button>`).join("")}</div><p class="muted" style="font-size:14px">Or type above to search every promise, prayer, story and topic.</p>`;if(!TOP)getJSON("topics").then(t=>{TOP=t;if(!collView&&!$("#topIn").value.trim())renderTopicHome("")}).catch(()=>{});return}
+  if(!q){el.innerHTML=planHomeHTML()+promDayHTML()+`<div class="exgrid">${cfOn()?`<button class="extile" data-cfgo="1"><b>My confessions</b><span>Build them from a scripture, subject or topic</span><span class="muted">${CF.st.length} saved</span></button>`:""}${SECT.map(x=>`<button class="extile" data-sec="${x.id}"><b>${esc(x.n)}${x.id==="phrases"&&!store.get("seenPhrases",false)||x.id==="themes"&&!store.get("seenThemes",false)||x.id==="life"&&!store.get("seenLife",false)||x.id==="healing"&&!store.get("seenHealing",false)||x.id==="plans"&&!store.get("seenPlans",false)?' <span class="newtag">New</span>':""}</b><span>${esc(x.d)}</span><span class="muted">${sectCount(x)}</span></button>`).join("")}</div><p class="muted" style="font-size:14px">Or type above to search every promise, prayer, story and topic.</p>`;if(!TOP)getJSON("topics").then(t=>{TOP=t;if(!collView&&!$("#topIn").value.trim())renderTopicHome("")}).catch(()=>{});return}
   const m=collMatches(q);
   const keys=TOP?Object.keys(TOP):[];const hit=keys.filter(k=>k.includes(q)).sort((a,b)=>(b.startsWith(q)-a.startsWith(q))||a.length-b.length).slice(0,60);
   let h="";
@@ -1041,7 +1049,7 @@ function renderTopicHome(q){collView=false;EXSEC=null;ctxTop="";if(!PROM)promLoa
 async function openRefs(title,sub,refs,titles){
   refs=refs.filter(r=>r&&expand(r).length);
   if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}
-  $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Explore</button></div><h2>${esc(title)}</h2><p class="muted" style="margin-top:0">${esc(sub)}</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs,null,titles);
+  $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Explore</button></div><h2>${esc(title)}</h2><p class="muted" style="margin-top:0">${esc(sub)}</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button>${cfOn()?`<button id="tCf">Make a confession</button>`:""}</div>`+resultList(refs,null,titles);if($("#tCf"))$("#tCf").onclick=()=>cfPick("",refs,title);
   $("#tBack").onclick=exBack;if(EXSEC)$("#tBack").textContent="‹ "+SECT.find(y=>y.id===EXSEC).n;
   ctxTop=/ passages$/.test(sub)?srcPath(secOf(title)||(EXSEC&&SECT.find(y=>y.id===EXSEC).n),title):srcPath(secOf(sub),sub,title);
   $("#tPlay").onclick=()=>setQueue(refs,true,"story",ctxTop);
@@ -1053,19 +1061,19 @@ function openItem(gi,ii){const[t,r]=COLL[gi].items[ii];const ref=parseRef(r);if(
 async function openTopic(t){collView=true;
   const refs=(TOP[t]||[]).filter(r=>expand(r).length);
   if(isApi(ver)&&!loadedRefs(refs)){$("#topBody").innerHTML=loadingHTML;try{await ensureRefs(refs)}catch(e){return apiErr(e,$("#topBody"))}}window.scrollTo({top:$("#topBody").offsetTop-80});
-  $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Topics</button></div><h2>${esc(t[0].toUpperCase()+t.slice(1))}</h2><p class="muted" style="margin-top:0">${refs.length} passages, most helpful first.</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button></div>`+resultList(refs);
+  $("#topBody").innerHTML=`<div class="row"><button id="tBack">‹ Topics</button></div><h2>${esc(t[0].toUpperCase()+t.slice(1))}</h2><p class="muted" style="margin-top:0">${refs.length} passages, most helpful first.</p><p id="prepStat" class="muted" style="font-size:13px"></p><div class="row"><button class="pri" id="tPlay">Play all</button><button id="tSave">Save as playlist</button>${cfOn()?`<button id="tCf">Make a confession</button>`:""}</div>`+resultList(refs);if($("#tCf"))$("#tCf").onclick=()=>cfPick("",refs,t[0].toUpperCase()+t.slice(1));
   $("#tBack").onclick=exBack;if(EXSEC)$("#tBack").textContent="‹ "+SECT.find(y=>y.id===EXSEC).n;
   ctxTop=srcPath("Popular topics",t[0].toUpperCase()+t.slice(1));$("#tPlay").onclick=()=>setQueue(refs,true,"story",ctxTop);
   $("#tSave").onclick=()=>{lists.push({name:t[0].toUpperCase()+t.slice(1),refs});saveLists();renderLists();toast("Saved as a playlist")};
   prepareRefs(refs,true,1,"#prepStat");
 }
-$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item],[data-prom],[data-pc],[data-sec],[data-plp],[data-fph]");if(!b)return;if(b.dataset.fph){$("#sIn").value=b.dataset.fph;$("#sMode").value="phrase";$("nav.tabs button[data-t=search]").click();$("#sForm").requestSubmit();return}if(b.dataset.plp){plPlay(b.dataset.plp,+b.dataset.pld);return}if(b.dataset.sec){renderSection(b.dataset.sec);return}if(b.dataset.prom){renderPromises();return}if(b.dataset.pc!=null){openPromCat(+b.dataset.pc,b.dataset.ps!=null?+b.dataset.ps:null);return}if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
+$("#topBody").onclick=e=>{const b=e.target.closest("[data-top],[data-grp],[data-item],[data-prom],[data-pc],[data-sec],[data-plp],[data-fph],[data-cfgo]");if(!b)return;if(b.dataset.cfgo){CF.pick=null;CF.open="";cfGo();return}if(b.dataset.fph){$("#sIn").value=b.dataset.fph;$("#sMode").value="phrase";$("nav.tabs button[data-t=search]").click();$("#sForm").requestSubmit();return}if(b.dataset.plp){plPlay(b.dataset.plp,+b.dataset.pld);return}if(b.dataset.sec){renderSection(b.dataset.sec);return}if(b.dataset.prom){renderPromises();return}if(b.dataset.pc!=null){openPromCat(+b.dataset.pc,b.dataset.ps!=null?+b.dataset.ps:null);return}if(b.dataset.top)openTopic(b.dataset.top);else if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}};
 $("#sBody").addEventListener("click",e=>{const b=e.target.closest("[data-grp],[data-item]");if(!b)return;tab("topics");if(b.dataset.grp!=null)openGroup(+b.dataset.grp);else{const[g,i]=b.dataset.item.split(".");openItem(+g,+i)}});
 $("#topIn").oninput=e=>renderTopicHome(e.target.value);
 
 /* ---------- search ---------- */
 $("#sForm").onsubmit=async e=>{
-  e.preventDefault();const q=$("#sIn").value.trim().toLowerCase();if(!q)return;
+  e.preventDefault();const q=$("#sIn").value.trim().toLowerCase();if(!q)return;if(await cfCode(q))return;
   const mode=phAsked(q)?"phrase":$("#sMode").value;if(mode==="mean"){semSearch(q);return}const words=q.split(/\s+/).filter(Boolean);const out=[];
   const api=isApi(ver);let SB=B;if(api){$("#sBody").innerHTML=loadingHTML;try{SB=await getJSON("kjv")}catch(err){return apiErr(err,$("#sBody"))}}
   const pq=phNorm(q),whole=pq.includes(" ");for(let b=0;b<66;b++)SB[b].forEach((ch,ci)=>ch.forEach((t,vi)=>{const l=t.toLowerCase();if(mode==="phrase"?(whole?phIn(t,pq):l.includes(q)):words.every(w=>l.includes(w)))out.push(`${b}.${ci+1}.${vi+1}`)}));
@@ -1185,6 +1193,7 @@ function paintSel(){
 $("#verses").onclick=e=>{const nb=e.target.closest("[data-note]");if(nb){e.stopPropagation();editNote(nb.dataset.note);return}const p=e.target.closest("p[data-v]");if(!p)return;const v=+p.dataset.v;
   if(!selA||selB)selA=v,selB=null;else if(v===selA)selA=null;else selB=v;paintSel();clearTimeout(warmSel.t);warmSel.t=setTimeout(warmSel,600)};
 $("#selPlay").onclick=()=>setQueue([selRef()],true,null,"Read");
+if($("#selCf"))$("#selCf").onclick=()=>cfPick("",[selRef()]);
 $("#selPart").onclick=()=>partSheet(selRef());
 $("#selRec").onclick=()=>mvSheet(selRef());
 $("#offOpen").onclick=()=>{savedView="off";store.set("savedView","off");tab("lists");renderLists()};
@@ -1271,7 +1280,7 @@ function renderChapNotes(){const el=$("#chapNotes");if(!el)return;const[b,c]=cur
 /* ---------- Saved tab: playlists, bookmarks, highlights, notes, journal, backup ---------- */
 // ---- History: what has been played, kept on this phone ----
 let hist=store.get("hist",[]);
-function histNote(f){if(store.get("histOff",false))return;const ref=queue[f.qi];if(!ref)return;const t=Date.now(),last=hist[0];
+function histNote(f){if(f.cf||store.get("histOff",false))return;const ref=queue[f.qi];if(!ref)return;const t=Date.now(),last=hist[0];
   if(last&&last.ref===ref&&t-last.t<6*36e5){last.t=t}else{hist.unshift({ref,t,v:ver});if(hist.length>500)hist.length=500}
   store.set("hist",hist);if(savedView==="hist"&&!$("#p-lists").hidden&&(!last||last.ref!==ref))renderLists()}
 function dayLabel(t){const d=new Date(t),n=new Date(),k=x=>x.toDateString();if(k(d)===k(n))return"Today";const y=new Date(n);y.setDate(n.getDate()-1);if(k(d)===k(y))return"Yesterday";return d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:d.getFullYear()===n.getFullYear()?undefined:"numeric"})}
@@ -1287,13 +1296,15 @@ function renderHistory(el){const off=store.get("histOff",false);
   hist.forEach((x,i)=>{const dl=dayLabel(x.t);if(dl!==day){html+=(day?"</ul>":"")+`<h3 style="margin:14px 0 2px;font-size:15px;color:var(--mut)">${esc(dl)}</h3><ul class="res">`;day=dl}
     const tx=textOf(x.ref);html+=`<li><div class="r">${esc(label(x.ref))} · ${esc(new Date(x.t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}))}</div><div class="t scrip">${esc(tx.length>180?tx.slice(0,180)+"…":tx)}</div><div class="acts"><button data-a="play" data-r="${x.ref}">Play again</button><button data-a="read" data-r="${x.ref}">Open chapter</button><button data-hx="${i}" aria-label="Remove from history">Remove</button></div></li>`});
   el.innerHTML=html+"</ul>";wire()}
-const SAVED=[["lists","Playlists"],["mem","Memorise"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["mv","My voice"],["off","Offline"],["backup","Backup"],["acct","Account"]];
+const SAVED=[["lists","Playlists"],["mem","Memorise"],["cf","Confessions"],["hist","History"],["bm","Bookmarks"],["hl","Highlights"],["nt","Notes"],["journal","Journal"],["mv","My voice"],["off","Offline"],["backup","Backup"],["acct","Account"]];
 function renderLists(){
-  $("#savedNav").innerHTML=SAVED.map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}${k==="mem"&&memDueN()?` · ${memDueN()}`:""}</button>`).join("");
+  if(savedView==="cf"&&!cfOn())savedView="lists";
+  $("#savedNav").innerHTML=SAVED.filter(x=>x[0]!=="cf"||cfOn()).map(([k,n])=>`<button data-sv="${k}" aria-pressed="${savedView===k}">${n}${k==="mem"&&memDueN()?` · ${memDueN()}`:""}</button>`).join("");
   $("#savedNav").querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{savedView=b.dataset.sv;store.set("savedView",savedView);openList=-1;renderLists()});
   if(savedView==="lists")return renderPlaylists();
   const el=$("#lBody");
   if(savedView==="mem")return memRender(el);
+  if(savedView==="cf")return cfRender(el);
   if(savedView==="hist")return renderHistory(el);
   if(savedView==="acct")return syRender(el);
   if(savedView==="mv")return mvRender(el);
@@ -1321,7 +1332,7 @@ function hlGroups(){const ks=Object.keys(marks.hl).map(k=>P(k)).sort((x,y)=>x[0]
   return out.map(g=>({k:g.k,ref:g.s.join(".")+(g.e[2]!==g.s[2]?"-"+g.e.join("."):"")}))}
 
 /* ---------- backup and restore ---------- */
-async function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,history:hist,plans:PL.st,memorise:MEM.st,settings:keep,translation:ver,where:cur,recordings:await mvExport()};
+async function backupSave(){const keep=Object.assign({},opt);const data={app:"WordAbide",format:1,version:APP_VER,saved:new Date().toISOString(),lists,marks,journal,history:hist,plans:PL.st,memorise:MEM.st,...(cfOn()?{confessions:CF.st}:{}),settings:keep,translation:ver,where:cur,recordings:await mvExport()};
   const blob=new Blob([JSON.stringify(data,null,1)],{type:"application/json"}),name=`WordAbide backup ${new Date().toISOString().slice(0,10)}.json`;
   const done=()=>{store.set("lastBackup",Date.now());if(savedView==="backup")renderLists()};
   if(NATIVE){let u="";try{u=WordAbideNative.saveFile(name,"application/json",JSON.stringify(data,null,1))}catch(e){}if(u){done();toast("Backup saved to your Downloads folder")}else toast("Couldn't save the backup");return}
@@ -1335,6 +1346,7 @@ async function backupLoad(f){let d;try{d=JSON.parse(await f.text())}catch(e){toa
   $("#rsOk").onclick=async()=>{if(Array.isArray(d.recordings))await mvImport(d.recordings);
     for(const l of d.lists||[]){if(!l||!Array.isArray(l.refs))continue;const ex=lists.find(x=>x.name===l.name);if(ex)l.refs.forEach(r=>{if(!ex.refs.includes(r))ex.refs.push(r)});else lists.push({name:String(l.name||"Playlist"),refs:l.refs.slice()})}
     if(d.plans&&typeof d.plans==="object")for(const k in d.plans)if(!PL.st[k])PL.st[k]=d.plans[k];if(d.memorise&&typeof d.memorise==="object")for(const k in d.memorise)if(!MEM.st[k])MEM.st[k]=d.memorise[k];
+    if(cfOn()&&Array.isArray(d.confessions)){const ids=new Set(CF.st.map(c=>c.id));CF.st=CF.st.concat(cfClean(d.confessions).filter(c=>!ids.has(c.id)));cfSave()}
     const m=d.marks||{};Object.assign(marks.hl,m.hl||{});Object.assign(marks.bm,m.bm||{});Object.assign(marks.nt,m.nt||{});
     const ids=new Set(journal.map(j=>j.id));const hk=new Set(hist.map(x=>x.ref+"|"+x.t));for(const x of d.history||[])if(x&&x.ref&&!hk.has(x.ref+"|"+x.t))hist.push(x);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);store.set("hist",hist);for(const j of d.journal||[])if(j&&j.id&&!ids.has(j.id))journal.push(j);journal.sort((a,b)=>b.t-a.t);
     if(d.settings&&typeof d.settings==="object"){for(const k of Object.keys(opt))if(d.settings[k]!=null&&typeof d.settings[k]===typeof opt[k])opt[k]=d.settings[k];store.set("opt",opt)}
@@ -1495,8 +1507,8 @@ $("#selStudy").onclick=()=>{if(ver!=="kjv"){toast("Word study uses the KJV. Swit
 const SYNC_URL="https://wordabide-sync.fobanks.workers.dev";
 const LOCALDEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const SY={url:(LOCALDEV&&store.get("syUrlTest",""))||SYNC_URL,user:store.get("syUser",""),token:store.get("syToken",""),dek:null,ver:store.get("syVer",0),base:store.get("syBase",null),busy:false,again:false,t:0,last:store.get("syLast",0),err:"",applying:false};
-const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","av","sv","pst","mus","musv"];
-const SY_KEYS=new Set(["azKey","azReg","azCap","azUse","azSync","gCap","gCapFrom","gUse","gkey","gsync","plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue"]);
+const SY_OPT=["rep","by","gap","loop","rate","sleep","say","pitch","focus","aiv","gv","av","sv","pst","mus","musv","cfs"];
+const SY_KEYS=new Set(["azKey","azReg","azCap","azUse","azSync","gCap","gCapFrom","gUse","gkey","gsync","plans","mem","lists","marks","journal","hist","histOff","opt","stRecent","remTime","queue","cf","cfOn"]);
 const ENC=new TextEncoder();
 const hexOf=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");
 function b64(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
@@ -1547,6 +1559,7 @@ function syFlat(){const m={};
   if(store.get("gsync",false))m.gk=JSON.stringify({k:CL.key,e:opt.eng==="cloud"});
   if(AZ.use.n>0)m["au:"+CL.dev]=JSON.stringify(AZ.use);if(store.get("azCap",null)!=null)m.acap=JSON.stringify(+store.get("azCap",AZCAP));
   if(store.get("azSync",false))m.ak=JSON.stringify({k:AZ.key,r:azReg(),e:opt.eng==="ng"});
+  if(cfOn()){m["ft:cf"]="1";CF.st.forEach(c=>m["cf:"+c.id]=JSON.stringify(c))}
   if(queue.length)m.pos=JSON.stringify({q:queue,p:pos});return m}
 // Combines this device's changes and the account's, using the last synced copy to tell additions from deletions.
 function syMerge(base,loc,rem){const first=!Object.keys(base).length,out={};for(const k of new Set([...Object.keys(base),...Object.keys(loc),...Object.keys(rem)])){const b=base[k],l=loc[k],r=rem[k];
@@ -1562,6 +1575,7 @@ function syApply(m){SY.applying=true;try{
     else if(k.startsWith("j:"))journal.push(JSON.parse(v));else if(k.startsWith("h:"))hist.push(JSON.parse(v));else if(k.startsWith("pl:"))PL.st[k.slice(3)]=JSON.parse(v);else if(k.startsWith("mm:"))MEM.st[k.slice(3)]=JSON.parse(v);else if(k.startsWith("o:")&&SY_OPT.includes(k.slice(2)))opt[k.slice(2)]=JSON.parse(v)}
   journal.sort((a,b)=>b.t-a.t);hist.sort((a,b)=>b.t-a.t);hist=hist.slice(0,500);
   if(m.stRecent)ST.recent=JSON.parse(m.stRecent);
+  {const on=m["ft:cf"]==="1",was=cfOn();if(on||was){CF.st=on?cfClean(Object.keys(m).filter(k=>k.startsWith("cf:")).map(k=>{try{return JSON.parse(m[k])}catch(e){return null}})):[];store.set("cf",CF.st);store.set("cfOn",on?SY.user:"");if(on!==was)setTimeout(cfUI,0)}}
   cleanData();
   try{gkApply(m.gk)}catch(e){}
   try{akApply(m.ak);if(m.acap&&[0,250000,480000].includes(+JSON.parse(m.acap)))store.set("azCap",+JSON.parse(m.acap));
@@ -1570,7 +1584,7 @@ function syApply(m){SY.applying=true;try{
   try{const o={};for(const k in m)if(k.startsWith("gu:")&&k.slice(3)!==CL.dev){const v=JSON.parse(m[k]);if(v&&typeof v.m==="string"&&Number.isFinite(+v.n))o[k.slice(3)]={m:v.m.slice(0,7),n:Math.max(0,+v.n)}}CL.others=o;store.set("gOthers",o);gStatus()}catch(e){}
   store.set("lists",lists);store.set("marks",marks);store.set("journal",journal);store.set("hist",hist);store.set("opt",opt);store.set("stRecent",ST.recent);store.set("plans",PL.st);store.set("mem",MEM.st);try{carPush()}catch(e){}
   if(m.histOff)store.set("histOff",JSON.parse(m.histOff));if(m.remTime){const rt=JSON.parse(m.remTime);if(typeof rt==="string"&&/^\d{2}:\d{2}$/.test(rt))store.set("remTime",rt)}
-  if(m.pos&&!playing){const p=JSON.parse(m.pos);p.q=(Array.isArray(p.q)?p.q:[]).filter(okRef);p.p=Math.max(0,cNum(p.p)|0);if(JSON.stringify(p.q)!==JSON.stringify(queue)||p.p!==pos){queue=p.q;store.set("queue",queue);buildFlat();pos=Math.min(p.p,Math.max(0,flat.length-1));store.set("pos",pos);renderQueue();showNow()}}
+  if(m.pos&&!playing){const p=JSON.parse(m.pos);p.q=(Array.isArray(p.q)?p.q:[]).filter(okQ);p.p=Math.max(0,cNum(p.p)|0);if(JSON.stringify(p.q)!==JSON.stringify(queue)||p.p!==pos){queue=p.q;store.set("queue",queue);buildFlat();pos=Math.min(p.p,Math.max(0,flat.length-1));store.set("pos",pos);renderQueue();showNow()}}
   for(const k in om)if(opt[k]!==undefined&&$(om[k]))$(om[k]).value=opt[k];if(opt.rep&&$("#oRep"))$("#oRep").value=opt.rep;if(opt.by&&$("#oBy"))$("#oBy").value=opt.by;
   if(!$("#p-lists").hidden)renderLists();showChapter(cur[0],cur[1]);renderToday();
 }finally{SY.applying=false}}
@@ -1578,9 +1592,13 @@ function syStatus(){if(savedView==="acct"&&!$("#p-lists").hidden&&!$("#syForm"))
 async function sySync(){if(!SY.token||!SY.dek)return;if(SY.busy){SY.again=true;return}if(!navigator.onLine){SY.err="offline";return}
   SY.busy=true;
   try{for(let tries=0;tries<4;tries++){
-    const base=SY.base||{},loc=syFlat(),pr=await syCall("/pull",{token:SY.token,since:SY.ver});SY.own=!!pr.own;
+    let base=SY.base||{};const loc=syFlat(),isCf=k=>k==="ft:cf"||k.startsWith("cf:"),noCf=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!isCf(k)));
+    // A copy of WordAbide too old to know about confessions drops them when it syncs. That isn't a deletion, so
+    // whichever side still has them wins.
+    const heal=!loc["ft:cf"]&&!!base["ft:cf"];if(heal)base=noCf(base);
+    const pr=await syCall("/pull",{token:SY.token,since:heal?0:SY.ver});SY.own=!!pr.own;
     let merged=loc,server=base;
-    if(pr.blob){server=await syOpen(pr.blob);merged=syMerge(base,loc,server);if(!syEq(merged,loc))syApply(merged)}
+    if(pr.blob){server=await syOpen(pr.blob);if(loc["ft:cf"]&&!server["ft:cf"])base=noCf(base);merged=syMerge(base,loc,server);if(!syEq(merged,loc))syApply(merged)}
     else if(pr.ver<SY.ver)server={};
     if(syEq(merged,server)&&(pr.ver>0||!Object.keys(merged).length)){SY.ver=pr.ver;SY.base=merged;break}
     try{const ps=await syCall("/push",{token:SY.token,base:pr.ver,blob:await sySeal(merged)});SY.ver=ps.ver;SY.base=merged;break}
@@ -1590,8 +1608,8 @@ async function sySync(){if(!SY.token||!SY.dek)return;if(SY.busy){SY.again=true;r
   finally{SY.busy=false;syStatus();if(SY.again){SY.again=false;syLater(1500)}}}
 function syLater(ms=4000){if(!SY.token)return;clearTimeout(SY.t);SY.t=setTimeout(sySync,ms)}
 {const set0=store.set;store.set=(k,v)=>{set0(k,v);if(SY_KEYS.has(k)&&!SY.applying)syLater()}}
-async function syStart(name,token,dek){SY.user=name;SY.token=token;SY.dek=dek;store.set("syUser",name);store.set("syToken",token);store.set("syDek",b64(dek))}
-function syForget(){SY.token="";SY.dek=null;SY.base=null;SY.ver=0;["syToken","syDek","syBase","syVer","syLast"].forEach(k=>{try{localStorage.removeItem("abide."+k)}catch(e){}})}
+async function syStart(name,token,dek){setTimeout(()=>{try{cfUI()}catch(e){}},0);SY.user=name;SY.token=token;SY.dek=dek;store.set("syUser",name);store.set("syToken",token);store.set("syDek",b64(dek))}
+function syForget(){SY.token="";SY.dek=null;SY.base=null;SY.ver=0;["syToken","syDek","syBase","syVer","syLast"].forEach(k=>{try{localStorage.removeItem("abide."+k)}catch(e){}});try{CF.pick=CF.ed=null;CF.open="";cfDraftSave();cfUI()}catch(e){}}
 async function syRestore(){const d=store.get("syDek","");if(SY.token&&d){try{SY.dek=unb64(d)}catch(e){syForget()}}}
 const agoTxt=t=>{if(!t)return"not yet";const s=(Date.now()-t)/1000;return s<60?"just now":s<3600?Math.round(s/60)+" min ago":s<86400?Math.round(s/3600)+" h ago":new Date(t).toLocaleDateString("en-GB")};
 function syRender(el){
@@ -1652,7 +1670,7 @@ function syNewCode(){syAsk("New recovery code","<p>This replaces your old recove
   const o=await syDerive($("#nc0").value,SY.user,PW_ITER),code=syCode(),r=await syDerive(syCodeNorm(code),SY.user,RC_ITER);
   await syCall("/newcode",{token:SY.token,auth:o.auth,rec:r.auth,wrapRec:await syWrap(r.key,SY.dek)});syShowCode(code,false)})}
 function sySignOut(){sheet(`<h2>Sign out?</h2><p>Your things stay saved in your account. On this phone:</p><div class="row"><button class="pri" id="soKeep">Sign out, keep them on this phone</button><button id="soWipe">Sign out and remove them from this phone</button></div><div class="row"><button data-close>Cancel</button></div>`);
-  const out=async wipe=>{try{await syCall("/logout",{token:SY.token})}catch(e){}syForget();if(wipe){SY.applying=true;lists=[];marks={hl:{},bm:{},nt:{}};journal=[];hist=[];["lists","marks","journal","hist"].forEach(k=>store.set(k,k==="marks"?marks:[]));SY.applying=false}closeSheet();renderLists();showChapter(cur[0],cur[1]);toast("Signed out")};
+  const out=async wipe=>{try{await syCall("/logout",{token:SY.token})}catch(e){}syForget();if(wipe){SY.applying=true;lists=[];marks={hl:{},bm:{},nt:{}};journal=[];hist=[];["lists","marks","journal","hist","cf"].forEach(k=>store.set(k,k==="marks"?marks:[]));CF.st=[];store.set("cfOn","");SY.applying=false}closeSheet();renderLists();showChapter(cur[0],cur[1]);toast("Signed out")};
   $("#soKeep").onclick=()=>out(false);$("#soWipe").onclick=()=>out(true)}
 function syDelete(){syAsk("Delete your account?","<p>This permanently deletes your account and everything saved in it online. It can't be undone. The copy on this phone stays until you remove it.</p>","Delete my account",`<label>Your password<input type="password" id="da0" autocomplete="current-password" required></label>`,async()=>{
   const o=await syDerive($("#da0").value,SY.user,PW_ITER);await syCall("/delete",{token:SY.token,auth:o.auth});syForget();SY.user="";store.set("syUser","");closeSheet();renderLists();toast("Account deleted")})}
@@ -1672,7 +1690,7 @@ async function mvLoad(){try{const d=await idb();await new Promise(res=>{const q=
 async function mvDel(k){try{const d=await idb();await new Promise(r=>{const t=d.transaction("mv","readwrite");t.objectStore("mv").delete(k);t.oncomplete=r;t.onerror=r})}catch(e){}MV.keys.delete(k);MV.cache.delete(k)}
 async function mvAll(){try{const d=await idb();return await new Promise(res=>{const out=[];const q=d.transaction("mv").objectStore("mv").openCursor();q.onsuccess=()=>{const c=q.result;if(c){out.push([c.key,c.value]);c.continue()}else res(out)};q.onerror=()=>res(out)})}catch(e){return[]}}
 // The recording to use for this verse: an exact part first, then the whole verse.
-function mvFor(f){if(!f||!mvOn()||audioRule()!=="full"||!MV.keys.size)return null;const qr=queue[f.qi];
+function mvFor(f){if(!f||f.cf||!mvOn()||audioRule()!=="full"||!MV.keys.size)return null;const qr=queue[f.qi];
   if(qr&&partOf(qr)&&MV.keys.has(mvKey(qr)))return mvKey(qr);const k=mvKey(vkey(f.b,f.c,f.v));return MV.keys.has(k)?k:null}
 function sayOrPlay(f,t,done){const k=mvFor(f);if(k)return mvPlay(k,t,done);if(nrOn()){const x=nrFor(f);if(x){nrPlay.sv=0;return nrPlay(x,t,done)}}speak(t,done)}
 async function mvBuf(k){if(MV.cache.has(k))return MV.cache.get(k);const r=await idbGet(k,"mv");if(!r||!r.blob)throw new Error("recording missing");ensureCtx();
@@ -1895,7 +1913,7 @@ function carPull(){if(!NATIVE||typeof WordAbideNative.carDone!=="function")retur
 const NR={ix:null,el:null,url:null,sec:null,have:new Set(),timer:null};
 async function nrIndex(){if(!NR.ix)try{NR.ix=await getJSON("narrator")}catch(e){}return NR.ix}
 const nrOn=()=>opt.eng==="narr";
-function nrFor(f){if(!f||!NR.ix||ver!=="kjv"||f.part)return null;const c=NR.ix.v[f.b]&&NR.ix.v[f.b][f.c];return (c&&c[f.v-1])||null}
+function nrFor(f){if(!f||f.cf||!NR.ix||ver!=="kjv"||f.part)return null;const c=NR.ix.v[f.b]&&NR.ix.v[f.b][f.c];return (c&&c[f.v-1])||null}
 async function nrLoadHave(){try{const d=await idb();const keys=await new Promise(r=>{const q=d.transaction("f").objectStore("f").getAllKeys();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])});NR.have=new Set(keys.filter(k=>typeof k==="string"&&k.startsWith("nr:")).map(k=>k.slice(3)))}catch(e){}}
 async function nrSrc(sec){if(NR.sec===sec&&NR.url)return NR.url;
   if(NR.url&&NR.url.startsWith("blob:"))URL.revokeObjectURL(NR.url);
@@ -2038,12 +2056,173 @@ function cleanData(){
   marks={hl,bm,nt};
   const seen=new Set();journal=(Array.isArray(journal)?journal:[]).filter(j=>j&&typeof j==="object"&&typeof j.id==="string"&&/^[\w-]{1,40}$/.test(j.id)&&!seen.has(j.id)&&seen.add(j.id)).map(j=>({id:j.id,t:cNum(j.t),about:cStr(j.about,200),x:cStr(j.x,50000)}));
   hist=(Array.isArray(hist)?hist:[]).filter(x=>x&&okRef(x.ref)).map(x=>({ref:x.ref,t:cNum(x.t),v:cStr(x.v,12)})).slice(0,500);
-  queue=(Array.isArray(queue)?queue:[]).filter(okRef);
+  queue=(Array.isArray(queue)?queue:[]).filter(okQ);
   ST.recent=(Array.isArray(ST.recent)?ST.recent:[]).filter(k=>typeof k==="string"&&/^[HG]\d{1,4}$/.test(k)).slice(0,12);
   for(const k of Object.keys(opt))if(!["string","number","boolean"].includes(typeof opt[k]))delete opt[k];
   const rt=store.get("remTime","07:00");if(typeof rt!=="string"||!/^\d{2}:\d{2}$/.test(rt))set0Store("remTime","07:00");
 }
 function set0Store(k,v){try{localStorage.setItem("abide."+k,JSON.stringify(v))}catch(e){}}
+/* ---------- Confessions: first-person statements built from a scripture, subject or topic ----------
+   Shown only for accounts that have the feature switched on. The switch and the confessions live in the
+   account's encrypted data, so they follow the person to every device and nobody else sees them. */
+const CF={st:store.get("cf",[]),ed:store.get("cfDraft",null),open:"",pick:null,data:null};
+const cfOn=()=>{try{return !!SY.token&&!!SY.user&&store.get("cfOn","")===SY.user}catch(e){return false}};
+const CF_TOK=/^cf!([\w-]{1,40})(?:!(\d{1,3}))?$/;
+const cfTok=r=>typeof r==="string"&&r.startsWith("cf!")?CF_TOK.exec(r):null;
+const cfGet=id=>CF.st.find(c=>c.id===id);
+const cfOfTok=r=>{const m=cfTok(r);return m&&cfOn()?cfGet(m[1]):null};
+const okQ=r=>okRef(r)||!!cfOfTok(r);
+function cfClean(a){const seen=new Set();return (Array.isArray(a)?a:[]).filter(c=>c&&typeof c==="object"&&typeof c.id==="string"&&/^[\w-]{1,40}$/.test(c.id)&&!seen.has(c.id)&&seen.add(c.id)).map(c=>({id:c.id,n:cStr(c.n,120)||"My confession",t:cNum(c.t),l:(Array.isArray(c.l)?c.l:[]).filter(x=>x&&typeof x.x==="string"&&x.x.trim()).map(x=>({x:x.x.trim().slice(0,1000),r:okRef(x.r)?x.r:""})).slice(0,200)})).filter(c=>c.l.length).sort((x,y)=>y.t-x.t).slice(0,500)}
+function cfSave(){CF.st=cfClean(CF.st);store.set("cf",CF.st)}
+function cfDraftSave(){if(CF.ed)store.set("cfDraft",CF.ed);else try{localStorage.removeItem("abide.cfDraft")}catch(e){}}
+// The buttons outside Saved that belong to this feature.
+function cfUI(){const on=cfOn();if($("#selCf"))$("#selCf").hidden=!on;if(!on&&queue.some(cfTok)){if(playing&&CFP.on)stop();queue=queue.filter(r=>!cfTok(r));store.set("queue",queue);if(B){buildFlat();pos=Math.min(pos,Math.max(0,flat.length-1));renderQueue();showNow()}}
+  if(!collView&&!$("#topIn").value.trim())renderTopicHome("")}
+// After an edit, what's in the player follows the new words.
+function cfTouch(){if(!queue.some(cfTok))return;if(playing)stop();queue=queue.filter(okQ);store.set("queue",queue);buildFlat();pos=Math.min(pos,Math.max(0,flat.length-1));rep=0;renderQueue();showNow()}
+// Typing the code in Search switches the feature on for the account that is signed in.
+const CF_CODE=/^confess-[a-z0-9]{4}-[a-z0-9]{4}$/,CF_HASH="4b3b20c549ccbff066db8cfa02f804c7c9d4d586be83784ff1362f121dd7f02f";
+async function cfCode(q){if(!CF_CODE.test(q))return false;const h=hexOf(new Uint8Array(await crypto.subtle.digest("SHA-256",ENC.encode("wordabide:"+q))));if(h!==CF_HASH)return false;
+  $("#sIn").value="";if(!SY.token||!SY.dek){toast("Sign in first (Saved › Account), then enter the code again");return true}
+  store.set("cfOn",SY.user);cfUI();cfGo();toast("Confessions are on for your account");return true}
+function cfGo(){savedView="cf";store.set("savedView","cf");tab("lists");renderLists();window.scrollTo({top:$("#p-lists").offsetTop-80})}
+async function cfData(){if(!CF.data)CF.data=await getJSON("confess");if(!PROM)try{await promLoad()}catch(e){}if(!TOP)try{TOP=await getJSON("topics")}catch(e){}CF.kjv=await getJSON("kjv");
+  if(!CF.by){CF.by=new Map();CF.data.forEach(g=>g.l.forEach(([x,r])=>{const k=r.split("-")[0];if(!CF.by.has(k))CF.by.set(k,[]);if(!CF.by.get(k).some(y=>y[0]===x))CF.by.get(k).push([x,r])}))}return CF.data}
+// ---- turning a KJV verse into a first-person draft. Only when the grammar is clear; otherwise the verse is left as written. ----
+const CF_NO=/\b(curse[ds]?|cursing|perish\w*|slay|slain|sl[ae]w|smit\w*|smote|hypocrit\w*|woe|whor\w*|harlot\w*|adulter\w*|fornicat\w*|wrath|dead|die[sd]?|dieth|damn\w*|damnation|hell|desolat\w*|destroy\w*|destruction|consum\w*|plague\w*|murder\w*|kill\w*|abomination\w*|vengeance|torment\w*|captivity|naked\w*|dung|fool\w*|liar\w*|wicked\w*|unclean|blood|sword|pestilence|famine|hate[dsth]*|shame|rebuk\w*|backslid\w*|reprobate|judgment|devour\w*|cast out|cut off|punish\w*|evil|sinners?|iniquit\w*|grave|mourn|weep|backbit\w*|strife|lust\w*|tribulation|persecut\w*|condemn\w*|sorrow|rebel\w*|believe not|deny|denied|forget\w*|egypt|bondage|strangers?|tents|false|beware|know not|not know|(him|me|it|us|you|them) not)\b/i;
+const CF_SAY=/\b(said|saith|saying|answered|spake|asked|told|replied)\b/i;
+// "¤" stands for "I" meaning you, kept apart from an "I" that is God or Jesus speaking.
+const CF_V="trust|commit|cast|delight|rest|wait|rejoice|submit|resist|seek|ask|pray|walk|stand|hold fast|put on|give thanks|praise|bless|love|serve|follow|draw nigh|set|lift up|keep|hearken|acknowledge|honour|sing|make|abide|come|watch|remember|look|call|forgive|cease|take|lay hold|fight|repent|bring|continue|turn|know|believe|hear|consider|prove|receive|learn|go|give|exalt|worship|wash|stir up|let go|knock|grow|humble|ponder|sow|desire|lean not";
+const cfStem=s=>/^(com|giv|lov|tak|mak|hav|believ|liv|receiv|serv|ris|driv|writ|us|los|forgiv|desir|prepar|observ|li|di)$/.test(s)?s+"e":/(.)\1$/.test(s)&&!/(ll|ss|ff)$/.test(s)?s.slice(0,-1):s;
+function cfLead(t){ // commands become statements: "Fear not" and "Trust in the LORD"
+  t=t.replace(/\b(neither |nor )?fear (thou |ye )?not\b/gi,(m,n)=>(n||"")+"¤ will not fear").replace(/\b(be|be thou|be ye) not (therefore )?(afraid|dismayed|weary|discouraged|troubled|conformed|overcome)\b/gi,"¤ am not $3").replace(/\bneither be (thou |ye )?(afraid|dismayed|discouraged|troubled)\b/gi,"neither am ¤ $2")
+   .replace(/(^|[.;:,] )(and |but |therefore |wherefore )?be (thou |ye )?(also |therefore )?(strong|still|glad|of good cheer|of good courage|thankful|patient|sober|holy|kind|filled|transformed|renewed|perfect|merciful|content|stedfast)\b/gi,(m,p,c,a,b,w)=>`${p}${c||""}¤ am ${w}`);
+  t=t.replace(new RegExp(`\\b(${CF_V}) (ye|thou|we)\\b( therefore)?`,"gi"),(m,v,p,f)=>`¤ ${v.toLowerCase()}${f||""}`);
+  return t.replace(new RegExp(`(^|[.;:] )(and |but |therefore |wherefore )?(${CF_V})( therefore)?\\b(?! (I|¤|me|is|are|was|were|shall|hath)\\b)`,"gi"),(m,p,c,v,f)=>`${p}${c?c.toLowerCase():""}¤ ${v.toLowerCase()}${f||""}`)}
+function cfMe(t){const I="¤",R=(a,b)=>{t=t.replace(a,b)};
+  R(/\bmore than conquerors\b/g,"more than a conqueror");R(/\bjoint-heirs\b/g,"a joint-heir");R(/\bheirs of God\b/g,"an heir of God");R(/\b(your|our) sakes\b/g,"$1 sake");
+  R(/\b(shalt|shall) (thou|ye|we)\b/gi,`shall ${I}`);R(/\b(art thou|are ye|are we)\b/gi,`am ${I}`);R(/\b(hast thou|have ye|have we)\b/gi,`have ${I}`);R(/\bwilt thou\b/gi,`will ${I}`);
+  R(/\b(thou|ye) (shalt|shall)\b/gi,`${I} shall`);R(/\b(thou art|ye are|we are)\b/gi,`${I} am`);R(/\b(thou hast|ye have)\b/gi,`${I} have`);R(/\bthou wilt\b/gi,`${I} will`);R(/\b(thou wast|ye were|we were)\b/gi,`${I} was`);R(/\bthou mayest\b/gi,`${I} may`);R(/\bthou canst\b/gi,`${I} can`);R(/\bthou (doest|dost)\b/gi,`${I} do`);R(/\bthou be\b/gi,`${I} be`);
+  R(/\bthou (also |always |ever )?([a-z]+?)(?:e)?st\b/gi,(m,a,s)=>`${I} ${a||""}${cfStem(s)}`);
+  R(/\b(thyself|yourselves|yourself|ourselves)\b/gi,"myself");R(/\b(thine|your|our) own\b/gi,"my own");R(/\b(is|are|be) thine\b/gi,"$1 mine");R(/\b(yours|ours)\b/gi,"mine");R(/\b(thy|thine|your|our)\b/gi,"my");
+  R(/\b(thou|ye|we)\b/gi,I);R(/\b(thee|you|us)\b/gi,"me");R(/\bshalt\b/g,"shall");
+  R(/\bmy hearts and minds\b/g,"my heart and mind");for(const[a,b]of[["hearts","heart"],["minds","mind"],["bodies","body"],["souls","soul"],["spirits","spirit"]])R(new RegExp(`\\bmy (mortal |own )?${a}\\b`,"g"),`my $1${b}`);
+  R(/(¤ am|am ¤|am ¤ now|now am ¤|¤ am all|called|become|be) (all )?(the )?(sons|children) of God\b/g,(m,a)=>a.replace(" all","")+" a child of God");
+  R(/\b(then|so|there|thus) shall ¤/gi,"$1 ¤ shall");
+  R(/\bwill not ¤/gi,"¤ will not");
+  return t}
+function cfGod(t,who){ // God or Jesus speaking: "I will uphold thee" becomes "God will uphold me". Null when a verb would need guessing.
+  let n=0;const fix={am:"is",have:"has",do:"does"},N=()=>n++?"he":who;
+  t=t.replace(/\b(am|will|have|shall|do|was|did) I\b/g,(m,v)=>(fix[v]||v)+" §").replace(/\bI (also |even )?(am|will|have|shall|do|was|did|had|would)\b/g,(m,a,v)=>`§ ${a||""}${fix[v]||v}`);
+  if(/\bI\b/.test(t))return null;return t.replace(/\b(mine own|my own)\b/gi,"his own").replace(/\b(my|mine)\b/gi,"his").replace(/\bmyself\b/gi,"himself").replace(/\bme\b/g,"him").replace(/§/g,N)}
+// Places where "thou" is God being spoken to, or a person other than God says "I".
+const CF_PRAY={1:[15,32,33],3:[11,14],8:[2],9:[7,22],10:[8],12:[17,29],13:[6,14,20],15:[1,9],22:[12,25,26,37,38,53,63,64],23:[1,10,12,15,17,18,20,32],28:[1],32:[7],39:[6],41:[1,2,11],42:[17],43:[4],65:[4,5,11,15,16]};
+function cfDraft(b,c,v,t){
+  t=String(t||"").replace(/[()\[\]]/g,"").replace(/’/g,"'").replace(/æ/g,"ae").replace(/Æ/g,"Ae").replace(/, saith the LORD( of hosts| God| thy God)?/gi,"").replace(/\bverily\b,? ?/gi,"").trim();
+  const you=/\b(thou|thee|thy|thine|ye|you|your|yours)\b/i.test(t),we=/\b(we|us|our|ours)\b/i.test(t),me=/\b(I|me|my|mine)\b/.test(t);
+  if(b===56||b===43&&!you||/\bcanst\b|\bson of david\b|^(Children|Little children|Servants|Wives|Husbands|Israel|Hear)\b|, little children/i.test(t))return null;
+  if(CF_NO.test(t)||CF_SAY.test(t)||/\?/.test(t)||!you&&!we)return null;
+  if(you){if((CF_PRAY[b]||[]).includes(c)||[24,26,31,34].includes(b)||b===17||b===18&&![37,91,121,128].includes(c)||/\bO (LORD|God|Lord|my God)\b|\bthou, LORD\b|\bAh,? Lord\b/.test(t))return null;
+    if(!me&&b<39&&![4,5,18,19].includes(b)&&!/\b(LORD|God)\b/.test(t))return null}
+  if(/\bO [A-Z]?[a-z]+\b/.test(t)||/\b(any|some|one|all|each|every one|many|both|certain) of (you|us)\b|\b(you|us|ye|we) (all|both)\b|\bye (men|sons|children|prisoners|people|saints|servants|rulers|kings|heavens|which|that)\b|\bthou worm\b|\bwe which\b/i.test(t))return null;
+  if(you&&/\b(we|us|our)\b/i.test(t.replace(/\bour (Lord|God|Saviour|Father)\b/g,"")))return null; // someone speaking to others, not about them
+  let x=cfLead(t.replace(/^In all thy ways acknowledge/,"In all thy ways ¤ acknowledge").replace(/^In every thing give thanks/,"In every thing ¤ give thanks"));
+  if(me){if(!you)return null;const god=b>=22&&b<=38,jes=b>=39&&b<=42;if(!god&&!jes)return null;x=cfGod(x,jes?"Jesus":"God");if(!x)return null}
+  x=cfMe(x);
+  if(/\b(thou|thee|thy|thine|ye|you|your|hast|hadst|art|wilt|didst|dost|wast|beloved|brethren)\b/i.test(x)||/¤ (is|are|were|hath|has)\b|¤[^.;:]{0,30}\bare\b|¤ (give|make|forgive|bless|keep) me\b|\bbetween me\b|\bwill (say|arise)\b/.test(x)||/\b(one another|one to another|among me|together in one|reason together|wives|husbands|fathers|masters|servants|sons and)\b/i.test(x))return null;
+  if(/\b(?!(?:and|but|that|as|if|when|then|which|for|whom|what|so|before|after|though|because|until|till|where|than|or|whether|while|therefore|whatsoever|whithersoever|wheresoever|whosoever|am|shall|will|have|may|can|do|was|did|nor|neither|since|yet|now|also|must|should|would|could|might|lest|the|by|in|of|whereby|wherein|whereunto|how|soever|things|thing|truth|him|there|thus|God|Lord|LORD|faith|nevertheless|hereby|here|inasmuch|henceforth|not|only|even|him|her|it|them)\b)[A-Za-z]+ ¤/.test(x))return null;
+  if(/^That\b/.test(x))return null;
+  x=x.replace(/^(For|And|But|Wherefore|Therefore|Nay|Yea|Finally|Because|Behold|Howbeit|Nevertheless|Likewise)[, ]+/,"").replace(/^(for|and|but|yea|behold|lo),? /i,"").replace(/^(Then|So|Now|then|so|now),? (?!(shall|will|am|have|is|are|may|be)\b)/,"");
+  x=x.replace(/^(Who|Which|who|which) (also )?(hath|is the|was delivered|shall|gave|have)\b/,(m,a,b2,d)=>`He ${b2||""}${d==="have"?"hath":d}`).replace(/^hath\b/i,"He hath").replace(/^In whom\b/i,"In him").replace(/^By whom\b/i,"By him").replace(/^According as /i,"").replace(/^unto him that is able\b/i,"God is able").replace(/^Casting\b/i,"¤ cast").replace(/^Giving thanks\b/i,"¤ give thanks").replace(/^Looking for\b/i,"¤ look for").replace(/^Knowing\b/i,"¤ know").replace(/^Forgetting\b/i,"¤ forget");
+  if(/^(be|arise|comfort|judge|leave|grieve|whom|whose|which|who|to|unto|nor|only|even|is|blotting|rooted|teaching|being|let them|after|if|as for|not|such|this then|ever|have|having|that|what|how|o)\b/i.test(x)&&!/^Being\b.*, ¤/.test(x)&&!/^If ¤ (abide|ask|confess|know|be willing)/i.test(x)&&!/^Having\b.*, ¤/.test(x))return null;
+  x=x.replace(/¤/g,"I").replace(/\s+/g," ").trim();x=x[0].toUpperCase()+x.slice(1);x=x.replace(/[,;:]$/,".");if(!/[.!]$/.test(x))x+=".";
+  return x.length>420||x.split(" ").length<4?null:x}
+const cfVerse=(b,c,v)=>{const t=((CF.kjv[b]||[])[c-1]||[])[v-1]||"";const n=b===18&&v===1?PST[c]:0;return n&&t.length>n+1?t.slice(n).trim():t};
+// One row to choose from: the words, the verse, and how the words were made.
+function cfRowsOf(ref,subject){const out=[],[a,z]=baseRef(ref).split("-");const s=P(a),e=z?P(z):s;let[b,c,v]=s;
+  for(let g=0;g<200&&CF.kjv[b]&&CF.kjv[b][c-1];g++){const r=`${b}.${c}.${v}`,t=cfVerse(b,c,v);
+    if(t){const rd=(CF.by.get(r)||[]);if(rd.length)rd.forEach(([x,rr])=>out.push({x,r:rr,k:"r"}));
+      else{const d=cfDraft(b,c,v,t);if(d)out.push({x:d,r,k:"d"});else if(!subject)out.push({x:t.replace(/’/g,"'"),r,k:"v"});
+        else if(!CF_NO.test(t)&&!CF_SAY.test(t)&&!/\?/.test(t)&&t.length<260&&(b===18&&/\b(I|my)\b/.test(t)||/^(The LORD|God|Jesus|Christ|Blessed is|Surely)\b/.test(t)&&/\b(is|shall|will|hath|[a-z]+eth)\b/.test(t)))out.push({x:t.replace(/’/g,"'"),r,k:"v"})}}
+    if(b===e[0]&&c===e[1]&&v>=e[2])break;v++;if(v>CF.kjv[b][c-1].length){v=1;c++;if(c>CF.kjv[b].length){c=1;b++}}}
+  return out}
+const CF_STOP=new Set("a an the of for and or to in on my me i is am are over with about from god lord confession confessions scripture scriptures topic subject being be have has who what need needs want help problem problems".split(" "));
+// Word families: heal, healing and healed; faith and faithful; protect and protection.
+const cfFam=w=>{for(let i=0;i<2&&w.length>4;i++)w=w.replace(/(ings?|ness|ful|less|ers?|ions?|ity|ous|ed|es|ly|s|e)$/,"");return w};
+function cfFind(q){const full=phNorm(q),p=full.replace(/^(confessions?|scriptures?) (for|on|about|of) /,"");const ws=p.split(" ").filter(w=>w&&!CF_STOP.has(w));if(!ws.length&&p)ws.push(p);
+  const hit=(h,w)=>{const s=cfFam(w);return h.some(k=>k===w||s.length>2&&cfFam(k)===s)};
+  const score=g=>{const n=phNorm(g.n),k=(n+" "+phNorm(g.k)).split(" ");if((" "+phNorm(g.k)+" ").includes(" "+p+" ")||n===p)return 10+(n.startsWith(p)?5:0);const m=ws.filter(w=>hit(k,w)).length;return m===ws.length?5+m+(ws.some(w=>hit(n.split(" "),w))?3:0):m};
+  const gs=CF.data.map(g=>[score(g),g]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]);const top=gs.length?gs[0][0]:0;
+  const ready=[],seen=new Set();gs.filter(x=>top>=5?x[0]>=Math.max(5,top-3):true).slice(0,3).forEach(([,g])=>g.l.forEach(([x,r])=>{if(!seen.has(x)){seen.add(x);ready.push({x,r,k:"r"})}}));
+  // More from the scriptures on this subject: promises first, then collections, then topics, then the text itself.
+  const refs=[];const has=h=>ws.every(w=>hit(phNorm(h).split(" "),w));
+  (PROM||[]).forEach(c=>{const all=has(c.c);c.s.forEach(x=>{if(all||has(x.t))refs.push(...x.r)})});
+  if(ws.length){const m=collMatches(p);m.groups.slice(0,3).forEach(gi=>COLL[gi].items.forEach(i=>{const r=parseRef(i[1]);if(r)refs.push(r)}));m.items.slice(0,20).forEach(([gi,ii])=>{const r=parseRef(COLL[gi].items[ii][1]);if(r)refs.push(r)})}
+  if(TOP){const ks=Object.keys(TOP).filter(k=>k===p||ws.length&&has(k)).sort((a,b)=>(b===p)-(a===p)||a.length-b.length).slice(0,3);ks.forEach(k=>refs.push(...TOP[k].slice(0,25)))}
+  if(!ready.length&&refs.length<5&&p.length>2)for(let b=0;b<66&&refs.length<60;b++)CF.kjv[b].forEach((ch,ci)=>ch.forEach((t,vi)=>{if(refs.length<60&&phIn(t,p))refs.push(`${b}.${ci+1}.${vi+1}`)}));
+  const more=cfMore(refs,seen,40,true);return{ready,more}}
+function cfMore(refs,seen,max,subject){const d=[],w=[],got=new Set();for(const r of refs){const[a,z]=baseRef(r).split("-");if(got.has(a))continue;got.add(a);if(subject&&z){const s=P(a),e=P(z);if(s[1]!==e[1]||e[2]-s[2]>3)continue}
+    for(const x of cfRowsOf(r,subject)){if(seen.has(x.x))continue;seen.add(x.x);(x.k==="v"&&subject?w:d).push(x)}if(d.length+w.length>max*2)break}
+  return d.concat(subject?w.slice(0,12):w).slice(0,max)}
+// ---- screens, under Saved › Confessions ----
+async function cfPick(q,refs,title){const el=$("#lBody");if(!CF.ed)CF.open="";
+  if(!refs&&!q.trim()){toast("Type a scripture, a subject or a topic");return}
+  if(!$("#p-lists").hidden&&savedView==="cf")el.innerHTML='<p class="muted">Looking through the scriptures…</p>';
+  try{await cfData()}catch(e){toast("Couldn't load the confessions. Check your connection and try again.");CF.pick=null;cfGo();return}
+  let ready=[],more=[],name=title||"";
+  if(!refs){const r=parseRef(q)||parseRef(q.trim().replace(/(\d+)[ .,]+(\d+)(?=$|\s*[-–])/,"$1:$2")),exact=NAMES.some(n=>n.toLowerCase().replace(/^psalms$/,"psalm")===q.trim().toLowerCase().replace(/^psalms$/,"psalm"));if(r&&(/\d/.test(q.trim().slice(1))||exact))refs=[r]}
+  if(refs){const all=cfMore(refs,new Set(),120,false);ready=all.filter(x=>x.k==="r");more=all.filter(x=>x.k!=="r");name=name||(refs.length===1?label(refs[0]):"My confession")}
+  else{const f=cfFind(q);ready=f.ready;more=f.more;name=q.trim()[0].toUpperCase()+q.trim().slice(1)}
+  CF.pick={q:q||"",name,ready,more,on:new Set(ready.length?ready.map((x,i)=>"r"+i):refs&&more.length<=12?more.map((x,i)=>"m"+i):[])};cfGo()}
+const CF_TAG={d:"Drafted from the verse. Check the wording.",v:"The verse as written"};
+function cfRow(x,id){const on=CF.pick.on.has(id);const[b,c,v]=P(x.r.split("-")[0]);return `<li><label class="cfrow"><input type="checkbox" data-cfk="${id}"${on?" checked":""}><span><span class="t scrip" style="display:block">${esc(x.x)}</span><span class="muted" style="font-size:13px">${esc(label(x.r))}${CF_TAG[x.k]?" · "+CF_TAG[x.k]:""}</span></span></label>${x.k!=="v"?`<details class="cfver"><summary>See the verse (KJV)</summary><p class="scrip">${esc(cfWhole(x.r))}</p></details>`:""}</li>`}
+function cfWhole(r){const[a,z]=r.split("-"),s=P(a),e=z?P(z):s;const o=[];if(s[0]===e[0]&&s[1]===e[1])for(let v=s[2];v<=e[2];v++)o.push(cfVerse(s[0],s[1],v));return o.join(" ")}
+const cfForm=(q,ph)=>`<form class="row" id="cfForm"><input id="cfIn" value="${esc(q)}" placeholder="${esc(ph)}" aria-label="Scripture, subject or topic" autocomplete="off"><button class="pri">Find</button></form>`;
+function cfWire(){const f=$("#cfForm");if(f)f.onsubmit=e=>{e.preventDefault();cfPick($("#cfIn").value)}}
+function cfRender(el){if(CF.pick)return cfPickView(el);if(CF.ed)return cfEditView(el);const c=CF.open&&cfGet(CF.open);if(c)return cfOpenView(el,c);CF.open="";
+  el.innerHTML=`<h2>My confessions</h2><p class="muted" style="margin-top:0">Start with a scripture, a subject or a topic. WordAbide suggests confessions from the Word; you choose, edit and save them.</p>${cfForm("","e.g. Psalm 91:1-4, healing or favour at work")}<div class="row"><button id="cfOwn">Write my own</button></div>`
+  +(CF.st.length?`<h2>Saved</h2><ul class="res">${CF.st.map(c=>`<li style="display:flex;gap:8px;align-items:center;justify-content:space-between"><button data-cfo="${esc(c.id)}" style="flex:1;text-align:left;border:0;background:none;padding:0"><b>${esc(c.n)}</b><br><span class="muted" style="font-size:14px">${c.l.length} line${c.l.length===1?"":"s"}</span></button><button class="pri" data-cfp="${esc(c.id)}">Play</button></li>`).join("")}</ul>`:`<div class="empty muted">Confessions you save appear here, and on every device where you sign in.</div>`)+`<h2 style="margin-top:18px">Start from a subject</h2><div class="chips" id="cfSub"></div>`;
+  cfWire();$("#cfOwn").onclick=()=>{CF.ed={id:"",n:"",l:[{x:"",r:""}]};cfDraftSave();renderLists();$("#cfName").focus()};
+  el.querySelectorAll("[data-cfo]").forEach(b=>b.onclick=()=>{CF.open=b.dataset.cfo;renderLists()});el.querySelectorAll("[data-cfp]").forEach(b=>b.onclick=()=>cfPlay(b.dataset.cfp));
+  getJSON("confess").then(d=>{const s=$("#cfSub");if(s){s.innerHTML=d.map((g,i)=>`<button data-cfs="${i}">${esc(g.n)}</button>`).join("");s.querySelectorAll("button").forEach(b=>b.onclick=()=>cfPick(d[+b.dataset.cfs].n))}}).catch(()=>{})}
+function cfPickView(el){const k=CF.pick,add=CF.ed,n=()=>`${add?"Add":"Use"} ${k.on.size} ticked`;
+  el.innerHTML=`<div class="row"><button id="cfBack">‹ ${add?"Back to my confession":"My confessions"}</button></div><h2>${esc(k.name)}</h2>${cfForm(k.q,"Scripture, subject or topic")}`
+  +(k.ready.length||k.more.length?`<p class="muted" style="margin-top:0">Tick the ones you want. You can change the words next.</p>${k.ready.length?`<h3>Ready-made</h3><ul class="res">${k.ready.map((x,i)=>cfRow(x,"r"+i)).join("")}</ul>`:""}${k.more.length?`<h3>${k.ready.length?"More from the scriptures":"From the scriptures"}</h3><ul class="res">${k.more.map((x,i)=>cfRow(x,"m"+i)).join("")}</ul>`:""}<div class="cfbar"><button class="pri" id="cfUse">${n()}</button><button id="cfAll">${k.on.size===k.ready.length+k.more.length?"Untick all":"Tick all"}</button>${add?"":'<button id="cfOwn">Write my own</button>'}</div>`
+  :`<div class="empty muted">Nothing found for “${esc(k.q)}”. Try a shorter word, or a reference such as Isaiah 53:5.</div><div class="row" style="margin-top:12px"><button id="cfOwn">Write my own</button></div>`);
+  cfWire();$("#cfBack").onclick=()=>{CF.pick=null;renderLists()};
+  if($("#cfOwn"))$("#cfOwn").onclick=()=>{CF.pick=null;CF.ed={id:"",n:k.name,l:[{x:"",r:""}]};cfDraftSave();renderLists()};
+  el.querySelectorAll("[data-cfk]").forEach(b=>b.onchange=()=>{b.checked?k.on.add(b.dataset.cfk):k.on.delete(b.dataset.cfk);$("#cfUse").textContent=n()});
+  if($("#cfAll"))$("#cfAll").onclick=()=>{const all=k.on.size<k.ready.length+k.more.length;k.on.clear();el.querySelectorAll("[data-cfk]").forEach(b=>{b.checked=all;if(all)k.on.add(b.dataset.cfk)});$("#cfUse").textContent=n();$("#cfAll").textContent=all?"Untick all":"Tick all"};
+  if($("#cfUse"))$("#cfUse").onclick=()=>{const got=[...k.ready.map((x,i)=>["r"+i,x]),...k.more.map((x,i)=>["m"+i,x])].filter(([id])=>k.on.has(id)).map(([,x])=>({x:x.x,r:x.r}));if(!got.length){toast("Tick at least one first");return}
+    if(add)CF.ed.l=CF.ed.l.filter(x=>x.x.trim()).concat(got);else CF.ed={id:"",n:k.name,l:got};CF.pick=null;cfDraftSave();renderLists();window.scrollTo({top:$("#p-lists").offsetTop-80})}}
+function cfEditView(el){const d=CF.ed;
+  el.innerHTML=`<h2>${d.id?"Edit confession":"New confession"}</h2><label class="cflab">Name<input id="cfName" value="${esc(d.n)}" maxlength="120" placeholder="e.g. Healing, or My morning confession"></label>
+  <ul class="res cfed">${d.l.map((x,i)=>`<li><textarea data-cfx="${i}" rows="2" maxlength="1000" aria-label="Line ${i+1}" placeholder="I am… I have… I can… God is…">${esc(x.x)}</textarea><div class="acts">${x.r?`<span class="muted" style="font-size:13px;flex:1;align-self:center">${esc(label(x.r))}</span>`:'<span style="flex:1"></span>'}<button data-cfm="${i}" data-by="-1" aria-label="Move line ${i+1} up"${i?"":" disabled"}>↑</button><button data-cfm="${i}" data-by="1" aria-label="Move line ${i+1} down"${i<d.l.length-1?"":" disabled"}>↓</button><button data-cfr="${i}">Remove</button></div></li>`).join("")}</ul>
+  <div class="row"><button id="cfAdd">Add a line</button><button id="cfMoreB">Add from scripture</button></div><div class="cfbar"><button class="pri" id="cfSaveB">Save</button><button id="cfSaveP">Save and play</button><button id="cfCancel">Cancel</button></div>`;
+  const fit=t=>{t.style.height="auto";t.style.height=Math.max(56,t.scrollHeight+2)+"px"};
+  el.querySelectorAll("textarea").forEach(t=>{fit(t);t.oninput=()=>{d.l[+t.dataset.cfx].x=t.value;fit(t);cfDraftSave()}});$("#cfName").oninput=e=>{d.n=e.target.value;cfDraftSave()};
+  const again=()=>{cfDraftSave();renderLists()};
+  el.querySelectorAll("[data-cfm]").forEach(b=>b.onclick=()=>{const i=+b.dataset.cfm,j=i+ +b.dataset.by;if(!d.l[j])return;[d.l[i],d.l[j]]=[d.l[j],d.l[i]];again()});
+  el.querySelectorAll("[data-cfr]").forEach(b=>b.onclick=()=>{d.l.splice(+b.dataset.cfr,1);if(!d.l.length)d.l.push({x:"",r:""});again()});
+  $("#cfAdd").onclick=()=>{d.l.push({x:"",r:""});again();const t=$("#lBody").querySelectorAll("textarea");t[t.length-1].focus()};
+  $("#cfMoreB").onclick=()=>{sheet(`<h2>Add from scripture</h2><form class="row" id="cfForm2"><input id="cfIn2" placeholder="Scripture, subject or topic" aria-label="Scripture, subject or topic" autocomplete="off"><button class="pri">Find</button><button type="button" data-close>Cancel</button></form>`);$("#cfIn2").focus();$("#cfForm2").onsubmit=e=>{e.preventDefault();const q=$("#cfIn2").value;if(!q.trim())return;closeSheet();cfPick(q)}};
+  const save=()=>{const l=d.l.filter(x=>x.x.trim());if(!l.length){toast("Write at least one line first");return null}const id=d.id&&cfGet(d.id)?d.id:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),c={id,n:d.n.trim()||"My confession",t:Date.now(),l};CF.st=[c,...CF.st.filter(x=>x.id!==id)];cfSave();CF.ed=null;cfDraftSave();CF.open=id;cfTouch();renderLists();window.scrollTo({top:$("#p-lists").offsetTop-80});return id};
+  $("#cfSaveB").onclick=()=>{if(save())toast("Saved")};$("#cfSaveP").onclick=()=>{const id=save();if(id)cfPlay(id)};
+  $("#cfCancel").onclick=()=>{const was=d.id&&cfGet(d.id),same=was?JSON.stringify([was.n,was.l])===JSON.stringify([d.n,d.l]):!d.l.some(x=>x.x.trim());const go=()=>{CF.ed=null;cfDraftSave();closeSheet();renderLists()};if(same)return go();
+    sheet(`<h2>Leave without saving?</h2><p class="muted">Your changes to this confession will be lost.</p><div class="row"><button class="pri" data-close>Keep editing</button><button id="cfLose">Leave</button></div>`);$("#cfLose").onclick=go}}
+function cfVoiceNote(){if(useG0()==="cloud")return"Google reads these in the voice you chose, so the words are sent to Google the first time.";if(useG0()==="ng")return"Microsoft reads these in the Nigerian voice you chose, so the words are sent to Microsoft the first time.";
+  return (opt.eng==="wa"||opt.eng==="narr")?`The voice you chose reads only Bible verses, so the ${AI.ready||AI.have?"natural":"phone"} voice reads your confessions.`:""}
+const useG0=()=>opt.eng==="cloud"&&CL.key?"cloud":opt.eng==="ng"&&AZ.key?"ng":"";
+function cfOpenView(el,c){const vn=cfVoiceNote();
+  el.innerHTML=`<div class="row"><button id="cfBack">‹ My confessions</button></div><h2>${esc(c.n)}</h2><div class="row"><button class="pri" id="cfPl">Play</button><button id="cfEd">Edit</button><button id="cfDel">Delete</button></div>
+  <label class="chk"><input type="checkbox" id="cfTurn"${opt.cfs!=="0"?" checked":""}> Leave me time to say each line aloud</label>${vn?`<p class="muted" style="font-size:13px;margin:4px 0 8px">${esc(vn)}</p>`:""}
+  <ul class="res">${c.l.map((x,i)=>`<li><div class="t scrip">${esc(x.x)}</div><div class="acts">${x.r?`<button data-a="read" data-r="${esc(x.r)}">${esc(label(x.r))}</button>`:""}<button data-cfl="${i}">Play this line</button></div></li>`).join("")}</ul>`;
+  $("#cfBack").onclick=()=>{CF.open="";renderLists()};$("#cfPl").onclick=()=>cfPlay(c.id);$("#cfEd").onclick=()=>{CF.ed=JSON.parse(JSON.stringify({id:c.id,n:c.n,l:c.l}));cfDraftSave();renderLists()};
+  $("#cfTurn").onchange=e=>{opt.cfs=e.target.checked?"1":"0";store.set("opt",opt)};el.querySelectorAll("[data-cfl]").forEach(b=>b.onclick=()=>cfPlay(c.id,+b.dataset.cfl));
+  $("#cfDel").onclick=()=>{sheet(`<h2>Delete “${esc(c.n)}”?</h2><p class="muted">This can't be undone. It goes from your other devices too.</p><div class="row"><button class="pri" id="dOk">Delete</button><button data-close>Keep it</button></div>`);$("#dOk").onclick=()=>{CF.st=CF.st.filter(x=>x.id!==c.id);CF.open="";cfSave();cfTouch();closeSheet();renderLists()}}}
+function cfPlay(id,i){const c=cfGet(id);if(c)setQueue([`cf!${id}`+(i==null?"":"!"+i)],true,"story","My confessions")}
+// Time to repeat a line aloud: about two words a second, plus a breath.
+const cfTurnSec=t=>Math.max(3,Math.round(vWords(t).length/2+1.5));
 /* ---------- tabs & boot ---------- */
 function tab(t){document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));["read","topics","search","lists","study"].forEach(x=>$("#p-"+x).hidden=x!==t);store.set("tab",t);if(t==="study"&&!$("#stBody").innerHTML)stHome()}
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
@@ -2053,7 +2232,7 @@ async function loadVersion(v){
   try{if(isApi(v)){const base=await getJSON("kjv","King James Version");B=base.map(bk=>bk.map(ch=>ch.map(()=>"")))}else B=await getJSON(v,{kjv:"King James Version"}[v]||"Bible")}
   catch(e){$("#verses").innerHTML=`<p>Couldn't load the text. Check your connection and reload.</p>`;return}
   ver=v;store.set("ver",v);$("#ver").value=v;document.body.classList.toggle("lic",isApi(v));$("#apiLine").style.display=isApi(v)?"":"none";
-  if(isApi(v)){apiCopyright(v);try{await ensureRefs(queue)}catch(e){apiErr(e)}}
+  if(isApi(v)){apiCopyright(v);try{await ensureRefs(queue.filter(r=>!cfTok(r)))}catch(e){apiErr(e)}}
   buildFlat();pos=Math.min(store.get("pos",0),Math.max(flat.length-1,0));renderQueue();showNow();
   showChapter(cur[0],cur[1]);renderLists();
   if($("#sIn").value&&$("#sBody .res"))$("#sForm").requestSubmit();
@@ -2100,8 +2279,10 @@ if(store.get("welcomed",false)&&!store.get("seenNarr",false)&&!store.get("narrTr
   sheet(`<h2>New: a human narrator <span class="newtag">New</span></h2><p>You can now hear the King James Bible read by a real person: Michael Armenta, for LibriVox (public domain). Verse repeat, playlists and Promises all work with it. It plays online, and you can download books to listen offline.</p><p class="muted" style="font-size:14px">Your other voices are all still there. New voices are marked <span class="newtag">New</span> in Playback settings.</p><div class="row"><button class="pri" id="nrTry">Try it with Psalm 23</button><button data-close>Later</button></div>`);
   $("#nrTry").onclick=()=>{closeSheet();opt.eng="narr";store.set("opt",opt);store.set("narrTried",true);$("#oEng").value="narr";engUI();nrNote();if(ver!=="kjv"){toast("The narrator reads the KJV");}setQueue([parseRef("Psalm 23")],true)}},3500);
 if(NATIVE){let nv="1.0";try{nv=WordAbideNative.version()}catch(e){}if(nv<"1.4"&&!store.get("apkNote14",false))setTimeout(()=>{if($("#sheet").classList.contains("show"))return;store.set("apkNote14",true);sheet(`<h2>Android app update <span class="newtag">New</span></h2><p>WordAbide for Android version 1.4 is ready. Reading now <b>carries on by itself after a phone call or another sound ends</b>, from the verse you were on. Download it and tap Install; it replaces this version and keeps everything on your phone.</p><div class="row"><button class="pri" id="apkGo">Download update</button><button data-close>Later</button></div>`);$("#apkGo").onclick=()=>{WordAbideNative.openUrl("https://fobanks.github.io/wordabide/app/WordAbide.apk");closeSheet()}},4500)}
+CF.st=cfClean(CF.st);if(!cfOn())CF.ed=null;else if(!CF.ed||!Array.isArray(CF.ed.l)||typeof CF.ed.n!=="string"||CF.ed.l.some(x=>!x||typeof x.x!=="string"))CF.ed=null;
 {const before=JSON.stringify([lists,marks,journal,hist,queue,ST.recent]);cleanData();if(JSON.stringify([lists,marks,journal,hist,queue,ST.recent])!==before){set0Store("lists",lists);set0Store("marks",marks);set0Store("journal",journal);set0Store("hist",hist);set0Store("queue",queue);set0Store("stRecent",ST.recent)}}
 tab(/[?&]today/.test(location.search)?"read":store.get("tab","read"));
+cfUI();
 loadVersion(ver).then(async()=>{renderToday();if(SY.token)setTimeout(sySync,1500);wsUI();if(ST.on&&ver==="kjv")stLoad().then(()=>showChapter(cur[0],cur[1])).catch(()=>{});if(!store.get("welcomed",false))welcome();if(/[?&]today/.test(location.search)){history.replaceState(null,"",location.pathname);$("#today").scrollIntoView({block:"start"})}try{TOP=await getJSON("topics")}catch(e){$("#topBody").innerHTML="<p>Couldn't load topics.</p>";return}renderTopicHome($("#topIn").value)});
 renderTopicHome("");
 }

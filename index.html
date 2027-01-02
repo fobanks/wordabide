@@ -86,6 +86,7 @@ kbd{font:600 12px Figtree,sans-serif;border:1px solid var(--line);border-radius:
 .mok{color:#1a7f37}.mmiss{color:#c62828;text-decoration:underline;font-weight:600}
 @media (prefers-color-scheme:dark){.mok{color:#6fd08b}.mmiss{color:#ff8a80}}
 #musVol{accent-color:var(--acc)}.muslist{display:grid;gap:8px}.muslist button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 14px}.muslist button span{font-size:13px}.muslist button[aria-checked="true"]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+#selCf[hidden]{display:none!important}.cfrow{display:flex;gap:12px;align-items:flex-start;cursor:pointer}.cfrow input{width:22px;height:22px;flex:none;margin-top:5px;accent-color:var(--acc)}.cfver{margin-left:34px;font-size:14px}.cfver summary{cursor:pointer;min-height:32px;color:var(--acc);padding-top:4px}.cfver p{margin:2px 0 4px}.cflab{display:grid;gap:4px;font-size:14px;color:var(--mut);margin-bottom:8px}.cflab input{font-size:17px;color:var(--ink)}.cfed textarea{width:100%;box-sizing:border-box;font:18px/1.45 Literata,Georgia,serif;resize:none;overflow:hidden;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}.cfed .acts{margin-top:4px}.cfbar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px}.chk input{width:22px;height:22px;flex:none}
 #useBar{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:12px 0}#useBar p{margin:0 0 8px}
 .useG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.useG div{border:1px solid var(--line);border-radius:12px;padding:10px}.useG b{display:block;font-size:24px}.useG span{font-size:13px}
@@ -267,7 +268,7 @@ body.compact #toast{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
   <div class="row navrow"><select id="bookSel" aria-label="Book"></select><select id="chSel" aria-label="Chapter"></select><button id="chPrev" aria-label="Previous chapter">‹</button><button id="chNext" aria-label="Next chapter">›</button></div>
   <div class="hintrow"><p class="muted" id="readHint">Tap a verse to choose it. Tap a second verse to choose everything between.</p><button id="wsBtn" aria-pressed="false">Word study</button></div>
   <div id="verses" class="verses scrip"><p class="muted">Loading…</p></div>
-  <div class="bar" id="selBar"><div class="selTop"><span id="selLbl"></span><button id="selClear" aria-label="Clear selection" title="Clear selection">✕</button></div><button class="pri" id="selPlay">Play</button><button id="selPart">Play part</button><button id="selRec">Record</button><button id="selAdd">Add to playlist</button><button id="selHL">Highlight</button><button id="selBM">Bookmark</button><button id="selMem">Memorise</button><button id="selNote">Note</button><button id="selStudy">Study</button><button id="selRel">Related</button></div>
+  <div class="bar" id="selBar"><div class="selTop"><span id="selLbl"></span><button id="selClear" aria-label="Clear selection" title="Clear selection">✕</button></div><button class="pri" id="selPlay">Play</button><button id="selPart">Play part</button><button id="selRec">Record</button><button id="selAdd">Add to playlist</button><button id="selHL">Highlight</button><button id="selBM">Bookmark</button><button id="selMem">Memorise</button><button id="selCf" hidden>Confess</button><button id="selNote">Note</button><button id="selStudy">Study</button><button id="selRel">Related</button></div>
 </section>
 
 <section class="pane" id="p-study" hidden>
@@ -303,6 +304,6 @@ body.compact #toast{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
 <div id="toast" role="status"></div>
 
-<script src="app.js?v=4.28"></script>
+<script src="app.js?v=4.29"></script>
 </body>
 </html>
